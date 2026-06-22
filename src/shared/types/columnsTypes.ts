@@ -15,7 +15,6 @@ export interface IDataQualityRow {
 }
 
 export interface IReference2GNetwork {
-  no: number;
   id: string | number;
   date: string;
   vendor: string;
@@ -27,12 +26,11 @@ export interface IReference2GNetwork {
   ci: string;
   neId: string;
   cellNameAlias: string;
-  lastUpdate: string;
+  updatedAt: string;
   meId: number;
 }
 
 export interface IReference4GNetwork {
-  no: number;
   id: string | number;
   date: string;
   vendor: string;
@@ -45,11 +43,10 @@ export interface IReference4GNetwork {
   ci: string;
   neId: string;
   cellNameAlias: string;
-  lastUpdate: string;
+  updatedAt: string;
 }
 
 export interface IReference5GNetwork {
-  no: number;
   id: string | number;
   date: string;
   vendor: string;
@@ -62,5 +59,5 @@ export interface IReference5GNetwork {
   ci: string;
   neId: string;
   cellNameAlias: string;
-  lastUpdate: string;
+  updatedAt: string;
 }

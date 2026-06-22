@@ -1,62 +1,67 @@
 import * as React from "react";
 
 import * as Shared from "@/shared";
+import { IDataTable } from "@/components/organisms/established-table/types";
 import * as Components from "@/components";
 
-export function IntegratedCams() {
-  // handle tab change using useState and switch case
-  const [activeTab, setActiveTab] = React.useState<"2G" | "4G" | "5G">("2G");
+import { TNetworkTab } from "@/features/reference";
+import { useICamFetcher } from "@/features/reference";
 
-  const handleTabChange = (value: "2G" | "4G" | "5G") => {
+export function IntegratedCams() {
+  const [activeTab, setActiveTab] = React.useState<TNetworkTab>("2G");
+
+  const {
+    data: iCamData,
+    refetch: refetchICamData,
+    // isLoading: isTwoGLoading,
+    // isError: isTwoGError,
+    // error: twoGError,
+  } = useICamFetcher({
+    type: activeTab,
+  });
+
+  const handleTabChange = (value: TNetworkTab) => {
     setActiveTab(value);
   };
 
-  // handle column based on selected tab
-  const columns = React.useMemo(() => {
-    switch (activeTab) {
-      case "2G":
-        return Shared.Reference2GNetworkColumns;
-      case "4G":
-        return Shared.Reference4GNetworkColumns;
-      case "5G":
-        return Shared.Reference5GNetworkColumns;
-      default:
-        return Shared.Reference2GNetworkColumns;
+  const REFERENCE_TAB_CONFIG = {
+    "2G": {
+      columns: Shared.Reference2GNetworkColumns,
+      filterOptions: Shared.DATA_REFERENCE_2G_FILTER_OPTIONS,
+      emptyFilter: Shared.EMPTY_DATA_REFERENCE_2G_FILTERS,
+      data: iCamData?.data?.content as IDataTable[],
+    },
+    "4G": {
+      columns: Shared.Reference4GNetworkColumns,
+      filterOptions: Shared.DATA_REFERENCE_4G_FILTER_OPTIONS,
+      emptyFilter: Shared.EMPTY_DATA_REFERENCE_4G_FILTERS,
+      data: iCamData?.data?.content as IDataTable[],
+    },
+    "5G": {
+      columns: Shared.Reference5GNetworkColumns,
+      filterOptions: Shared.DATA_REFERENCE_5G_FILTER_OPTIONS,
+      emptyFilter: Shared.EMPTY_DATA_REFERENCE_5G_FILTERS,
+      data: iCamData?.data?.content as IDataTable[],
+    },
+  } satisfies Record<
+    TNetworkTab,
+    {
+      columns: unknown;
+      filterOptions: unknown;
+      emptyFilter: unknown;
+      data: unknown;
     }
-  }, [activeTab]);
+  >;
 
-  // handle filter options based on selected tab
-  const filterOptions = React.useMemo(() => {
-    switch (activeTab) {
-      case "2G":
-        return Shared.DATA_REFERENCE_2G_FILTER_OPTIONS;
-      case "4G":
-        return Shared.DATA_REFERENCE_4G_FILTER_OPTIONS;
-      case "5G":
-        return Shared.DATA_REFERENCE_5G_FILTER_OPTIONS;
-      default:
-        return Shared.DATA_REFERENCE_2G_FILTER_OPTIONS;
-    }
-  }, [activeTab]);
-
-  // handle filter empty based on selected tab
-  const emptyFilter = React.useMemo(() => {
-    switch (activeTab) {
-      case "2G":
-        return Shared.EMPTY_DATA_REFERENCE_2G_FILTERS;
-      case "4G":
-        return Shared.EMPTY_DATA_REFERENCE_4G_FILTERS;
-      case "5G":
-        return Shared.EMPTY_DATA_REFERENCE_5G_FILTERS;
-      default:
-        return Shared.EMPTY_DATA_REFERENCE_2G_FILTERS;
-    }
+  React.useEffect(() => {
+    refetchICamData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
   return (
-    <div>
+    <>
       {/* Tabs Line */}
-      <Components.Tabs defaultValue="2G" className="px-6">
+      <Components.Tabs defaultValue="2G" className="px-6 pt-4">
         <Components.TabsList variant="line">
           <Components.TabsTrigger value="2G" onClick={() => handleTabChange("2G")}>
             2G Network
@@ -71,12 +76,13 @@ export function IntegratedCams() {
       </Components.Tabs>
 
       {/* ── Toolbar: Search + Filter ─────────────────── */}
-      <Components.EstablishedTable
+      <Components.EstablishedTable<any>
         showTableOptions
-        emptyFilter={emptyFilter}
-        filterOptions={filterOptions}
-        columns={columns}
+        emptyFilter={REFERENCE_TAB_CONFIG[activeTab].emptyFilter}
+        filterOptions={REFERENCE_TAB_CONFIG[activeTab].filterOptions}
+        columns={REFERENCE_TAB_CONFIG[activeTab].columns}
+        data={REFERENCE_TAB_CONFIG[activeTab].data}
       />
-    </div>
+    </>
   );
 }

@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo } from "react";
 
-import { TFilterKey } from "./types";
+import { IDataTable, TFilterKey } from "./types";
 import { TFilterOptions, TFilters } from "@/shared";
 import { useSidebarStore } from "@/store/sidebar-store";
 
@@ -20,205 +20,6 @@ interface DataQualityRow {
 
 type SortDir = "asc" | "desc" | null;
 
-// ─── Mock data ──────────────────────────────────────
-const mockData: DataQualityRow[] = [
-  {
-    id: 1,
-    date: "Jan 20, 2026 - 20:00:00",
-    ipAddress: "192.168.45.67",
-    region: "Denpasar",
-    vendor: "Ericsson",
-    neType: "Core",
-    technology: "4G",
-    rules: "Rule B",
-    totalFiles: 6,
-    category: "Hourly",
-    completion: 50,
-  },
-  {
-    id: 2,
-    date: "Jan 20, 2026 - 20:00:00",
-    ipAddress: "10.14.32.89",
-    region: "Yogyakarta",
-    vendor: "Huawei",
-    neType: "Core",
-    technology: "2G",
-    rules: "Rule A",
-    totalFiles: 1,
-    category: "Quarterly",
-    completion: 50,
-  },
-  {
-    id: 3,
-    date: "Jan 20, 2026 - 20:00:00",
-    ipAddress: "172.16.254.3",
-    region: "Balikpapan",
-    vendor: "Ericsson",
-    neType: "Core",
-    technology: "5G",
-    rules: "Rule C",
-    totalFiles: 3,
-    category: "Hourly",
-    completion: 50,
-  },
-  {
-    id: 4,
-    date: "Jan 20, 2026 - 20:00:00",
-    ipAddress: "203.0.113.45",
-    region: "Semarang",
-    vendor: "ZTE",
-    neType: "Core",
-    technology: "5G",
-    rules: "Rule C",
-    totalFiles: 4,
-    category: "Quarterly",
-    completion: 50,
-  },
-  {
-    id: 5,
-    date: "Jan 20, 2026 - 20:00:00",
-    ipAddress: "198.51.100.22",
-    region: "Makassar",
-    vendor: "ZTE",
-    neType: "Core",
-    technology: "2G",
-    rules: "Rule A",
-    totalFiles: 8,
-    category: "Hourly",
-    completion: 50,
-  },
-  {
-    id: 6,
-    date: "Jan 20, 2026 - 20:00:00",
-    ipAddress: "8.8.8.8",
-    region: "Palembang",
-    vendor: "Huawei",
-    neType: "Core",
-    technology: "2G",
-    rules: "Rule A",
-    totalFiles: 8,
-    category: "Quarterly",
-    completion: 50,
-  },
-  {
-    id: 7,
-    date: "Jan 20, 2026 - 20:00:00",
-    ipAddress: "192.0.2.123",
-    region: "Medan",
-    vendor: "ZTE",
-    neType: "Core",
-    technology: "5G",
-    rules: "Rule C",
-    totalFiles: 4,
-    category: "Hourly",
-    completion: 50,
-  },
-  {
-    id: 8,
-    date: "Jan 20, 2026 - 20:00:00",
-    ipAddress: "172.31.255.254",
-    region: "Bandung",
-    vendor: "Ericsson",
-    neType: "Core",
-    technology: "4G",
-    rules: "Rule B",
-    totalFiles: 8,
-    category: "Quarterly",
-    completion: 50,
-  },
-  {
-    id: 9,
-    date: "Jan 20, 2026 - 20:00:00",
-    ipAddress: "169.254.10.20",
-    region: "Surabaya",
-    vendor: "Huawei",
-    neType: "Core",
-    technology: "4G",
-    rules: "Rule B",
-    totalFiles: 2,
-    category: "Hourly",
-    completion: 50,
-  },
-  {
-    id: 10,
-    date: "Jan 20, 2026 - 20:00:00",
-    ipAddress: "100.64.0.1",
-    region: "Jakarta",
-    vendor: "Huawei",
-    neType: "Core",
-    technology: "2G",
-    rules: "Rule A",
-    totalFiles: 8,
-    category: "Quarterly",
-    completion: 50,
-  },
-  {
-    id: 11,
-    date: "Jan 20, 2026 - 20:00:00",
-    ipAddress: "100.64.0.1",
-    region: "Jakarta",
-    vendor: "Huawei",
-    neType: "Core",
-    technology: "2G",
-    rules: "Rule A",
-    totalFiles: 8,
-    category: "Quarterly",
-    completion: 50,
-  },
-  {
-    id: 12,
-    date: "Jan 20, 2026 - 20:00:00",
-    ipAddress: "100.64.0.1",
-    region: "Jakarta",
-    vendor: "Huawei",
-    neType: "Core",
-    technology: "2G",
-    rules: "Rule A",
-    totalFiles: 8,
-    category: "Quarterly",
-    completion: 50,
-  },
-  {
-    id: 13,
-    date: "Jan 20, 2026 - 20:00:00",
-    ipAddress: "100.64.0.1",
-    region: "Jakarta",
-    vendor: "Huawei",
-    neType: "Core",
-    technology: "2G",
-    rules: "Rule A",
-    totalFiles: 8,
-    category: "Quarterly",
-    completion: 50,
-  },
-  {
-    id: 14,
-    date: "Jan 20, 2026 - 20:00:00",
-    ipAddress: "100.64.0.1",
-    region: "Jakarta",
-    vendor: "Huawei",
-    neType: "Core",
-    technology: "2G",
-    rules: "Rule A",
-    totalFiles: 8,
-    category: "Quarterly",
-    completion: 50,
-  },
-  {
-    id: 15,
-    date: "Jan 20, 2026 - 20:00:00",
-    ipAddress: "100.64.0.1",
-    region: "Jakarta",
-    vendor: "Huawei",
-    neType: "Core",
-    technology: "2G",
-    rules: "Rule A",
-    totalFiles: 8,
-    category: "Quarterly",
-    completion: 50,
-  },
-];
-
 const useEstablishedTable = ({ ...props }: any) => {
   const { isCollapsed } = useSidebarStore();
 
@@ -226,7 +27,7 @@ const useEstablishedTable = ({ ...props }: any) => {
   const [draft, setDraft] = useState<TFilters<TFilterOptions>>(props.emptyFilter);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [tableOptionsOpen, setTableOptionsOpen] = useState(false);
-  const [filters, setFilters] = useState<TFilters<TFilterOptions>>();
+  // const [filters, setFilters] = useState<TFilters<TFilterOptions>>();
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
@@ -252,7 +53,8 @@ const useEstablishedTable = ({ ...props }: any) => {
   const handleOpenChange = useCallback(
     (nextOpen: boolean) => {
       if (nextOpen) setDraft(props.filters);
-      props.onOpenChange(nextOpen);
+      setFilterSheetOpen(nextOpen);
+      setDraft((prev) => prev);
     },
     [props]
   );
@@ -268,28 +70,37 @@ const useEstablishedTable = ({ ...props }: any) => {
     });
   };
 
+  const removePartialFilter = (key: TFilterKey) => {
+    setDraft((prev) => {
+      return {
+        ...prev,
+        [key]: [],
+      };
+    });
+  };
+
   // Filter
   const handleReset = () => {
     setDraft(props.emptyFilter);
   };
 
   const handleApply = () => {
-    props.onApply(draft);
-    props.onOpenChange(false);
+    setDraft(draft);
+    setFilterSheetOpen(false);
   };
 
   // Filter + sort
   const processedData = useMemo(() => {
-    let filtered = mockData;
+    let filtered = props.data as IDataTable[];
 
     if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      filtered = filtered.filter(
+      const q = searchQuery?.toLowerCase();
+      filtered = filtered?.filter(
         (row) =>
-          row.ipAddress.toLowerCase().includes(q) ||
-          row.region.toLowerCase().includes(q) ||
-          row.vendor.toLowerCase().includes(q) ||
-          row.totalFiles.toString().includes(q)
+          row.ipAddress?.toLowerCase()?.includes(q) ||
+          row.region?.toLowerCase()?.includes(q) ||
+          row.vendor?.toLowerCase()?.includes(q) ||
+          row.totalFiles?.toString()?.includes(q)
       );
     }
 
@@ -308,11 +119,14 @@ const useEstablishedTable = ({ ...props }: any) => {
     }
 
     return filtered;
-  }, [searchQuery, sort]);
+  }, [searchQuery, sort, props?.data]);
 
   // Pagination
-  const totalPages = Math.max(1, Math.ceil(processedData.length / rowsPerPage));
-  const pagedData = processedData.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
+  const totalPages = Math.max(1, Math.ceil(processedData?.length / rowsPerPage));
+  const pagedData = processedData?.slice(
+    (currentPage - 1) * rowsPerPage,
+    currentPage * rowsPerPage
+  );
 
   // Page buttons
   const getPageNumbers = () => {
@@ -337,11 +151,18 @@ const useEstablishedTable = ({ ...props }: any) => {
 
   const filterKeys = Object.keys(props.filterOptions) as TFilterKey[];
 
+  // function removePartialFilter(key: string) {
+  //   setDraft({
+  //     ...draft,
+  //     [key]: [],
+  //   });
+  // }
+
   return {
     draft,
-    filters,
+    // filters,
     setDraft,
-    setFilters,
+    // setFilters,
     filterKeys,
     toggleValue,
     handleReset,
@@ -364,6 +185,7 @@ const useEstablishedTable = ({ ...props }: any) => {
     setSort,
     setSearchQuery,
     searchQuery,
+    removePartialFilter,
   };
 };
 

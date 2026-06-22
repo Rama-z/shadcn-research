@@ -1,24 +1,27 @@
-import { useState } from "react";
-import { ListFilter, Search, Settings } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ListFilter, Search, Settings, CircleX } from "lucide-react";
 
 import { cn } from "@/lib";
+import { Badge } from "@/components/ui/badge";
 import * as Components from "@/components";
 import { TFilterOptions, TFilters, TTableColumn } from "@/shared";
 
 import useEstablishedTable from "./hooks";
-import { TEstablishedTableProps } from "./types";
-import { CompletionBar, FilterSheet, Pagination, SortableHeader, TableOptions } from "./components";
+import { TEstablishedTableProps, TFilterKey } from "./types";
+import { FilterSheet, Pagination, SortableHeader, TableOptions } from "./components";
 
-export function EstablishedTable<T>({
+export function EstablishedTable<D>({
   showTableOptions = false,
   ...props
-}: TEstablishedTableProps<T>) {
+}: TEstablishedTableProps<D>) {
   const {
     sort,
-    filters,
+    // filters,
     pagedData,
     handleSort,
-    setFilters,
+    draft,
+    // setDraft,
+    // setFilters,
     totalPages,
     isCollapsed,
     rowsPerPage,
@@ -32,16 +35,31 @@ export function EstablishedTable<T>({
     tableOptionsOpen,
     setFilterSheetOpen,
     setTableOptionsOpen,
+    removePartialFilter,
+    handleApply,
+    handleOpenChange,
+    handleReset,
+    filterKeys,
+    toggleValue,
   } = useEstablishedTable({
     ...props,
   });
 
   // Column visibility state — starts with all columns from props
-  const [visibleColumns, setVisibleColumns] = useState<TTableColumn<T>[]>(props.columns);
+  const [visibleColumns, setVisibleColumns] = useState<TTableColumn<D>[]>(props.columns);
+
+  useEffect(() => {
+    setVisibleColumns(props.columns);
+    handleReset();
+  }, [props.columns]);
+
+  const activeFilters = Object.entries(draft as TFilters<TFilterOptions>).filter(
+    ([_, value]) => value.length > 0
+  );
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-3 pt-5">
         <div className="relative min-w-[200px] max-w-sm flex-1">
           <Components.Input
             placeholder="IP Address or Total Files..."
@@ -63,6 +81,12 @@ export function EstablishedTable<T>({
           >
             <Settings className="h-4 w-4" />
             Table Options
+            {/* <Badge
+              variant="outline"
+              className="flex h-5 w-5 items-center justify-center rounded-full border-none bg-red-500 p-0 text-[10px] text-white"
+            >
+              24
+            </Badge> */}
           </Components.Button>
           <Components.Button
             variant="outline"
@@ -76,6 +100,31 @@ export function EstablishedTable<T>({
         </div>
       </div>
 
+      {/* Badge, show filter applied */}
+      <div className="flex flex-wrap gap-2">
+        {activeFilters.map(([key, values]) => (
+          <div key={key} className="flex items-center gap-2 pb-3 pl-6">
+            <Badge variant="secondary">
+              <span className="font-medium">{key}:</span>
+              {values.map((value, index) => (
+                <span key={value}>
+                  &nbsp;{value}
+                  {values.length === index + 1 ? "" : ","}
+                </span>
+              ))}
+              &nbsp;&nbsp;
+              <CircleX
+                className="cursor-pointer"
+                onClick={() => {
+                  removePartialFilter(key as TFilterKey);
+                }}
+                size={15}
+              />
+            </Badge>
+          </div>
+        ))}
+      </div>
+
       {/* ── Table ────────────────────────────────────── */}
       <div
         className={cn(
@@ -86,7 +135,7 @@ export function EstablishedTable<T>({
         <Components.Table>
           <Components.TableHeader>
             <Components.TableRow className="hover:bg-transparent">
-              {visibleColumns.map((col) => (
+              {visibleColumns?.map((col) => (
                 <Components.TableHead key={col.key as string} className={col.className}>
                   <SortableHeader
                     label={col.label}
@@ -96,42 +145,44 @@ export function EstablishedTable<T>({
                   />
                 </Components.TableHead>
               ))}
-              <Components.TableHead>
+              {/* <Components.TableHead>
                 <SortableHeader
                   label="Completion"
                   sortKey="completion"
                   currentSort={sort}
                   onSort={handleSort}
                 />
-              </Components.TableHead>
+              </Components.TableHead> */}
             </Components.TableRow>
           </Components.TableHeader>
           <Components.TableBody>
-            {pagedData.length === 0 ? (
+            {pagedData?.length === 0 ? (
               <Components.TableRow>
                 <Components.TableCell
-                  colSpan={visibleColumns.length + 1}
+                  colSpan={visibleColumns?.length + 1}
                   className="h-24 text-center text-muted-foreground"
                 >
                   No results found.
                 </Components.TableCell>
               </Components.TableRow>
             ) : (
-              pagedData.map((row) => (
+              pagedData?.map((row) => (
                 <Components.TableRow key={row.id}>
-                  {visibleColumns.map((col) => (
-                    <Components.TableCell key={col.key as string} className="text-sm">
-                      {row[col.key as keyof typeof row]}
+                  {visibleColumns?.map((col) => (
+                    <Components.TableCell key={col.key as string} className="h-12 text-sm">
+                      {row[col.key as keyof typeof row] ?? "-"}
                     </Components.TableCell>
                   ))}
-                  <Components.TableCell>
+                  {/* <Components.TableCell>
                     <CompletionBar value={row.completion} />
-                  </Components.TableCell>
+                  </Components.TableCell> */}
                 </Components.TableRow>
               ))
             )}
           </Components.TableBody>
         </Components.Table>
+
+        {/* ── Pagination ────────────────────────────────────── */}
         <Pagination
           rowsPerPage={rowsPerPage}
           setRowsPerPage={setRowsPerPage}
@@ -143,14 +194,23 @@ export function EstablishedTable<T>({
         />
       </div>
 
+      {/* ── Filter Sheet ────────────────────────────────────── */}
       <FilterSheet
+        handleApply={handleApply}
+        handleOpenChange={handleOpenChange}
+        handleReset={handleReset}
+        filterKeys={filterKeys}
+        draft={draft as TFilters<TFilterOptions>}
+        toggleValue={toggleValue}
         open={filterSheetOpen}
-        onOpenChange={setFilterSheetOpen}
-        filters={filters as TFilters<TFilterOptions>}
-        onApply={setFilters}
+        // onOpenChange={setFilterSheetOpen}
+        filters={draft as TFilters<TFilterOptions>}
+        // onApply={setDraft}
         emptyFilter={props.emptyFilter}
         filterOptions={props.filterOptions}
       />
+
+      {/* ── Table Options ────────────────────────────────────── */}
       <TableOptions
         open={tableOptionsOpen}
         onOpenChange={setTableOptionsOpen}

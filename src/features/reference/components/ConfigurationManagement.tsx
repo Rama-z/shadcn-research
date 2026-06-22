@@ -12,6 +12,7 @@ export function ConfigurationManagement() {
       emptyFilter={EMPTY_DATA_QUALITY_FILTERS}
       filterOptions={DATA_QUALITY_FILTER_OPTIONS}
       columns={Reference4GNetworkColumns}
+      data={[]}
     />
   );
 }

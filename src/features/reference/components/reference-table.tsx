@@ -3,6 +3,7 @@ import React, { useState, useMemo } from "react";
 import { Separator } from "@/components/ui/separator";
 import { DateTimeRangePicker, type DateTimeRange } from "@/components/ui/date-time-range-picker";
 import { IntegratedCams } from "./IntegratedCam";
+import { ConfigurationManagement } from "./ConfigurationManagement";
 
 // ─── Types ──────────────────────────────────────────
 type TabKey = "integratedCam" | "configurationManagement";
@@ -27,7 +28,7 @@ export function ReferenceTable() {
         return <IntegratedCams />;
 
       case "configurationManagement":
-        return <></>;
+        return <ConfigurationManagement />;
 
       default:
         return <></>;
@@ -37,7 +38,7 @@ export function ReferenceTable() {
   return (
     <div className="rounded-xl bg-card" id="data-quality-table">
       {/* ── Header: Title + Tabs + DatePicker ─────────── */}
-      <div className="flex flex-col gap-4 px-6 pb-0">
+      <div className="flex flex-col gap-4 pb-0">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="text-xl font-semibold text-general-foreground">Reference</h2>
           {/* Tabs */}

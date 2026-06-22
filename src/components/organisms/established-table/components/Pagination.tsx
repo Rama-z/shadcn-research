@@ -27,7 +27,7 @@ export function Pagination({
           <Components.SelectTrigger className="h-8 w-[70px]">
             <Components.SelectValue />
           </Components.SelectTrigger>
-          <Components.SelectContent>
+          <Components.SelectContent className="bg-background">
             {[5, 10, 20, 50].map((n) => (
               <Components.SelectItem key={n} value={String(n)}>
                 {n}

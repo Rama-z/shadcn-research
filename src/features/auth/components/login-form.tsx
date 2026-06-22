@@ -32,7 +32,6 @@ export function LoginForm() {
   useEffect(() => {
     // Detect local system mode for theme in login form
     const isDarkMode = getSystemTheme();
-    console.log("is dark mode", isDarkMode);
 
     if (isDarkMode) {
       document.documentElement.classList.add("dark");

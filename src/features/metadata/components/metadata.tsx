@@ -253,9 +253,6 @@ export function Metadata() {
     to: new Date(2026, 0, 24, 20, 0, 0),
   });
 
-  console.log(currentPage);
-  console.log(activeTab);
-
   return (
     <div className="rounded-xl bg-card" id="data-quality-table">
       {/* ── Header: Title + Tabs + DatePicker ─────────── */}

@@ -1,5 +1,5 @@
-export type TTableColumn<T> = {
-  key: keyof T;
+export type TTableColumn<C> = {
+  key: keyof C;
   label: string;
   className?: string;
 };

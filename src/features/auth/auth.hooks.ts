@@ -10,6 +10,7 @@ import { useAuthStore } from "@/store/auth-store";
  * Does not use useRouter. Updates the Zustand auth store on success,
  * which causes AuthGate to automatically render the dashboard.
  */
+
 export function useLoginMutation() {
   const authStore = useAuthStore;
 

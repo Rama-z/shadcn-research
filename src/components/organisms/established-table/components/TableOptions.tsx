@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { GripVertical } from "lucide-react";
 
 import * as Components from "@/components";
@@ -9,8 +9,6 @@ import { ITableOptionsProps } from "../types";
 export function TableOptions<T>({ open, onOpenChange, columns, onApply }: ITableOptionsProps<T>) {
   // Draft state: array of { column, visible } to track visibility & order
   const [draft, setDraft] = useState(() => columns.map((col) => ({ ...col, visible: true })));
-
-  console.log(draft);
 
   // Drag state
   const dragItem = useRef<number | null>(null);
@@ -86,6 +84,11 @@ export function TableOptions<T>({ open, onOpenChange, columns, onApply }: ITable
     onApply(visibleColumns);
     onOpenChange(false);
   };
+
+  useEffect(() => {
+    handleReset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [columns]);
 
   return (
     <Components.Sheet open={open} onOpenChange={handleOpenChange}>

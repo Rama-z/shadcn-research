@@ -66,3 +66,5 @@ export interface TableFilters {
   sortBy?: string;
   sortOrder?: "asc" | "desc";
 }
+
+export * from "./responseModelTypes";
