@@ -2,67 +2,60 @@ import React, { useState, useMemo } from "react";
 
 import { Separator } from "@/components/ui/separator";
 import { TCompletenessData, TTimelinessData, TValidityData } from "@/types";
-import { DateTimeRangePicker } from "@/components/ui/date-time-range-picker";
+import { DateTimeRangePicker } from "@/components/composite/date-time-range-picker";
 
 import { useDataQualityFetcher } from "../data-quality.hooks";
-import type { IDataQualityParams } from "../data-quality.types";
 import { EstablishedTable } from "@/components";
 import {
+  DATA_COMPLETENESS_FILTER_OPTIONS,
+  DATA_TIMELINESS_FILTER_OPTIONS,
+  DATA_VALIDITY_FILTER_OPTIONS,
   DataQualityCompletenessColumn,
   DataQualityTimelinessColumn,
   DataQualityValidityColumn,
+  EMPTY_DATA_COMPLETENESS_FILTERS,
+  EMPTY_DATA_TIMELINESS_FILTERS,
+  EMPTY_DATA_VALIDITY_FILTERS,
 } from "@/shared";
+import useTable from "@/shared/hooks/use-table";
 
 // ─── Types ──────────────────────────────────────────
 type TabKey = "completeness" | "timeliness" | "validity";
-type SortDir = "asc" | "desc" | null;
 
 // ─── Main component ─────────────────────────────────
 export function DataQualityTable() {
   const [activeTab, setActiveTab] = useState<TabKey>("completeness");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
-  const [sort, setSort] = useState<{ key: string; dir: SortDir }>({
-    key: "",
-    dir: null,
+
+  const filterOptions = useMemo(() => {
+    switch (activeTab) {
+      case "completeness":
+        return DATA_COMPLETENESS_FILTER_OPTIONS;
+      case "timeliness":
+        return DATA_TIMELINESS_FILTER_OPTIONS;
+      case "validity":
+        return DATA_VALIDITY_FILTER_OPTIONS;
+    }
+  }, [activeTab]);
+
+  const emptyFilter = useMemo(() => {
+    switch (activeTab) {
+      case "completeness":
+        return EMPTY_DATA_COMPLETENESS_FILTERS;
+      case "timeliness":
+        return EMPTY_DATA_TIMELINESS_FILTERS;
+      case "validity":
+        return EMPTY_DATA_VALIDITY_FILTERS;
+    }
+  }, [activeTab]);
+
+  const { ...tableProps } = useTable({
+    filterOptions,
+    emptyFilter,
   });
-
-  const [dateRange, setDateRange] = React.useState<any>({
-    from: 1781667056000,
-    to: 1781753456000,
-  });
-
-  // ── Build query params from local state ──
-  const queryParams = useMemo<IDataQualityParams>(() => {
-    const params: IDataQualityParams = {
-      page: currentPage,
-      size: rowsPerPage,
-    };
-
-    if (searchQuery) {
-      params.search = searchQuery;
-    }
-
-    if (sort.key && sort.dir) {
-      params.sort = sort.key;
-      params.order = sort.dir;
-    }
-
-    if (dateRange.from) {
-      params.minTimestamp = dateRange.from;
-    }
-
-    if (dateRange.to) {
-      params.maxTimestamp = dateRange.to;
-    }
-
-    return params;
-  }, [currentPage, rowsPerPage, searchQuery, sort, dateRange]);
 
   const { data: dataQualityData } = useDataQualityFetcher({
     type: activeTab,
-    params: queryParams,
+    params: tableProps?.queryParams,
   });
 
   const fullData = dataQualityData?.data?.content;
@@ -73,46 +66,54 @@ export function DataQualityTable() {
     { key: "validity", label: "Validity" },
   ];
 
-  const displayedDataQuality = useMemo(() => {
+  const renderDataQuality = () => {
     switch (activeTab) {
       case "completeness":
         return (
           <EstablishedTable<TCompletenessData>
+            {...tableProps}
             data={fullData as TCompletenessData[]}
+            totalPages={dataQualityData?.data?.totalPages as number}
             columns={DataQualityCompletenessColumn}
-            emptyFilter={{}}
-            filterOptions={{}}
+            emptyFilter={EMPTY_DATA_COMPLETENESS_FILTERS}
+            filterOptions={DATA_COMPLETENESS_FILTER_OPTIONS}
           />
         );
       case "timeliness":
         return (
           <EstablishedTable<TTimelinessData>
+            {...tableProps}
             data={fullData as TTimelinessData[]}
             columns={DataQualityTimelinessColumn}
-            emptyFilter={{}}
-            filterOptions={{}}
+            totalPages={dataQualityData?.data?.totalPages as number}
+            emptyFilter={EMPTY_DATA_TIMELINESS_FILTERS}
+            filterOptions={DATA_TIMELINESS_FILTER_OPTIONS}
           />
         );
       case "validity":
         return (
           <EstablishedTable<TValidityData>
+            {...tableProps}
+            totalPages={dataQualityData?.data?.totalPages as number}
             data={fullData as TValidityData[]}
             columns={DataQualityValidityColumn}
-            emptyFilter={{}}
-            filterOptions={{}}
+            emptyFilter={EMPTY_DATA_VALIDITY_FILTERS}
+            filterOptions={DATA_VALIDITY_FILTER_OPTIONS}
           />
         );
       default:
         return (
           <EstablishedTable
+            {...tableProps}
             data={[]}
+            totalPages={dataQualityData?.data?.totalPages as number}
             columns={DataQualityCompletenessColumn}
-            emptyFilter={{}}
-            filterOptions={{}}
+            emptyFilter={EMPTY_DATA_COMPLETENESS_FILTERS}
+            filterOptions={DATA_COMPLETENESS_FILTER_OPTIONS}
           />
         );
     }
-  }, [activeTab, fullData]);
+  };
 
   return (
     <div className="rounded-xl bg-card" id="data-quality-table">
@@ -127,7 +128,7 @@ export function DataQualityTable() {
                 key={tab.key}
                 onClick={() => {
                   setActiveTab(tab.key);
-                  setCurrentPage(1);
+                  tableProps?.setCurrentPage(1);
                 }}
                 className={`rounded-md px-3 py-1.5 text-sm font-medium transition-all ${
                   activeTab === tab.key
@@ -140,14 +141,18 @@ export function DataQualityTable() {
             ))}
           </div>
 
-          {/* Date time range picker */}
-          <DateTimeRangePicker value={dateRange} onChange={setDateRange} />
+          <DateTimeRangePicker
+            {...tableProps}
+            placeholder="Select date range"
+            numberOfMonths={2}
+            align="end"
+          />
         </div>
       </div>
 
       <Separator className="mt-4" />
 
-      {displayedDataQuality}
+      {renderDataQuality()}
     </div>
   );
 }

@@ -1,8 +1,9 @@
 // src/features/reference/reference.hooks.ts
 import { useQuery } from "@tanstack/react-query";
 
-import { TDataQualityTab, IDataQualityParams } from "./data-quality.types";
+import { TDataQualityTab } from "./data-quality.types";
 import { DataQualityOptions } from "./data-quality.query";
+import { TParams } from "@/shared";
 
 /**
  * Hook to fetch data quality data.
@@ -23,7 +24,7 @@ export function useDataQualityFetcher<T extends TDataQualityTab>({
 }: {
   enabled?: boolean;
   type: T;
-  params?: IDataQualityParams;
+  params?: TParams;
 }) {
   return useQuery({
     ...DataQualityOptions(type, params),

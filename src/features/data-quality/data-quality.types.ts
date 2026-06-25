@@ -10,6 +10,23 @@ import { TTimelinessData, TValidityData, TCompletenessData } from "@/types";
 export type TDataQualityResponse<T> = {
   data: {
     content: T[];
+    totalPages: number;
+    number: number;
+    numberOfElements: number;
+    pageable: {
+      offset: number;
+      pageNumber: number;
+      pageSize: number;
+      paged: boolean;
+      sort: {
+        empty: boolean;
+        sorted: boolean;
+        unsorted: boolean;
+      };
+    };
+    size: number;
+    sort: { empty: false; sorted: true; unsorted: false };
+    totalElements: 34;
   };
   status: string;
   message: string;
@@ -34,19 +51,3 @@ export type TDataQualityCompleteness = {
 export type TDataQualityValidity = {
   data: TValidityData[];
 };
-
-/**
- * Query parameters that can be passed to the data quality API.
- * All fields are optional — only provided fields will be sent.
- */
-export interface IDataQualityParams {
-  page?: number;
-  size?: number;
-  search?: string;
-  sort?: string;
-  order?: "asc" | "desc";
-  startDate?: string;
-  endDate?: string;
-  /** Catch-all for any additional query params */
-  [key: string]: string | number | boolean | undefined;
-}

@@ -1,7 +1,5 @@
 import { TFilterOptions, TFilters } from "@/shared";
-import { METADATA_FILTER_OPTIONS } from "@/shared/constant/filterContent";
 import { TTableColumn } from "@/shared/types/global-types";
-// import { FILTER_OPTIONS } from "./components/FilterSheet";
 
 // ─── Types ──────────────────────────────────────────
 export type TSortDir = "asc" | "desc" | null;
@@ -36,17 +34,13 @@ export interface IDataTable {
 
 export interface IFilterSheetProps {
   open: boolean;
-  // onOpenChange: (open: boolean) => void;
-  filters: TFilters<TFilterOptions>;
-  // onApply: (filters: TFilters<TFilterOptions>) => void;
-  emptyFilter: TFilters<TFilterOptions>;
   filterOptions: TFilterOptions;
   handleApply: () => void;
   handleOpenChange: (open: boolean) => void;
   handleReset: () => void;
-  filterKeys: TFilterKey[];
+  filterKeys: TFilterKey<TFilterOptions>[];
   draft: TFilters<TFilterOptions>;
-  toggleValue: (key: TFilterKey, value: string) => void;
+  toggleValue: (key: TFilterKey<TFilterOptions>, value: string) => void;
 }
 
 export interface ITableOptionsProps<T> {
@@ -62,6 +56,29 @@ export type TEstablishedTableProps<D> = {
   filterOptions: TFilterOptions;
   showTableOptions?: boolean;
   data: D[];
+  handleSort: (key: string) => void;
+  sort?: { key: string; dir: "asc" | "desc" | null };
+  searchQuery?: string;
+  handleSearch?: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  currentPage: number;
+  rowsPerPage: number;
+  setCurrentPage: (value: number) => void;
+  setRowsPerPage: (value: number) => void;
+  totalPages: number;
+
+  draft: TFilters<TFilterOptions>;
+  tempDraft: TFilters<TFilterOptions>;
+  filterSheetOpen: boolean;
+  tableOptionsOpen: boolean;
+  toggleValue: (key: TFilterKey<TFilterOptions>, value: string) => void;
+  removePartialFilter: (key: TFilterKey<TFilterOptions>) => void;
+  handleReset: () => void;
+  handleApply: () => void;
+  filterKeys: TFilterKey<TFilterOptions>[];
+  setDraft: (draft: TFilters<TFilterOptions>) => void;
+  setFilterSheetOpen: (open: boolean) => void;
+  setTableOptionsOpen: (open: boolean) => void;
+  handleOpenChange: (open: boolean) => void;
 };
 
 export type TPaginationProps = {
@@ -70,10 +87,9 @@ export type TPaginationProps = {
   setCurrentPage: (value: number) => void;
   currentPage: number;
   getPageNumbers: () => (number | "ellipsis")[];
-  pagedData: IDataQualityRow[];
   totalPages: number;
 };
 
 // -- Filter Sheet --
 
-export type TFilterKey = keyof typeof METADATA_FILTER_OPTIONS;
+export type TFilterKey<T> = keyof T;

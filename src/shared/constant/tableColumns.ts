@@ -1,12 +1,15 @@
-import { TCompletenessData, TTimelinessData, TValidityData } from "@/types";
 import {
-  IReference2GNetwork,
-  IReference4GNetwork,
-  IReference5GNetwork,
-} from "../types/columnsTypes";
+  T2GData,
+  T4GData,
+  T5GData,
+  TCmZteData,
+  TCompletenessData,
+  TTimelinessData,
+  TValidityData,
+} from "@/types";
 
 export const Reference2GNetworkColumns: {
-  key: keyof IReference2GNetwork;
+  key: keyof T2GData;
   label: string;
   className?: string;
 }[] = [
@@ -22,11 +25,11 @@ export const Reference2GNetworkColumns: {
   { key: "neId", label: "NE ID" },
   { key: "cellNameAlias", label: "Cell Name Alias" },
   { key: "updatedAt", label: "Last Update" },
-  { key: "meId", label: "ME ID" },
+  { key: "meid", label: "ME ID" },
 ];
 
 export const Reference4GNetworkColumns: {
-  key: keyof IReference4GNetwork;
+  key: keyof T4GData;
   label: string;
   className?: string;
 }[] = [
@@ -46,7 +49,7 @@ export const Reference4GNetworkColumns: {
 ];
 
 export const Reference5GNetworkColumns: {
-  key: keyof IReference5GNetwork;
+  key: keyof T5GData;
   label: string;
   className?: string;
 }[] = [
@@ -56,8 +59,8 @@ export const Reference5GNetworkColumns: {
   { key: "cellName", label: "Cell Name" },
   { key: "siteId", label: "Site ID" },
   { key: "siteName", label: "Site Name" },
-  { key: "enodebId", label: "ENodeb ID" },
-  { key: "enodebName", label: "ENodeb Name" },
+  { key: "gnodebId", label: "GNodeB ID" },
+  { key: "gnodebName", label: "GNodeB Name" },
   { key: "tac", label: "TAC" },
   { key: "ci", label: "CI" },
   { key: "neId", label: "NE ID" },
@@ -65,15 +68,30 @@ export const Reference5GNetworkColumns: {
   { key: "updatedAt", label: "Last Update" },
 ];
 
-export const DataQualityTimelinessColumn: {
-  key: keyof TTimelinessData;
+export const ReferenceCmZteColumns: {
+  key: keyof TCmZteData;
   label: string;
   className?: string;
 }[] = [
   { key: "id", label: "ID" },
+  { key: "cellIdentity", label: "Cell Identity" },
+  { key: "userLabel", label: "User Label" },
+  { key: "updatedAt", label: "Last Update" },
+  { key: "gbtsSiteManager", label: "GBTS Site Manager" },
+  { key: "gbssFunction", label: "GBSS Function" },
+  { key: "ggsmCell", label: "GGSN Cell" },
+];
+
+export const DataQualityTimelinessColumn: {
+  key: keyof TTimelinessData;
+  label: string;
+  className?: string;
+  sortable?: boolean;
+}[] = [
+  { key: "id", label: "ID", sortable: false },
   { key: "timestamp", label: "Timestamp" },
   { key: "filename", label: "Filename" },
-  { key: "ipAddress", label: "IP Address" },
+  { key: "ipSource", label: "IP Address" },
   { key: "region", label: "Region" },
   { key: "vendor", label: "Vendor" },
   { key: "category", label: "Category" },
@@ -87,11 +105,12 @@ export const DataQualityValidityColumn: {
   key: keyof TValidityData;
   label: string;
   className?: string;
+  sortable?: boolean;
 }[] = [
-  { key: "id", label: "ID" },
+  { key: "id", label: "ID", sortable: false },
   { key: "timestamp", label: "Timestamp" },
   { key: "filename", label: "Filename" },
-  { key: "ipAddress", label: "IP Address" },
+  { key: "ipSource", label: "IP Address" },
   { key: "region", label: "Region" },
   { key: "vendor", label: "Vendor" },
   { key: "category", label: "Category" },
@@ -105,11 +124,12 @@ export const DataQualityCompletenessColumn: {
   key: keyof TCompletenessData;
   label: string;
   className?: string;
+  sortable?: boolean;
 }[] = [
-  { key: "id", label: "ID" },
+  { key: "id", label: "ID", sortable: false },
   { key: "timestamp", label: "Timestamp" },
   { key: "filename", label: "Filename" },
-  { key: "ipAddress", label: "IP Address" },
+  { key: "ipSource", label: "IP Address" },
   { key: "region", label: "Region" },
   { key: "vendor", label: "Vendor" },
   { key: "category", label: "Category" },

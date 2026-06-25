@@ -8,11 +8,7 @@ import { type DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/atoms/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 
 // ─── Time Input ─────────────────────────────────────
@@ -25,14 +21,13 @@ function TimeInput({
   onChange: (date: Date) => void;
   label: string;
 }) {
-  const hours = value.getHours().toString().padStart(2, "0");
-  const minutes = value.getMinutes().toString().padStart(2, "0");
-  const secs = value.getSeconds().toString().padStart(2, "0");
+  const nTime = new Date(value);
 
-  const handleChange = (
-    field: "hours" | "minutes" | "seconds",
-    raw: string
-  ) => {
+  const hours = nTime.getHours().toString().padStart(2, "0");
+  const minutes = nTime.getMinutes().toString().padStart(2, "0");
+  const secs = nTime.getSeconds().toString().padStart(2, "0");
+
+  const handleChange = (field: "hours" | "minutes" | "seconds", raw: string) => {
     const num = parseInt(raw, 10);
     if (isNaN(num)) return;
 
@@ -115,9 +110,7 @@ export function DateTimeRangePicker({
   const [fromTime, setFromTime] = React.useState<Date>(
     value?.from ?? new Date(2026, 0, 20, 20, 0, 0)
   );
-  const [toTime, setToTime] = React.useState<Date>(
-    value?.to ?? new Date(2026, 0, 24, 20, 0, 0)
-  );
+  const [toTime, setToTime] = React.useState<Date>(value?.to ?? new Date(2026, 0, 24, 20, 0, 0));
 
   // Sync external value changes
   React.useEffect(() => {
@@ -169,8 +162,7 @@ export function DateTimeRangePicker({
   };
 
   // Format display text
-  const formatDisplay = (d: Date) =>
-    format(d, "MMM dd, yyyy - HH:mm:ss");
+  const formatDisplay = (d: Date) => format(d, "MMM dd, yyyy - HH:mm:ss");
 
   const displayText =
     value?.from && value?.to
@@ -182,7 +174,7 @@ export function DateTimeRangePicker({
       <PopoverTrigger asChild>
         <button
           className={cn(
-            "inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm shadow-xs transition-colors hover:bg-muted/50",
+            "shadow-xs inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm transition-colors hover:bg-muted/50",
             className
           )}
         >
@@ -205,16 +197,8 @@ export function DateTimeRangePicker({
 
           {/* Time selectors */}
           <div className="flex items-end justify-between gap-4 p-3">
-            <TimeInput
-              label="Start time"
-              value={fromTime}
-              onChange={setFromTime}
-            />
-            <TimeInput
-              label="End time"
-              value={toTime}
-              onChange={setToTime}
-            />
+            <TimeInput label="Start time" value={fromTime} onChange={setFromTime} />
+            <TimeInput label="End time" value={toTime} onChange={setToTime} />
             <Button size="sm" onClick={handleApply} className="ml-auto">
               Apply
             </Button>

@@ -2,7 +2,7 @@ export type TCompletenessData = {
   id: number;
   timestamp: number;
   filename: string | null;
-  ipAddress: string | null;
+  ipSource: string | null;
   region: string;
   vendor: string;
   category: string;
@@ -17,7 +17,7 @@ export type TTimelinessData = {
   id: number;
   timestamp: number;
   filename: string | null;
-  ipAddress: string;
+  ipSource: string;
   region: string;
   vendor: string;
   category: string;
@@ -31,7 +31,7 @@ export type TValidityData = {
   id: number;
   timestamp: number;
   filename: string | null;
-  ipAddress: string;
+  ipSource: string;
   region: string;
   vendor: string;
   category: string;
@@ -53,4 +53,62 @@ export type TDataQualityResponse = {
   };
   status: number;
   message: string;
+};
+
+export type T2GData = {
+  id: number;
+  date: string;
+  vendor: string;
+  cellName: string;
+  siteId: string;
+  siteName: string;
+  bscName: string;
+  lac: string;
+  ci: string;
+  neId: string;
+  cellNameAlias: string;
+  updatedAt: string;
+  meid: string;
+};
+
+export type T4GData = {
+  id: number;
+  date: string;
+  vendor: string;
+  cellName: string;
+  siteId: string;
+  siteName: string;
+  enodebId: string;
+  enodebName: string;
+  tac: string;
+  ci: string;
+  neId: string;
+  cellNameAlias: string;
+  updatedAt: string;
+};
+
+export type T5GData = {
+  id: number;
+  date: string;
+  vendor: string;
+  cellName: string;
+  siteId: string;
+  siteName: string;
+  gnodebId: string;
+  gnodebName: string;
+  tac: string;
+  ci: string;
+  neId: string;
+  cellNameAlias: string;
+  updatedAt: string;
+};
+
+export type TCmZteData = {
+  id: number;
+  cellIdentity: string;
+  userLabel: string;
+  updatedAt: string;
+  gbtsSiteManager: string;
+  gbssFunction: string;
+  ggsmCell: string;
 };

@@ -14,59 +14,48 @@ export function EstablishedTable<D>({
   showTableOptions = false,
   ...props
 }: TEstablishedTableProps<D>) {
-  const {
-    sort,
-    // filters,
-    pagedData,
-    handleSort,
-    draft,
-    // setDraft,
-    // setFilters,
-    totalPages,
-    isCollapsed,
-    rowsPerPage,
-    currentPage,
-    searchQuery,
-    setSearchQuery,
-    setRowsPerPage,
-    setCurrentPage,
-    getPageNumbers,
-    filterSheetOpen,
-    tableOptionsOpen,
-    setFilterSheetOpen,
-    setTableOptionsOpen,
-    removePartialFilter,
-    handleApply,
-    handleOpenChange,
-    handleReset,
-    filterKeys,
-    toggleValue,
-  } = useEstablishedTable({
-    ...props,
-  });
+  const { isCollapsed, getPageNumbers, tableOptionsOpen, setTableOptionsOpen } =
+    useEstablishedTable({
+      ...props,
+    });
 
   // Column visibility state — starts with all columns from props
   const [visibleColumns, setVisibleColumns] = useState<TTableColumn<D>[]>(props.columns);
 
   useEffect(() => {
     setVisibleColumns(props.columns);
-    handleReset();
-  }, [props.columns]);
+    props?.handleReset();
+  }, [props?.columns, props?.handleReset]);
 
-  const activeFilters = Object.entries(draft as TFilters<TFilterOptions>).filter(
-    ([_, value]) => value.length > 0
+  const activeFilters = Object?.entries(props?.draft as TFilters<TFilterOptions>)?.filter(
+    ([_, value]) => value?.length > 0
   );
 
+  function formatDate(timestamp: number): string {
+    const normalizedTimestamp = timestamp.toString().length === 10 ? timestamp * 1000 : timestamp;
+
+    const date = new Date(normalizedTimestamp);
+
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    const year = date.getFullYear();
+
+    const hours = String(date.getHours()).padStart(2, "0");
+    const minutes = String(date.getMinutes()).padStart(2, "0");
+    const seconds = String(date.getSeconds()).padStart(2, "0");
+
+    return `${month} ${day}, ${year} - ${hours}:${minutes}:${seconds}`;
+  }
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-3 pt-5">
         <div className="relative min-w-[200px] max-w-sm flex-1">
           <Components.Input
             placeholder="IP Address or Total Files..."
-            value={searchQuery}
+            value={props?.searchQuery}
             onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setCurrentPage(1);
+              props?.handleSearch?.(e);
+              props?.setCurrentPage(1);
             }}
             className="pr-9"
           />
@@ -92,7 +81,7 @@ export function EstablishedTable<D>({
             variant="outline"
             size="default"
             className="gap-2"
-            onClick={() => setFilterSheetOpen(true)}
+            onClick={() => props.handleOpenChange(true)}
           >
             <ListFilter className="h-4 w-4" />
             Filter
@@ -116,7 +105,7 @@ export function EstablishedTable<D>({
               <CircleX
                 className="cursor-pointer"
                 onClick={() => {
-                  removePartialFilter(key as TFilterKey);
+                  props?.removePartialFilter(key as TFilterKey<TFilterOptions>);
                 }}
                 size={15}
               />
@@ -140,8 +129,9 @@ export function EstablishedTable<D>({
                   <SortableHeader
                     label={col.label}
                     sortKey={col.key as string}
-                    currentSort={sort}
-                    onSort={handleSort}
+                    currentSort={props?.sort as { key: string; dir: "asc" | "desc" | null }}
+                    onSort={props?.handleSort}
+                    sortable={col?.sortable}
                   />
                 </Components.TableHead>
               ))}
@@ -156,7 +146,7 @@ export function EstablishedTable<D>({
             </Components.TableRow>
           </Components.TableHeader>
           <Components.TableBody>
-            {pagedData?.length === 0 ? (
+            {props?.data?.length === 0 ? (
               <Components.TableRow>
                 <Components.TableCell
                   colSpan={visibleColumns?.length + 1}
@@ -166,11 +156,14 @@ export function EstablishedTable<D>({
                 </Components.TableCell>
               </Components.TableRow>
             ) : (
-              pagedData?.map((row) => (
-                <Components.TableRow key={row.id}>
+              props?.data?.map((row) => (
+                <Components.TableRow key={(row as { id: number }).id}>
                   {visibleColumns?.map((col) => (
                     <Components.TableCell key={col.key as string} className="h-12 text-sm">
-                      {row[col.key as keyof typeof row] ?? "-"}
+                      {/* if key === timestamp use formatDate */}
+                      {col.key === "timestamp"
+                        ? formatDate(row[col.key as keyof typeof row] as number)
+                        : ((row[col.key as keyof typeof row] as React.ReactNode) ?? "-")}
                     </Components.TableCell>
                   ))}
                   {/* <Components.TableCell>
@@ -184,29 +177,24 @@ export function EstablishedTable<D>({
 
         {/* ── Pagination ────────────────────────────────────── */}
         <Pagination
-          rowsPerPage={rowsPerPage}
-          setRowsPerPage={setRowsPerPage}
-          setCurrentPage={setCurrentPage}
-          currentPage={currentPage}
+          rowsPerPage={props?.rowsPerPage}
+          setRowsPerPage={props?.setRowsPerPage}
+          setCurrentPage={props?.setCurrentPage}
+          currentPage={props?.currentPage}
           getPageNumbers={getPageNumbers}
-          totalPages={totalPages}
-          pagedData={pagedData}
+          totalPages={props?.totalPages}
         />
       </div>
 
       {/* ── Filter Sheet ────────────────────────────────────── */}
       <FilterSheet
-        handleApply={handleApply}
-        handleOpenChange={handleOpenChange}
-        handleReset={handleReset}
-        filterKeys={filterKeys}
-        draft={draft as TFilters<TFilterOptions>}
-        toggleValue={toggleValue}
-        open={filterSheetOpen}
-        // onOpenChange={setFilterSheetOpen}
-        filters={draft as TFilters<TFilterOptions>}
-        // onApply={setDraft}
-        emptyFilter={props.emptyFilter}
+        handleApply={props?.handleApply}
+        handleOpenChange={props?.handleOpenChange}
+        handleReset={props?.handleReset}
+        filterKeys={props?.filterKeys}
+        draft={props?.tempDraft}
+        toggleValue={props?.toggleValue}
+        open={props?.filterSheetOpen}
         filterOptions={props.filterOptions}
       />
 

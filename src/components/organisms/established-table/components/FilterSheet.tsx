@@ -1,6 +1,5 @@
 import * as Components from "@/components";
 
-// import useEstablishedTable from "../hooks";
 import { IFilterSheetProps } from "../types";
 
 export function FilterSheet({
@@ -11,11 +10,8 @@ export function FilterSheet({
   draft,
   toggleValue,
   open,
-  ...props
+  filterOptions,
 }: IFilterSheetProps) {
-  // const { handleApply, handleOpenChange, handleReset, filterKeys, draft, toggleValue } =
-  //   useEstablishedTable({ ...props });
-
   return (
     <Components.Sheet open={open} onOpenChange={handleOpenChange}>
       <Components.SheetContent
@@ -34,9 +30,8 @@ export function FilterSheet({
         {/* ── Body ───────────────────────────────────── */}
         <div className="flex-1 overflow-y-auto px-4 py-4">
           <div className="flex flex-col gap-4">
-            {filterKeys.map((key, idx) => {
-              const group = props.filterOptions[key];
-              // console.log(group);
+            {filterKeys?.map((key, idx) => {
+              const group = filterOptions[key];
               return (
                 <div key={key}>
                   {/* Separator between groups */}
@@ -44,13 +39,13 @@ export function FilterSheet({
 
                   {/* Group label */}
                   <Components.Label className="mb-1 block text-sm font-medium text-foreground">
-                    {group.label}
+                    {group?.label}
                   </Components.Label>
 
                   {/* Checkbox list */}
                   <div className="mt-1 flex flex-col gap-1">
-                    {group.options.map((option) => {
-                      const checked = draft[key].includes(option);
+                    {group?.options?.map((option) => {
+                      const checked = draft[key]?.includes(option);
 
                       const id = `filter-${key}-${option}`;
                       return (

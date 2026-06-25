@@ -1,10 +1,7 @@
 import { axiosInstance } from "@/lib/axios";
-import type {
-  TDataQualityTab,
-  TDataQualityResponse,
-  IDataQualityParams,
-  TDataQualityMap,
-} from "./data-quality.types";
+import { TParams } from "@/shared";
+
+import type { TDataQualityTab, TDataQualityResponse, TDataQualityMap } from "./data-quality.types";
 
 /**
  * Fetch data quality data.
@@ -13,10 +10,8 @@ import type {
  * @param type  - The quality tab (completeness | timeliness | validity)
  * @param params - Optional query parameters (page, size, search, sort, etc.)
  */
-export async function getDataQuality<T extends TDataQualityTab>(
-  type: T,
-  params?: IDataQualityParams
-) {
+
+export async function getDataQuality<T extends TDataQualityTab>(type: T, params?: TParams) {
   // Strip undefined values so they are not sent as "undefined" strings
   const cleanParams = params
     ? Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined))

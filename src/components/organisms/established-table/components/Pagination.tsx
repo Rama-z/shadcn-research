@@ -55,7 +55,7 @@ export function Pagination({
             </Components.Button>
           ) : (
             <Components.Button
-              key={page}
+              key={`${page}-${idx}`}
               variant={page === currentPage ? "outline" : "ghost"}
               size="sm"
               onClick={() => setCurrentPage(page)}

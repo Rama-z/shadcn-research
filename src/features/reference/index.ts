@@ -1,8 +1,7 @@
-import { IntegratedCams } from "./components/IntegratedCam";
+import { IntegratedCam } from "./components/IntegratedCam";
 import { ConfigurationManagement } from "./components/ConfigurationManagement";
 
-export { ConfigurationManagement, IntegratedCams };
+export { ConfigurationManagement, IntegratedCam };
 export { useICamFetcher } from "./reference.hooks";
 export { referenceKeys, ICamQueryOptions } from "./reference.query";
 export { type TNetworkTab } from "./reference.types";
-export type { TwoGCountResponse } from "./reference.types";

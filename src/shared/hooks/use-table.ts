@@ -1,0 +1,161 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { TFilters, TFilterOptions, TParams } from "../types";
+import { TFilterKey } from "@/components/organisms/established-table/types";
+
+type SortDir = "asc" | "desc" | null;
+
+const useTable = ({
+  emptyFilter,
+  filterOptions,
+}: {
+  filterOptions: TFilterOptions;
+  emptyFilter: TFilters<TFilterOptions>;
+}) => {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [sort, setSort] = useState<{ key: string; dir: SortDir }>({
+    key: "",
+    dir: null,
+  });
+  const [dateRange, setDateRange] = useState<any>({
+    from: 1781667056000,
+    to: 1781753456000,
+  });
+
+  const handleSearch = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchQuery(e.target.value);
+    setCurrentPage(1);
+  }, []);
+
+  const handleSort = useCallback((key: string) => {
+    setSort((prev) => {
+      if (prev.key === key) {
+        if (prev.dir === "asc") return { key, dir: "desc" };
+        return { key: "", dir: null };
+      }
+      return { key, dir: "asc" };
+    });
+    setCurrentPage(1);
+  }, []);
+
+  // Filter
+  const [draft, setDraft] = useState<TFilters<TFilterOptions>>(emptyFilter);
+  const [tempDraft, setTempDraft] = useState<TFilters<TFilterOptions>>(emptyFilter);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [tableOptionsOpen, setTableOptionsOpen] = useState(false);
+
+  // Sync state when emptyFilter changes (e.g. changing tabs)
+  useEffect(() => {
+    setDraft(emptyFilter);
+    setTempDraft(emptyFilter);
+  }, [emptyFilter]);
+
+  // When sheet opens: copy applied filters (draft) → working filters (tempDraft)
+  // When sheet closes: just close, tempDraft changes are discarded
+  const handleOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      if (nextOpen) {
+        setTempDraft(draft);
+      }
+      setFilterSheetOpen(nextOpen);
+    },
+    [draft]
+  );
+
+  // Toggle a single checkbox value (updates tempDraft only — not committed yet)
+  const toggleValue = useCallback((key: TFilterKey<TFilterOptions>, value: string) => {
+    setTempDraft((prev) => {
+      const current = prev[key];
+      const next = current.includes(value)
+        ? current.filter((v) => v !== value)
+        : [...current, value];
+      return { ...prev, [key]: next };
+    });
+  }, []);
+
+  // Remove a filter from the applied badges (updates both draft and tempDraft)
+  const removePartialFilter = useCallback((key: TFilterKey<TFilterOptions>) => {
+    const reset = (prev: TFilters<TFilterOptions>) => ({ ...prev, [key]: [] });
+    setDraft(reset);
+    setTempDraft(reset);
+  }, []);
+
+  // Reset working filters inside the sheet (does NOT affect applied badges)
+  const handleReset = useCallback(() => {
+    setTempDraft(emptyFilter);
+  }, [emptyFilter]);
+
+  // Commit working filters → applied filters, close sheet
+  const handleApply = useCallback(() => {
+    setDraft(tempDraft);
+    setFilterSheetOpen(false);
+  }, [tempDraft]);
+
+  const filterKeys = Object.keys(filterOptions) as TFilterKey<TFilterOptions>[];
+
+  // ── Build query params from local state ──
+  const queryParams = useMemo<any>(() => {
+    const params: TParams = {
+      page: currentPage - 1,
+      size: rowsPerPage,
+    };
+
+    if (searchQuery) {
+      params.smartSearch = searchQuery;
+    }
+
+    if (sort.key && sort.dir) {
+      params.sortBy = sort.key;
+      params.sortDir = sort.dir.toUpperCase();
+    }
+
+    if (dateRange.from) {
+      params.minTimestamp = dateRange.from;
+    }
+
+    if (dateRange.to) {
+      params.maxTimestamp = dateRange.to;
+    }
+
+    // Append applied filters as comma-separated strings
+    // e.g. { rule: ["A", "B"], vendor: ["HUAWEI"] } → { rule: "A,B", vendor: "HUAWEI" }
+    if (draft) {
+      Object.entries(draft).forEach(([key, values]) => {
+        if (Array.isArray(values) && values.length > 0) {
+          (params as Record<string, unknown>)[key] = values.join(",");
+        }
+      });
+    }
+
+    return params;
+  }, [dateRange, currentPage, rowsPerPage, searchQuery, sort, draft]);
+
+  return {
+    searchQuery,
+    handleSearch,
+    sort,
+    handleSort,
+    currentPage,
+    rowsPerPage,
+    setCurrentPage,
+    setRowsPerPage,
+    queryParams,
+    draft,
+    tempDraft,
+    filterSheetOpen,
+    tableOptionsOpen,
+    toggleValue,
+    removePartialFilter,
+    handleReset,
+    handleApply,
+    filterKeys,
+    setDraft,
+    setDateRange,
+    setFilterSheetOpen,
+    setTableOptionsOpen,
+    handleOpenChange,
+  };
+};
+
+export default useTable;

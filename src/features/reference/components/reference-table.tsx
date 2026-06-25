@@ -2,7 +2,7 @@ import React, { useState, useMemo } from "react";
 
 import { Separator } from "@/components/ui/separator";
 import { DateTimeRangePicker, type DateTimeRange } from "@/components/ui/date-time-range-picker";
-import { IntegratedCams } from "./IntegratedCam";
+import { IntegratedCam } from "./IntegratedCam";
 import { ConfigurationManagement } from "./ConfigurationManagement";
 
 // ─── Types ──────────────────────────────────────────
@@ -25,7 +25,7 @@ export function ReferenceTable() {
   const displayedDataQuality = useMemo(() => {
     switch (activeTab) {
       case "integratedCam":
-        return <IntegratedCams />;
+        return <IntegratedCam />;
 
       case "configurationManagement":
         return <ConfigurationManagement />;
