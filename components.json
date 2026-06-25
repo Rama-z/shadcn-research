@@ -15,7 +15,7 @@
   "aliases": {
     "components": "@/components",
     "utils": "@/lib/utils",
-    "ui": "@/components/atoms/ui",
+    "ui": "src/components/atoms",
     "lib": "@/lib",
     "hooks": "@/shared/hooks",
     "types": "@/types"

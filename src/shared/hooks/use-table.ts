@@ -143,6 +143,7 @@ const useTable = ({
     queryParams,
     draft,
     tempDraft,
+    dateRange,
     filterSheetOpen,
     tableOptionsOpen,
     toggleValue,

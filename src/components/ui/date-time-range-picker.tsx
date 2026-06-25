@@ -1,15 +1,16 @@
 "use client";
 
 import * as React from "react";
+import { type DateRange } from "react-day-picker";
 import { CalendarIcon, Clock } from "lucide-react";
 import { format, setHours, setMinutes, setSeconds } from "date-fns";
-import { type DateRange } from "react-day-picker";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/atoms/ui/calendar";
+import { Calendar } from "@/components/atoms/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
+import { useThemeStore } from "@/store/theme-store";
 
 // ─── Time Input ─────────────────────────────────────
 function TimeInput({
@@ -100,6 +101,7 @@ export function DateTimeRangePicker({
   className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
+  const { theme } = useThemeStore();
 
   // Internal date range (calendar part only)
   const [calRange, setCalRange] = React.useState<DateRange | undefined>(
@@ -161,14 +163,6 @@ export function DateTimeRangePicker({
     setOpen(false);
   };
 
-  // Format display text
-  const formatDisplay = (d: Date) => format(d, "MMM dd, yyyy - HH:mm:ss");
-
-  const displayText =
-    value?.from && value?.to
-      ? `${formatDisplay(value.from)} → ${formatDisplay(value.to)}`
-      : "Pick a date & time range";
-
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -179,7 +173,7 @@ export function DateTimeRangePicker({
           )}
         >
           <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-          <span className="text-foreground">{displayText}</span>
+          {format(fromTime, "LLL dd, y")} - {format(toTime, "LLL dd, y")}
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="end">
@@ -196,7 +190,13 @@ export function DateTimeRangePicker({
           <Separator />
 
           {/* Time selectors */}
-          <div className="flex items-end justify-between gap-4 p-3">
+          <div
+            // className="flex items-end justify-between gap-4 p-3"
+            className={cn(
+              "flex items-end justify-between gap-4 p-3",
+              theme === "dark" ? "bg-black" : "bg-white"
+            )}
+          >
             <TimeInput label="Start time" value={fromTime} onChange={setFromTime} />
             <TimeInput label="End time" value={toTime} onChange={setToTime} />
             <Button size="sm" onClick={handleApply} className="ml-auto">

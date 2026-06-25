@@ -2,7 +2,6 @@ import React, { useState, useMemo } from "react";
 
 import { Separator } from "@/components/ui/separator";
 import { TCompletenessData, TTimelinessData, TValidityData } from "@/types";
-import { DateTimeRangePicker } from "@/components/composite/date-time-range-picker";
 
 import { useDataQualityFetcher } from "../data-quality.hooks";
 import { EstablishedTable } from "@/components";
@@ -18,6 +17,7 @@ import {
   EMPTY_DATA_VALIDITY_FILTERS,
 } from "@/shared";
 import useTable from "@/shared/hooks/use-table";
+import { RangePickers } from "@/components/composite/RangePickers";
 
 // ─── Types ──────────────────────────────────────────
 type TabKey = "completeness" | "timeliness" | "validity";
@@ -25,7 +25,6 @@ type TabKey = "completeness" | "timeliness" | "validity";
 // ─── Main component ─────────────────────────────────
 export function DataQualityTable() {
   const [activeTab, setActiveTab] = useState<TabKey>("completeness");
-
   const filterOptions = useMemo(() => {
     switch (activeTab) {
       case "completeness":
@@ -141,11 +140,17 @@ export function DataQualityTable() {
             ))}
           </div>
 
-          <DateTimeRangePicker
-            {...tableProps}
-            placeholder="Select date range"
-            numberOfMonths={2}
-            align="end"
+          <RangePickers
+            value={{
+              from: new Date(tableProps.dateRange.from),
+              to: new Date(tableProps.dateRange.to),
+            }}
+            onChange={(range) => {
+              tableProps.setDateRange({
+                from: range.from.getTime(),
+                to: range.to.getTime(),
+              });
+            }}
           />
         </div>
       </div>

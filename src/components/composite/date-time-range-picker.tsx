@@ -7,12 +7,8 @@ import { type DateRange } from "react-day-picker";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/atoms/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Calendar } from "@/components/atoms/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 
 // ─── Types ──────────────────────────────────────────
@@ -127,12 +123,8 @@ export function DateTimeRangePicker({
   );
 
   // Internal time states
-  const [fromTime, setFromTime] = React.useState<Date>(
-    value?.from ?? new Date()
-  );
-  const [toTime, setToTime] = React.useState<Date>(
-    value?.to ?? new Date()
-  );
+  const [fromTime, setFromTime] = React.useState<Date>(value?.from ?? new Date());
+  const [toTime, setToTime] = React.useState<Date>(value?.to ?? new Date());
 
   // Sync when external value changes
   React.useEffect(() => {
@@ -198,7 +190,18 @@ export function DateTimeRangePicker({
           )}
         >
           <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-          <span className="text-foreground">{displayText}</span>
+          {/* <span className="text-foreground">{displayText}</span> */}
+          {calRange?.from ? (
+            calRange?.to ? (
+              <>
+                {format(fromTime, "LLL dd, y")} - {format(toTime, "LLL dd, y")}
+              </>
+            ) : (
+              format(fromTime, "LLL dd, y")
+            )
+          ) : (
+            <span>Pick a date</span>
+          )}
         </button>
       </PopoverTrigger>
 
@@ -227,18 +230,10 @@ export function DateTimeRangePicker({
           {/* ── Time inputs + Apply ───────────────────── */}
           <div className="flex items-end gap-4 bg-card p-3">
             <div className="flex-1">
-              <TimeField
-                label="Start time"
-                value={fromTime}
-                onChange={setFromTime}
-              />
+              <TimeField label="Start time" value={fromTime} onChange={setFromTime} />
             </div>
             <div className="flex-1">
-              <TimeField
-                label="End time"
-                value={toTime}
-                onChange={setToTime}
-              />
+              <TimeField label="End time" value={toTime} onChange={setToTime} />
             </div>
             <Button size="sm" onClick={handleApply}>
               Apply
