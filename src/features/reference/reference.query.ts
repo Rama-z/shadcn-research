@@ -2,7 +2,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getCmZteData, getICamData } from "./reference.api";
 import { TNetworkTab } from "./reference.types";
-import { TParams } from "@/shared";
+import { TParams, TTableQueryParams } from "@/shared";
 
 /**
  * Query key factory for the reference feature.
@@ -29,7 +29,7 @@ export const ICamQueryOptions = (type: TNetworkTab, params?: TParams) => {
   });
 };
 
-export const cmZteQueryOptions = (params?: TParams) => {
+export const cmZteQueryOptions = (params: TTableQueryParams) => {
   return queryOptions({
     queryKey: referenceKeys.cmZteList(params),
     queryFn: () => getCmZteData(params),

@@ -10,6 +10,7 @@ import {
   LogOut,
   Shield,
   User,
+  LayoutDashboard,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,10 @@ import { useLogoutMutation } from "@/features/auth/auth.hooks.ts";
 // import { useAuth } from "@/features/auth/auth.hooks.ts";
 
 const menuSections = [
+  {
+    title: "DASHBOARD",
+    items: [{ name: "Dashboard", href: "/", icon: LayoutDashboard }],
+  },
   {
     title: "DATA MANAGEMENT",
     items: [

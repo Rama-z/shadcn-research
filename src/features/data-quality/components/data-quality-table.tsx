@@ -47,9 +47,16 @@ export function DataQualityTable() {
     }
   }, [activeTab]);
 
+  const [dateRange, setDateRange] = useState<{ from: number; to: number }>({
+    // from 1 days ago until now
+    from: Date.now() - 1 * 24 * 60 * 60 * 1000,
+    to: Date.now(),
+  });
+
   const { ...tableProps } = useTable({
     filterOptions,
     emptyFilter,
+    dateRange,
   });
 
   const { data: dataQualityData } = useDataQualityFetcher({
@@ -142,11 +149,11 @@ export function DataQualityTable() {
 
           <RangePickers
             value={{
-              from: new Date(tableProps.dateRange.from),
-              to: new Date(tableProps.dateRange.to),
+              from: new Date(dateRange.from),
+              to: new Date(dateRange.to),
             }}
             onChange={(range) => {
-              tableProps.setDateRange({
+              setDateRange({
                 from: range.from.getTime(),
                 to: range.to.getTime(),
               });

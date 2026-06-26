@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { TFilters, TFilterOptions, TParams } from "../types";
+import { TFilters, TFilterOptions, TParams, TTableQueryParams } from "../types";
 import { TFilterKey } from "@/components/organisms/established-table/types";
 
 type SortDir = "asc" | "desc" | null;
@@ -7,7 +7,12 @@ type SortDir = "asc" | "desc" | null;
 const useTable = ({
   emptyFilter,
   filterOptions,
+  dateRange,
 }: {
+  dateRange: {
+    from: number;
+    to: number;
+  };
   filterOptions: TFilterOptions;
   emptyFilter: TFilters<TFilterOptions>;
 }) => {
@@ -17,10 +22,6 @@ const useTable = ({
   const [sort, setSort] = useState<{ key: string; dir: SortDir }>({
     key: "",
     dir: null,
-  });
-  const [dateRange, setDateRange] = useState<any>({
-    from: 1781667056000,
-    to: 1781753456000,
   });
 
   const handleSearch = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -95,10 +96,15 @@ const useTable = ({
   const filterKeys = Object.keys(filterOptions) as TFilterKey<TFilterOptions>[];
 
   // ── Build query params from local state ──
-  const queryParams = useMemo<any>(() => {
-    const params: TParams = {
+  const queryParams = useMemo<TTableQueryParams>(() => {
+    const params: TTableQueryParams = {
       page: currentPage - 1,
       size: rowsPerPage,
+      smartSearch: "",
+      sortDir: "",
+      sortBy: "",
+      minTimestamp: dateRange.from,
+      maxTimestamp: dateRange.to,
     };
 
     if (searchQuery) {
@@ -131,6 +137,8 @@ const useTable = ({
     return params;
   }, [dateRange, currentPage, rowsPerPage, searchQuery, sort, draft]);
 
+  console.log(queryParams);
+
   return {
     searchQuery,
     handleSearch,
@@ -143,7 +151,7 @@ const useTable = ({
     queryParams,
     draft,
     tempDraft,
-    dateRange,
+    // dateRange,
     filterSheetOpen,
     tableOptionsOpen,
     toggleValue,
@@ -152,7 +160,7 @@ const useTable = ({
     handleApply,
     filterKeys,
     setDraft,
-    setDateRange,
+    // setDateRange,
     setFilterSheetOpen,
     setTableOptionsOpen,
     handleOpenChange,

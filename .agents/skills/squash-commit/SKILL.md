@@ -1,72 +1,96 @@
 ---
 name: squash-commit
-description: 'Melakukan merge dengan squash dari branch saat ini ke branch dev, serta membuat commit message yang rapi dan mematuhi standar Conventional Commits.'
+description: Membuat pesan commit detail untuk squash commit berdasarkan semua commit history dari branch fitur ke branch target (dev).
 ---
 
-# Squash Commit to Dev Skill
+# Squash Commit Skill
 
-Skill ini membantu melakukan merge dengan squash dari branch fitur saat ini ke branch `dev`, serta membuat commit message yang rapi dan mematuhi standar Conventional Commits.
+Skill ini membantu menghasilkan pesan commit gabungan (squash commit) yang deskriptif, terstruktur, dan detail sebelum menggabungkan (merge) branch fitur Anda ke branch target (seperti `dev`).
 
-## Pemicu (Triggers)
+## Pemicu
 
 Gunakan skill ini ketika user meminta:
-- `squash commit ke dev`
-- `squash ke dev`
-- `merge squash ke dev`
-- `squash-commit ke dev`
-- `squash dev`
 
-## Langkah-langkah / Alur Kerja (Workflow)
+- `squash commit ke <nama-branch>` (misal: `squash commit ke dev`)
+- `buatkan squash commit`
+- `squash commit message`
+- `buat pesan commit merge ke dev`
+- `/squash`
 
-1. **Identifikasi Nama Branch**:
-   Dapatkan nama branch saat ini dengan menjalankan:
-   ```bash
-   git branch --show-current
-   ```
-   Misal branch saat ini adalah `<feature-branch>`.
+## ⚠️ BATASAN KRITIS — WAJIB DIPATUHI
 
-2. **Kumpulkan Log Commit & Perubahan**:
-   Dapatkan daftar commit message unik yang ada di branch saat ini tetapi belum ada di `dev`:
+> **Skill ini HANYA bertugas menghasilkan teks pesan commit.**
+>
+> **DILARANG KERAS** melakukan salah satu dari berikut:
+>
+> - `git merge` — **TIDAK BOLEH** menggabungkan branch apapun.
+> - `git commit` — **TIDAK BOLEH** membuat commit baru.
+> - `git push` — **TIDAK BOLEH** melakukan push ke remote.
+> - `git checkout` / `git switch` — **TIDAK BOLEH** berpindah branch.
+> - **Perintah git apapun yang memodifikasi repository.**
+>
+> Tugas agent **berhenti** setelah mencetak pesan commit dalam blok kode markdown.
+> User yang akan copy-paste dan menjalankan perintah git-nya sendiri.
+
+## Alur Kerja (Workflow)
+
+Gunakan perintah **read-only** berikut untuk mengumpulkan data — tidak ada yang memodifikasi repository:
+
+1. **Identifikasi Branch Target**:
+   Gunakan branch `dev` atau `origin/dev` sebagai acuan perbandingan dasar.
+
+2. **Ambil Riwayat Commit** (read-only):
+
    ```bash
    git log dev..HEAD --oneline
    ```
-   Dapatkan juga ringkasan file yang berubah menggunakan:
+
+3. **Ambil Diff Kumulatif** (read-only):
+
    ```bash
-   git diff dev...HEAD --stat
+   git diff dev...HEAD --minimal --ignore-all-space --ignore-blank-lines
    ```
 
-3. **Buat Squashed Commit Message**:
-   Rancang sebuah Conventional Commit message yang mewakili seluruh perubahan tersebut:
-   - **Type**: Pilih tipe utama (misal `feat` jika ada fitur baru, `fix` jika perbaikan bug, `ci` jika perubahan konfigurasi CI/CD/husky).
-   - **Scope**: Tentukan scope berdasarkan bagian kode yang paling banyak berubah (misal `husky`, `ui`, `api`, `dashboard`).
-   - **Description**: Ringkasan singkat perubahan dalam bahasa Inggris (imperative mood).
-   - **Body**: Detail perubahan yang mencakup poin-poin penting, serta daftar commit asli yang di-squash untuk traceability.
+4. **Konstruksi Pesan Squash Commit**:
+   Susun pesan commit berdasarkan gabungan riwayat commit dan analisis diff dengan format Conventional Commits:
 
-   *Format pesan commit yang diusulkan:*
    ```text
-   type(scope): concise description of the squashed changes
+   type(scope): deskripsi ringkas tujuan utama penggabungan branch
 
-   Detailed description of changes:
-   - Point 1
-   - Point 2
+   Penjelasan komprehensif mengenai tujuan perubahan secara keseluruhan di branch ini.
 
-   Squashed commits:
-   - commit-hash-1 commit message 1
-   - commit-hash-2 commit message 2
+   Daftar perubahan terperinci (dikelompokkan secara logis):
+   - [Modul/Komponen]: deskripsi perubahan detail dan alasannya.
+   - [Modul/Komponen]: deskripsi perubahan detail dan alasannya.
+
+   Refs #nomor_isu (jika ada)
    ```
 
-4. **Tampilkan Panduan/Langkah Git**:
-   Berikan pilihan kepada user untuk menjalankan proses merge squash secara otomatis atau manual. Tampilkan perintah berikut dengan jelas:
-   ```bash
-   # 1. Pindah ke branch dev dan pastikan up-to-date
-   git checkout dev && git pull origin dev
-   
-   # 2. Lakukan merge squash
-   git merge --squash <feature-branch>
-   
-   # 3. Lakukan commit dengan pesan yang telah digenerate
-   git commit -m "<header>" -m "<body>"
-   ```
+5. **Selesai — Cetak hasilnya**:
+   Tampilkan pesan commit dalam blok kode markdown dan instruksikan user untuk copy-paste sendiri.
+   **Jangan lanjutkan ke langkah apapun setelah ini.**
 
-5. **Penanganan Konflik**:
-   Beri tahu user bahwa jika terjadi konflik saat `git merge --squash`, mereka perlu menyelesaikannya terlebih dahulu sebelum melanjutkan dengan `git commit`.
+## Aturan Penulisan
+
+- **Bahasa**: Tulis pesan commit dalam bahasa Inggris untuk menjaga standarisasi kode, namun interaksi penjelasan dengan user tetap menggunakan bahasa Indonesia.
+- **Imperative Mood**: Header pesan commit harus menggunakan kalimat perintah (contoh: `add JWT support`, bukan `added` atau `adds`).
+- **Penyelesaian Ambiguitas**: Jika rentang perubahan sangat luas atau memiliki beberapa tipe klasifikasi yang setara (misal antara `feat` dan `refactor`), tampilkan opsi-opsi alternatif kepada user dan mintalah konfirmasi pilihan jenis commit yang diinginkan.
+- **OUTPUT AKHIR**: Cukup tampilkan pesan commit dalam blok kode. Tidak perlu menjalankan `git merge`, `git commit`, atau perintah lain yang memodifikasi repository. User akan menangani proses merge dan commit-nya sendiri.
+
+## Contoh Output
+
+```text
+feat(dashboard): integrate SIM card overview statistics
+
+Implement complete API integration and data visualization for SIM card status summary on the device dashboard.
+
+Detailed changes:
+- Create SimOverviewResponse and DTO type definitions in types
+- Implement DashboardService to fetch overview from DMS API
+- Create SimOverviewAdapter to map DTOs into chart props format
+- Create useSimOverview custom hook utilizing useSWR for caching
+- Implement MSW mock handlers for local testing and register them in mock index
+- Wire data and update DeviceDashboardPageLayout components
+
+Closes #204
+```

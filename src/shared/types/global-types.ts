@@ -17,3 +17,13 @@ export type TParams = {
   /** Catch-all for any additional query params */
   [key: string]: string | number | boolean | undefined;
 };
+
+export type TTableQueryParams = {
+  page: number;
+  size: number;
+  sortBy: string;
+  sortDir: "asc" | "desc" | string;
+  minTimestamp: number;
+  maxTimestamp: number;
+  smartSearch: string;
+};

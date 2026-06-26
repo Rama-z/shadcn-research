@@ -20,7 +20,7 @@ interface BreadcrumbEntry {
 }
 
 const routeBreadcrumbs: Record<string, BreadcrumbEntry> = {
-  "/": { page: "Dashboard" },
+  "/": { page: "Dashboard", category: "Dashboard" },
   "/data-quality": { category: "Data Management", page: "Data Quality" },
   "/metadata": { category: "Data Management", page: "Metadata" },
   "/reference": { category: "Data Management", page: "Reference" },

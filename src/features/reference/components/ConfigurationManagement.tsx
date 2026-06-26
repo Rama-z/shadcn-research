@@ -4,10 +4,15 @@ import * as Shared from "@/shared";
 import useTable from "@/shared/hooks/use-table";
 import { useCmZteFetcher } from "../reference.hooks";
 
-export function ConfigurationManagement() {
+export function ConfigurationManagement({
+  dateRange,
+}: {
+  dateRange: { from: number; to: number };
+}) {
   const { ...tableProps } = useTable({
     filterOptions: Shared.DATA_REFERENCE_2G_FILTER_OPTIONS,
     emptyFilter: Shared.EMPTY_DATA_REFERENCE_2G_FILTERS,
+    dateRange,
   });
 
   const { data: cmZteData } = useCmZteFetcher({

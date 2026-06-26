@@ -1,9 +1,9 @@
 import React, { useState, useMemo } from "react";
 
 import { Separator } from "@/components/ui/separator";
-import { DateTimeRangePicker, type DateTimeRange } from "@/components/ui/date-time-range-picker";
 import { IntegratedCam } from "./IntegratedCam";
 import { ConfigurationManagement } from "./ConfigurationManagement";
+import { RangePickers } from "@/components/composite/RangePickers";
 
 // ─── Types ──────────────────────────────────────────
 type TabKey = "integratedCam" | "configurationManagement";
@@ -17,23 +17,24 @@ export function ReferenceTable() {
     { key: "configurationManagement", label: "Configuration Management" },
   ];
 
-  const [dateRange, setDateRange] = React.useState<DateTimeRange>({
-    from: new Date(2026, 0, 20, 20, 0, 0),
-    to: new Date(2026, 0, 24, 20, 0, 0),
+  const [dateRange, setDateRange] = useState<any>({
+    // from 1 days ago until now
+    from: Date.now() - 1 * 24 * 60 * 60 * 1000,
+    to: Date.now(),
   });
 
   const displayedDataQuality = useMemo(() => {
     switch (activeTab) {
       case "integratedCam":
-        return <IntegratedCam />;
+        return <IntegratedCam dateRange={dateRange} />;
 
       case "configurationManagement":
-        return <ConfigurationManagement />;
+        return <ConfigurationManagement dateRange={dateRange} />;
 
       default:
         return <></>;
     }
-  }, [activeTab]);
+  }, [activeTab, dateRange]);
 
   return (
     <div className="rounded-xl bg-card" id="data-quality-table">
@@ -62,7 +63,18 @@ export function ReferenceTable() {
           </div>
 
           {/* Date time range picker */}
-          <DateTimeRangePicker value={dateRange} onChange={setDateRange} />
+          <RangePickers
+            value={{
+              from: new Date(dateRange.from),
+              to: new Date(dateRange.to),
+            }}
+            onChange={(range) => {
+              setDateRange({
+                from: range.from.getTime(),
+                to: range.to.getTime(),
+              });
+            }}
+          />
         </div>
       </div>
 

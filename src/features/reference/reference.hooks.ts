@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { TNetworkTab } from "./reference.types";
 import { cmZteQueryOptions, ICamQueryOptions } from "./reference.query";
-import { TParams } from "@/shared";
+import { TParams, TTableQueryParams } from "@/shared";
 
 /**
  * Hook to fetch 2G network count data.
@@ -29,9 +29,15 @@ export function useICamFetcher<T extends TNetworkTab>({
   });
 }
 
-export function useCmZteFetcher({ enabled, params }: { enabled?: boolean; params?: TParams }) {
+export function useCmZteFetcher({
+  enabled,
+  params,
+}: {
+  enabled?: boolean;
+  params?: TTableQueryParams;
+}) {
   return useQuery({
-    ...cmZteQueryOptions(params),
+    ...cmZteQueryOptions(params as TTableQueryParams),
     enabled,
   });
 }

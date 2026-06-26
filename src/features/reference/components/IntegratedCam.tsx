@@ -7,7 +7,7 @@ import { T4GData, T5GData, T2GData } from "@/types";
 import { useICamFetcher } from "../reference.hooks";
 import { TNetworkTab } from "../reference.types";
 
-export function IntegratedCam() {
+export function IntegratedCam({ dateRange }: { dateRange: { from: number; to: number } }) {
   const [activeTab, setActiveTab] = useState<TNetworkTab>("2G");
 
   const filterOptions = useMemo(() => {
@@ -35,6 +35,7 @@ export function IntegratedCam() {
   const { ...tableProps } = Shared.useTable({
     filterOptions,
     emptyFilter,
+    dateRange,
   });
 
   const { data: iCamData } = useICamFetcher({
