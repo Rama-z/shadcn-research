@@ -65,7 +65,7 @@ export type TEstablishedTableProps<D> = {
   setCurrentPage: (value: number) => void;
   setRowsPerPage: (value: number) => void;
   totalPages: number;
-
+  totalData: number;
   draft: TFilters<TFilterOptions>;
   tempDraft: TFilters<TFilterOptions>;
   filterSheetOpen: boolean;
@@ -88,6 +88,7 @@ export type TPaginationProps = {
   currentPage: number;
   getPageNumbers: () => (number | "ellipsis")[];
   totalPages: number;
+  totalData: number;
 };
 
 // -- Filter Sheet --

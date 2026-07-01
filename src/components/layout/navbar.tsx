@@ -22,6 +22,8 @@ interface BreadcrumbEntry {
 const routeBreadcrumbs: Record<string, BreadcrumbEntry> = {
   "/": { page: "Dashboard", category: "Dashboard" },
   "/data-quality": { category: "Data Management", page: "Data Quality" },
+  "/cdc-connector": { category: "CDC", page: "CDC Connector" },
+  "/cdc-guideline": { category: "CDC", page: "CDC Guideline" },
   "/metadata": { category: "Data Management", page: "Metadata" },
   "/reference": { category: "Data Management", page: "Reference" },
   "/activity-log": { category: "Monitoring", page: "Activity Log" },

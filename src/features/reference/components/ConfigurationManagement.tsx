@@ -26,6 +26,7 @@ export function ConfigurationManagement({
       {...tableProps}
       data={fullData as TCmZteData[]}
       totalPages={cmZteData?.data?.totalPages as number}
+      totalData={cmZteData?.data?.totalElements as number}
       columns={Shared.ReferenceCmZteColumns}
       emptyFilter={Shared.EMPTY_DATA_REFERENCE_2G_FILTERS}
       filterOptions={Shared.DATA_REFERENCE_2G_FILTER_OPTIONS}

@@ -32,6 +32,9 @@ export function FilterSheet({
           <div className="flex flex-col gap-4">
             {filterKeys?.map((key, idx) => {
               const group = filterOptions[key];
+              const variant = group?.variant ?? "checkbox";
+              const selectedValue = draft[key]?.[0];
+
               return (
                 <div key={key}>
                   {/* Separator between groups */}
@@ -42,28 +45,70 @@ export function FilterSheet({
                     {group?.label}
                   </Components.Label>
 
-                  {/* Checkbox list */}
-                  <div className="mt-1 flex flex-col gap-1">
-                    {group?.options?.map((option) => {
-                      const checked = draft[key]?.includes(option);
+                  {variant === "dropdown" ? (
+                    <Components.Select
+                      value={selectedValue}
+                      onValueChange={(value) => toggleValue(key, value)}
+                    >
+                      <Components.SelectTrigger className="mt-2 h-9 w-full">
+                        <Components.SelectValue placeholder={`Select ${group?.label}`} />
+                      </Components.SelectTrigger>
+                      <Components.SelectContent className="w-[26rem] bg-background">
+                        {group?.options?.map((option) => (
+                          <Components.SelectItem key={option} value={option}>
+                            {option}
+                          </Components.SelectItem>
+                        ))}
+                      </Components.SelectContent>
+                    </Components.Select>
+                  ) : variant === "radio" ? (
+                    <div className="mt-1 flex flex-col gap-1">
+                      {group?.options?.map((option) => {
+                        const checked = selectedValue === option;
+                        const id = `filter-${key}-${option}`;
 
-                      const id = `filter-${key}-${option}`;
-                      return (
-                        <label
-                          key={option}
-                          htmlFor={id}
-                          className="flex h-6 cursor-pointer items-center gap-2"
-                        >
-                          <Components.Checkbox
-                            id={id}
-                            checked={checked}
-                            onCheckedChange={() => toggleValue(key, option)}
-                          />
-                          <span className="text-sm text-muted-foreground">{option}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
+                        return (
+                          <label
+                            key={option}
+                            htmlFor={id}
+                            className="flex h-6 cursor-pointer items-center gap-2"
+                          >
+                            <input
+                              id={id}
+                              type="radio"
+                              name={`filter-${key}`}
+                              checked={checked}
+                              onChange={() => toggleValue(key, option)}
+                              className="h-4 w-4 accent-blue-950"
+                            />
+                            <span className="text-sm text-muted-foreground">{option}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="mt-1 flex flex-col gap-1">
+                      {group?.options?.map((option) => {
+                        const checked = draft[key]?.includes(option);
+
+                        const id = `filter-${key}-${option}`;
+                        return (
+                          <label
+                            key={option}
+                            htmlFor={id}
+                            className="flex h-6 cursor-pointer items-center gap-2"
+                          >
+                            <Components.Checkbox
+                              id={id}
+                              checked={checked}
+                              onCheckedChange={() => toggleValue(key, option)}
+                            />
+                            <span className="text-sm text-muted-foreground">{option}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               );
             })}

@@ -15,7 +15,7 @@ export type TParams = {
   startDate?: string;
   endDate?: string;
   /** Catch-all for any additional query params */
-  [key: string]: string | number | boolean | undefined;
+  [key: string]: string | number | boolean | undefined | unknown[];
 };
 
 export type TTableQueryParams = {

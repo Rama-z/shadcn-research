@@ -30,28 +30,56 @@ export function EstablishedTable<D>({
   const activeFilters = Object?.entries(props?.draft as TFilters<TFilterOptions>)?.filter(
     ([_, value]) => value?.length > 0
   );
+  const formattedDateKeys = new Set(["timestamp", "startTime", "endTime"]);
+  const formattedDurationKeys = new Set(["processingTime"]);
 
   function formatDate(timestamp: number): string {
-    const normalizedTimestamp = timestamp.toString().length === 10 ? timestamp * 1000 : timestamp;
+    const normalizedTimestamp = timestamp?.toString().length === 10 ? timestamp * 1000 : timestamp;
 
     const date = new Date(normalizedTimestamp);
 
-    const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = String(date.getDate()).padStart(2, "0");
+    const month = [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ][date.getMonth()];
     const year = date.getFullYear();
 
     const hours = String(date.getHours()).padStart(2, "0");
     const minutes = String(date.getMinutes()).padStart(2, "0");
     const seconds = String(date.getSeconds()).padStart(2, "0");
 
-    return `${month} ${day}, ${year} - ${hours}:${minutes}:${seconds}`;
+    return `${day} ${month} ${year} ${hours}:${minutes}:${seconds}`;
   }
+
+  function formatDuration(milliseconds: number): string {
+    const totalSeconds = Math.floor(milliseconds / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+
+    if (minutes === 0) {
+      return `${seconds}s`;
+    }
+
+    return `${minutes}m ${seconds}s`;
+  }
+
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-3 pt-5">
         <div className="relative min-w-[200px] max-w-sm flex-1">
           <Components.Input
-            placeholder="IP Address or Total Files..."
+            placeholder="Filename or IP Address"
             value={props?.searchQuery}
             onChange={(e) => {
               props?.handleSearch?.(e);
@@ -160,10 +188,11 @@ export function EstablishedTable<D>({
                 <Components.TableRow key={(row as { id: number }).id}>
                   {visibleColumns?.map((col) => (
                     <Components.TableCell key={col.key as string} className="h-12 text-sm">
-                      {/* if key === timestamp use formatDate */}
-                      {col.key === "timestamp"
+                      {formattedDateKeys.has(col.key as string)
                         ? formatDate(row[col.key as keyof typeof row] as number)
-                        : ((row[col.key as keyof typeof row] as React.ReactNode) ?? "-")}
+                        : formattedDurationKeys.has(col.key as string)
+                          ? formatDuration(row[col.key as keyof typeof row] as number)
+                          : ((row[col.key as keyof typeof row] as React.ReactNode) ?? "-")}
                     </Components.TableCell>
                   ))}
                   {/* <Components.TableCell>
@@ -183,6 +212,7 @@ export function EstablishedTable<D>({
           currentPage={props?.currentPage}
           getPageNumbers={getPageNumbers}
           totalPages={props?.totalPages}
+          totalData={props?.totalData}
         />
       </div>
 

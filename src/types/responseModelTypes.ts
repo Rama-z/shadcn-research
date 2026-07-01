@@ -112,3 +112,5 @@ export type TCmZteData = {
   gbssFunction: string;
   ggsmCell: string;
 };
+
+export type TDashboardData = Record<string, unknown>;

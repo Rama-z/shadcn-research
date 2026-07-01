@@ -88,7 +88,6 @@ export const DataQualityTimelinessColumn: {
   className?: string;
   sortable?: boolean;
 }[] = [
-  { key: "id", label: "ID", sortable: false },
   { key: "timestamp", label: "Timestamp" },
   { key: "filename", label: "Filename" },
   { key: "ipSource", label: "IP Address" },
@@ -107,7 +106,6 @@ export const DataQualityValidityColumn: {
   className?: string;
   sortable?: boolean;
 }[] = [
-  { key: "id", label: "ID", sortable: false },
   { key: "timestamp", label: "Timestamp" },
   { key: "filename", label: "Filename" },
   { key: "ipSource", label: "IP Address" },
@@ -117,7 +115,7 @@ export const DataQualityValidityColumn: {
   { key: "neType", label: "NE Type" },
   { key: "count", label: "Count" },
   { key: "expectedCount", label: "Expected Count" },
-  { key: "result", label: "Result" },
+  { key: "result", label: "Validity(%)" },
 ];
 
 export const DataQualityCompletenessColumn: {
@@ -126,7 +124,6 @@ export const DataQualityCompletenessColumn: {
   className?: string;
   sortable?: boolean;
 }[] = [
-  { key: "id", label: "ID", sortable: false },
   { key: "timestamp", label: "Timestamp" },
   { key: "filename", label: "Filename" },
   { key: "ipSource", label: "IP Address" },
@@ -134,7 +131,8 @@ export const DataQualityCompletenessColumn: {
   { key: "vendor", label: "Vendor" },
   { key: "category", label: "Category" },
   { key: "neType", label: "NE Type" },
+  { key: "rule", label: "Rules" },
   { key: "count", label: "Count" },
   { key: "expectedCount", label: "Expected Count" },
-  { key: "result", label: "Result" },
+  { key: "result", label: "Completeness(%)" },
 ];

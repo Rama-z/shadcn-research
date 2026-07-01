@@ -35,6 +35,13 @@ const menuSections = [
     ],
   },
   {
+    title: "CDC",
+    items: [
+      { name: "CDC Connector", href: "/cdc-connector", icon: Database },
+      { name: "Guidelines", href: "/cdc-guideline", icon: ScrollText },
+    ],
+  },
+  {
     title: "MONITORING",
     items: [{ name: "Activity Log", href: "/activity-log", icon: ScrollText }],
   },

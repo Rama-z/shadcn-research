@@ -3,7 +3,7 @@ import React, { useState, useMemo } from "react";
 import { Separator } from "@/components/ui/separator";
 import { IntegratedCam } from "./IntegratedCam";
 import { ConfigurationManagement } from "./ConfigurationManagement";
-import { RangePickers } from "@/components/composite/RangePickers";
+import { RangePickers } from "@/components/composite/range-picker";
 
 // ─── Types ──────────────────────────────────────────
 type TabKey = "integratedCam" | "configurationManagement";

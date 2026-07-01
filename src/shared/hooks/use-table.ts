@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { TFilters, TFilterOptions, TParams, TTableQueryParams } from "../types";
+import { TFilters, TFilterOptions, TTableQueryParams } from "../types";
 import { TFilterKey } from "@/components/organisms/established-table/types";
 
 type SortDir = "asc" | "desc" | null;
@@ -64,16 +64,24 @@ const useTable = ({
     [draft]
   );
 
-  // Toggle a single checkbox value (updates tempDraft only — not committed yet)
-  const toggleValue = useCallback((key: TFilterKey<TFilterOptions>, value: string) => {
-    setTempDraft((prev) => {
-      const current = prev[key];
-      const next = current.includes(value)
-        ? current.filter((v) => v !== value)
-        : [...current, value];
-      return { ...prev, [key]: next };
-    });
-  }, []);
+  // Update a working filter value only; changes are committed when Apply is clicked.
+  const toggleValue = useCallback(
+    (key: TFilterKey<TFilterOptions>, value: string) => {
+      setTempDraft((prev) => {
+        const current = prev[key];
+        const variant = filterOptions[key]?.variant ?? "checkbox";
+        const next =
+          variant === "checkbox"
+            ? current.includes(value)
+              ? current.filter((v) => v !== value)
+              : [...current, value]
+            : [value];
+
+        return { ...prev, [key]: next };
+      });
+    },
+    [filterOptions]
+  );
 
   // Remove a filter from the applied badges (updates both draft and tempDraft)
   const removePartialFilter = useCallback((key: TFilterKey<TFilterOptions>) => {
@@ -136,8 +144,6 @@ const useTable = ({
 
     return params;
   }, [dateRange, currentPage, rowsPerPage, searchQuery, sort, draft]);
-
-  console.log(queryParams);
 
   return {
     searchQuery,

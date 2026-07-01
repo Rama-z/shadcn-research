@@ -46,7 +46,7 @@ export interface ButtonProps
   isLoading?: boolean;
 }
 
-function Button({
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
   className,
   variant,
   size,
@@ -55,7 +55,7 @@ function Button({
   children,
   disabled,
   ...props
-}: ButtonProps) {
+}, ref) => {
   const Comp = asChild ? Slot : "button";
 
   return (
@@ -65,13 +65,15 @@ function Button({
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
       disabled={isLoading || disabled}
+      ref={ref}
       {...props}
     >
       {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
       {children}
     </Comp>
   );
-}
+});
+Button.displayName = "Button";
 
 // eslint-disable-next-line react-refresh/only-export-components
 export { Button, buttonVariants };

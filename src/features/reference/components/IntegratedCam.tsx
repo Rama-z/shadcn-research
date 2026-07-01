@@ -73,6 +73,7 @@ export function IntegratedCam({ dateRange }: { dateRange: { from: number; to: nu
           <Components.EstablishedTable<T2GData>
             {...tableProps}
             data={fullData as T2GData[]}
+            totalData={iCamData?.data?.totalElements as number}
             totalPages={iCamData?.data?.totalPages as number}
             columns={Shared.Reference2GNetworkColumns}
             emptyFilter={Shared.EMPTY_DATA_REFERENCE_2G_FILTERS}
@@ -87,6 +88,7 @@ export function IntegratedCam({ dateRange }: { dateRange: { from: number; to: nu
           <Components.EstablishedTable<T4GData>
             {...tableProps}
             data={fullData as T4GData[]}
+            totalData={iCamData?.data?.totalElements as number}
             totalPages={iCamData?.data?.totalPages as number}
             columns={Shared.Reference4GNetworkColumns}
             emptyFilter={Shared.EMPTY_DATA_REFERENCE_2G_FILTERS}
@@ -101,6 +103,7 @@ export function IntegratedCam({ dateRange }: { dateRange: { from: number; to: nu
           <Components.EstablishedTable<T5GData>
             {...tableProps}
             data={fullData as T5GData[]}
+            totalData={iCamData?.data?.totalElements as number}
             totalPages={iCamData?.data?.totalPages as number}
             columns={Shared.Reference5GNetworkColumns}
             emptyFilter={Shared.EMPTY_DATA_REFERENCE_5G_FILTERS}

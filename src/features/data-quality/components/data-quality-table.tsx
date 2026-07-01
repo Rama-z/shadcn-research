@@ -17,7 +17,7 @@ import {
   EMPTY_DATA_VALIDITY_FILTERS,
 } from "@/shared";
 import useTable from "@/shared/hooks/use-table";
-import { RangePickers } from "@/components/composite/RangePickers";
+import { RangePickers } from "@/components/composite/range-picker";
 
 // ─── Types ──────────────────────────────────────────
 type TabKey = "completeness" | "timeliness" | "validity";
@@ -80,6 +80,7 @@ export function DataQualityTable() {
             {...tableProps}
             data={fullData as TCompletenessData[]}
             totalPages={dataQualityData?.data?.totalPages as number}
+            totalData={dataQualityData?.data?.totalElements as number}
             columns={DataQualityCompletenessColumn}
             emptyFilter={EMPTY_DATA_COMPLETENESS_FILTERS}
             filterOptions={DATA_COMPLETENESS_FILTER_OPTIONS}
@@ -92,6 +93,7 @@ export function DataQualityTable() {
             data={fullData as TTimelinessData[]}
             columns={DataQualityTimelinessColumn}
             totalPages={dataQualityData?.data?.totalPages as number}
+            totalData={dataQualityData?.data?.totalElements as number}
             emptyFilter={EMPTY_DATA_TIMELINESS_FILTERS}
             filterOptions={DATA_TIMELINESS_FILTER_OPTIONS}
           />
@@ -100,8 +102,9 @@ export function DataQualityTable() {
         return (
           <EstablishedTable<TValidityData>
             {...tableProps}
-            totalPages={dataQualityData?.data?.totalPages as number}
             data={fullData as TValidityData[]}
+            totalPages={dataQualityData?.data?.totalPages as number}
+            totalData={dataQualityData?.data?.totalElements as number}
             columns={DataQualityValidityColumn}
             emptyFilter={EMPTY_DATA_VALIDITY_FILTERS}
             filterOptions={DATA_VALIDITY_FILTER_OPTIONS}
@@ -114,12 +117,15 @@ export function DataQualityTable() {
             data={[]}
             totalPages={dataQualityData?.data?.totalPages as number}
             columns={DataQualityCompletenessColumn}
+            totalData={dataQualityData?.data?.totalElements as number}
             emptyFilter={EMPTY_DATA_COMPLETENESS_FILTERS}
             filterOptions={DATA_COMPLETENESS_FILTER_OPTIONS}
           />
         );
     }
   };
+
+  // const [status, setStatus] = useState("");
 
   return (
     <div className="rounded-xl bg-card" id="data-quality-table">

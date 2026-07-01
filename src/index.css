@@ -44,7 +44,7 @@
     --focus-ring: #d4d4d4; /* neutral/300 */
 
     /* card */
-    --card: #ffffff; /* white */
+    --card-card: #ffffff; /* white */
     --card-foreground: #0a0a0a; /* neutral/950 */
 
     /* popover */
@@ -155,6 +155,7 @@
     --background: 240 10% 3.9%;
     --foreground: 0 0% 98%;
     --card: 240 10% 3.9%;
+    --card-card: 240 10% 3.9%;
     --card-foreground: 0 0% 98%;
     --popover: 240 10% 3.9%;
     --popover-foreground: 0 0% 98%;
@@ -190,7 +191,7 @@
     --focus-ring: #404040; /* neutral/700 */
 
     /* card */
-    --card: #262626; /* neutral/800 */
+    --card-card: #262626; /* neutral/800 */
     --card-foreground: #ffffff; /* white */
 
     /* popover */
@@ -320,10 +321,10 @@
 #gradient-canvas {
   width: 100%;
   height: 100%;
-  --gradient-color-1: #161d22;
-  --gradient-color-2: #6ec3f4;
-  --gradient-color-3: #5c4c85;
-  --gradient-color-4: #313ab9;
+  --gradient-color-1: #ed1c24;
+  --gradient-color-2: #b5121b;
+  --gradient-color-3: #f15b5d;
+  --gradient-color-4: #ec7979;
 }
 
 /* ─── Scrollbar ────────────────────────────────────── */

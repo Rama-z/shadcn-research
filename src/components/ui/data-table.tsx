@@ -107,40 +107,24 @@ export function DataTable<TData>({
 }: DataTableProps<TData>) {
   "use no memo";
   const [sorting, setSorting] = React.useState<SortingState>([]);
-  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
-    [],
-  );
-  const [columnVisibility, setColumnVisibility] =
-    React.useState<VisibilityState>({});
+  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
+  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = React.useState({});
 
-  const isManualPagination =
-    totalCount !== undefined && onPaginationChange !== undefined;
+  const isManualPagination = totalCount !== undefined && onPaginationChange !== undefined;
 
-  const [
-    { pageIndex: internalPageIndex, pageSize: internalPageSize },
-    setPagination,
-  ] = React.useState<PaginationState>({
-    pageIndex: pageIndex !== undefined ? pageIndex - 1 : 0,
-    pageSize: externalPageSize || 10,
-  });
+  const [{ pageIndex: internalPageIndex, pageSize: internalPageSize }, setPagination] =
+    React.useState<PaginationState>({
+      pageIndex: pageIndex !== undefined ? pageIndex - 1 : 0,
+      pageSize: externalPageSize || 10,
+    });
 
   const pagination = React.useMemo(
     () => ({
-      pageIndex: isManualPagination
-        ? pageIndex
-          ? pageIndex - 1
-          : 0
-        : internalPageIndex,
+      pageIndex: isManualPagination ? (pageIndex ? pageIndex - 1 : 0) : internalPageIndex,
       pageSize: isManualPagination ? externalPageSize || 10 : internalPageSize,
     }),
-    [
-      isManualPagination,
-      pageIndex,
-      externalPageSize,
-      internalPageIndex,
-      internalPageSize,
-    ],
+    [isManualPagination, pageIndex, externalPageSize, internalPageIndex, internalPageSize]
   );
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -155,7 +139,7 @@ export function DataTable<TData>({
                 <Button
                   variant="ghost"
                   onClick={column.getToggleSortingHandler()}
-                  className="flex w-full items-center justify-between h-8 px-0 hover:bg-transparent data-[state=open]:bg-transparent"
+                  className="flex h-8 w-full items-center justify-between px-0 hover:bg-transparent data-[state=open]:bg-transparent"
                 >
                   <span className="text-left font-medium">{col.title}</span>
                   {column.getIsSorted() === "desc" ? (
@@ -178,8 +162,7 @@ export function DataTable<TData>({
           : ({ getValue }) => {
               const value = getValue();
               const content =
-                (value === null || value === undefined || value === "") &&
-                col.isNull !== undefined
+                (value === null || value === undefined || value === "") && col.isNull !== undefined
                   ? col.isNull
                   : (value as React.ReactNode);
 
@@ -193,21 +176,19 @@ export function DataTable<TData>({
       const selectColumn: ColumnDef<TData, any> = {
         id: "select",
         header: ({ table }) => (
-          <div className="flex items-center justify-center w-[20px]">
+          <div className="flex w-[20px] items-center justify-center">
             <Checkbox
               checked={
                 table.getIsAllPageRowsSelected() ||
                 (table.getIsSomePageRowsSelected() && "indeterminate")
               }
-              onCheckedChange={(value) =>
-                table.toggleAllPageRowsSelected(!!value)
-              }
+              onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
               aria-label="Select all"
             />
           </div>
         ),
         cell: ({ row }) => (
-          <div className="flex items-center justify-center w-[20px]">
+          <div className="flex w-[20px] items-center justify-center">
             <Checkbox
               checked={row.getIsSelected()}
               onCheckedChange={(value) => row.toggleSelected(!!value)}
@@ -224,7 +205,6 @@ export function DataTable<TData>({
     return defaultCols;
   }, [columns, enableSelection]);
 
-  // eslint-disable-next-line react-hooks/incompatible-library -- opted out via "use no memo"
   const table = useReactTable({
     data,
     columns: tableColumns,
@@ -240,9 +220,7 @@ export function DataTable<TData>({
     },
     onColumnFiltersChange: setColumnFilters,
     getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: enablePagination
-      ? getPaginationRowModel()
-      : undefined,
+    getPaginationRowModel: enablePagination ? getPaginationRowModel() : undefined,
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     onColumnVisibilityChange: setColumnVisibility,
@@ -278,9 +256,7 @@ export function DataTable<TData>({
 
   React.useEffect(() => {
     if (onSelectionChangeRef.current) {
-      const selectedRows = table
-        .getFilteredSelectedRowModel()
-        .rows.map((row) => row.original);
+      const selectedRows = table.getFilteredSelectedRowModel().rows.map((row) => row.original);
       onSelectionChangeRef.current(selectedRows);
     }
   }, [rowSelection, table]);
@@ -312,11 +288,7 @@ export function DataTable<TData>({
         <div className="flex items-center py-4">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="ml-auto"
-                suppressHydrationWarning
-              >
+              <Button variant="outline" className="ml-auto" suppressHydrationWarning>
                 Columns <ChevronDown className="ml-2 h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -330,9 +302,7 @@ export function DataTable<TData>({
                       key={column.id}
                       className="capitalize"
                       checked={column.getIsVisible()}
-                      onCheckedChange={(value) =>
-                        column.toggleVisibility(!!value)
-                      }
+                      onCheckedChange={(value) => column.toggleVisibility(!!value)}
                     >
                       {column.id}
                     </DropdownMenuCheckboxItem>
@@ -346,25 +316,19 @@ export function DataTable<TData>({
         <Table className={tableClassName}>
           <TableHeader className="bg-muted/30">
             {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow
-                key={headerGroup.id}
-                className="hover:bg-transparent border-b"
-              >
+              <TableRow key={headerGroup.id} className="border-b hover:bg-transparent">
                 {headerGroup.headers.map((header) => {
                   return (
                     <TableHead
                       key={header.id}
                       className={cn(
-                        "py-3 font-medium text-muted-foreground whitespace-nowrap",
-                        !enableSelection && "first:pl-4 last:pr-4",
+                        "whitespace-nowrap py-3 font-medium text-muted-foreground",
+                        !enableSelection && "first:pl-4 last:pr-4"
                       )}
                     >
                       {header.isPlaceholder
                         ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
+                        : flexRender(header.column.columnDef.header, header.getContext())}
                     </TableHead>
                   );
                 })}
@@ -378,33 +342,24 @@ export function DataTable<TData>({
                   key={row.id}
                   data-state={row.getIsSelected() && "selected"}
                   className={cn(
-                    "hover:bg-muted/30 transition-colors",
-                    onRowClick && "cursor-pointer hover:bg-muted/50",
+                    "transition-colors hover:bg-muted/30",
+                    onRowClick && "cursor-pointer hover:bg-muted/50"
                   )}
                   onClick={() => onRowClick?.(row.original)}
                 >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell
                       key={cell.id}
-                      className={cn(
-                        "py-3",
-                        !enableSelection && "first:pl-4 last:pr-4",
-                      )}
+                      className={cn("py-3", !enableSelection && "first:pl-4 last:pr-4")}
                     >
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
                 </TableRow>
               ))
             ) : (
               <TableRow>
-                <TableCell
-                  colSpan={table.getAllColumns().length}
-                  className="h-24 text-center"
-                >
+                <TableCell colSpan={table.getAllColumns().length} className="h-24 text-center">
                   No results.
                 </TableCell>
               </TableRow>
@@ -414,13 +369,11 @@ export function DataTable<TData>({
       </div>
 
       {enablePagination && (
-        <div className="flex items-center justify-between py-4 px-4">
+        <div className="flex items-center justify-between px-4 py-4">
           {table.getRowModel().rows?.length > 0 && (
             <>
               <div className="flex items-center space-x-2">
-                <p className="text-sm text-foreground font-medium">
-                  Rows per page
-                </p>
+                <p className="text-sm font-medium text-foreground">Rows per page</p>
                 <Select
                   value={`${table.getState().pagination.pageSize}`}
                   onValueChange={(value) => {
@@ -428,12 +381,10 @@ export function DataTable<TData>({
                   }}
                 >
                   <SelectTrigger
-                    className="h-9 w-[70px] bg-card border-input"
+                    className="h-9 w-[70px] border-input bg-card"
                     suppressHydrationWarning
                   >
-                    <SelectValue
-                      placeholder={table.getState().pagination.pageSize}
-                    />
+                    <SelectValue placeholder={table.getState().pagination.pageSize} />
                   </SelectTrigger>
                   <SelectContent side="top">
                     {[5, 10, 20, 50, 100].map((pageSize) => (
@@ -451,7 +402,7 @@ export function DataTable<TData>({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="text-muted-foreground hover:text-foreground disabled:opacity-50 px-2"
+                      className="px-2 text-muted-foreground hover:text-foreground disabled:opacity-50"
                       onClick={() => table.previousPage()}
                       disabled={!table.getCanPreviousPage()}
                     >
@@ -474,22 +425,21 @@ export function DataTable<TData>({
                             size="sm"
                             className={cn(
                               "h-8 w-8 min-w-0 p-0 text-sm font-normal text-muted-foreground hover:text-foreground",
-                              table.getState().pagination.pageIndex + 1 ===
-                                item &&
-                                "border border-border/80 bg-muted/20 text-foreground rounded-md",
+                              table.getState().pagination.pageIndex + 1 === item &&
+                                "rounded-md border border-border/80 bg-muted/20 text-foreground"
                             )}
                             onClick={() => table.setPageIndex(Number(item) - 1)}
                           >
                             {item}
                           </Button>
-                        ),
+                        )
                       )}
                     </div>
 
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="text-muted-foreground hover:text-foreground disabled:opacity-50 px-2"
+                      className="px-2 text-muted-foreground hover:text-foreground disabled:opacity-50"
                       onClick={() => table.nextPage()}
                       disabled={!table.getCanNextPage()}
                     >
@@ -497,7 +447,7 @@ export function DataTable<TData>({
                     </Button>
                   </div>
                 ) : (
-                  <Pagination className="w-auto mx-0">
+                  <Pagination className="mx-0 w-auto">
                     <PaginationContent className="gap-1">
                       <PaginationItem>
                         <Button
@@ -521,16 +471,12 @@ export function DataTable<TData>({
                           <PaginationItem key={item}>
                             <PaginationLink
                               href="#"
-                              isActive={
-                                table.getState().pagination.pageIndex + 1 ===
-                                item
-                              }
+                              isActive={table.getState().pagination.pageIndex + 1 === item}
                               className={cn(
-                                "h-8 w-8 min-w-0 p-0 border-transparent bg-transparent",
-                                table.getState().pagination.pageIndex + 1 ===
-                                  item
+                                "h-8 w-8 min-w-0 border-transparent bg-transparent p-0",
+                                table.getState().pagination.pageIndex + 1 === item
                                   ? "bg-primary text-primary-foreground hover:bg-primary/90"
-                                  : "hover:bg-muted",
+                                  : "hover:bg-muted"
                               )}
                               onClick={(e) => {
                                 e.preventDefault();
@@ -540,7 +486,7 @@ export function DataTable<TData>({
                               {item}
                             </PaginationLink>
                           </PaginationItem>
-                        ),
+                        )
                       )}
 
                       <PaginationItem>

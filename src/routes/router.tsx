@@ -1,7 +1,12 @@
 import { createRouter, createRoute, createRootRoute, Outlet } from "@tanstack/react-router";
+import { lazy } from "react";
+
+const DashboardPage = lazy(() => import("@/features/dashboard/components/dashboard-page"));
+const CDCConnectorPage = lazy(() => import("@/features/cdc/components/cdc-connector-page"));
+const GuidelinePage = lazy(() => import("@/features/cdc/components/guideline-page"));
 
 import { LoginForm } from "../features/auth/components/login-form.tsx";
-import { DashboardPage } from "./dashboard-page";
+// import DashboardPage from "@/features/dashboard/components/dashboard-page.tsx";
 import { UsersPage } from "./users-page";
 import { RolesPage } from "./roles-page";
 import { PermissionsPage } from "./permissions-page";
@@ -17,6 +22,9 @@ import { queryClient } from "@/lib/query-client.ts";
 import { checkSession } from "@/features/auth/auth.api";
 import { useAuthStore } from "@/store/auth-store";
 import { Metadata } from "@/features/metadata/components/metadata.tsx";
+
+// import { CDCConnectorPage } from "@/features/cdc/components/cdc-connector-page.tsx";
+// import { GuidelinePage } from "@/features/cdc/components/guideline-page.tsx";
 
 // ─── Root Route ─────────────────────────────────────
 const rootRoute = createRootRoute({
@@ -71,6 +79,19 @@ const referenceRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/reference",
   component: ReferencePage,
+});
+
+// ─── CDC Route ─────────────────────────────
+const cdcConnectorRoute = createRoute({
+  getParentRoute: () => layoutRoute,
+  path: "/cdc-connector",
+  component: CDCConnectorPage,
+});
+
+const cdcGuidelineRoute = createRoute({
+  getParentRoute: () => layoutRoute,
+  path: "/cdc-guideline",
+  component: GuidelinePage,
 });
 
 // ─── Activity Log Route ─────────────────────────────
@@ -129,6 +150,8 @@ const routeTree = rootRoute.addChildren([
     rolesRoute,
     permissionsRoute,
     settingsRoute,
+    cdcConnectorRoute,
+    cdcGuidelineRoute,
   ]),
 ]);
 

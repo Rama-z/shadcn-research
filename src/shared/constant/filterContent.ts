@@ -213,26 +213,27 @@ export const DATA_COMPLETENESS_FILTER_OPTIONS = {
     label: "Rules",
     options: ["FILE_COLLECTION", "EVENTS_FORMATTED", "E2E_PROCESSING"],
   },
-  category: {
-    label: "Category",
-    options: ["HOURLY", "QUARTERLY"],
+  region: {
+    label: "Region",
+    options: ["SkyWave", "Next Wave", "Virelia"],
+    variant: "dropdown",
   },
   vendor: {
     label: "Vendor",
     options: ["HUAWEI", "ZTE", "ERICSSON"],
   },
+  category: {
+    label: "Category",
+    options: ["HOURLY", "QUARTERLY"],
+  },
   neType: {
     label: "NE Type",
     options: ["PM_CORE", "PM_RAN"],
   },
-  region: {
-    label: "NE Name",
-    options: ["SkyWave", "Next Wave", "Virelia"],
-  },
-  slaBreached: {
-    label: "SLA Breached",
-    options: ["TRUE", "FALSE"],
-  },
+  // slaBreached: {
+  //   label: "SLA Breached",
+  //   options: ["TRUE", "FALSE"],
+  // },
 } as const satisfies TFilterOptions;
 
 export const EMPTY_DATA_COMPLETENESS_FILTERS: TFilters<typeof DATA_COMPLETENESS_FILTER_OPTIONS> = {
@@ -241,7 +242,7 @@ export const EMPTY_DATA_COMPLETENESS_FILTERS: TFilters<typeof DATA_COMPLETENESS_
   vendor: [],
   neType: [],
   region: [],
-  slaBreached: [],
+  // slaBreached: [],
 };
 
 export const DATA_TIMELINESS_FILTER_OPTIONS = {
@@ -249,26 +250,27 @@ export const DATA_TIMELINESS_FILTER_OPTIONS = {
     label: "Rules",
     options: ["FILE_COLLECTION", "EVENTS_FORMATTED", "E2E_PROCESSING"],
   },
-  category: {
-    label: "Category",
-    options: ["HOURLY", "QUARTERLY"],
+  region: {
+    label: "Region",
+    options: ["SkyWave", "Next Wave", "Virelia"],
+    variant: "dropdown",
   },
   vendor: {
     label: "Vendor",
     options: ["HUAWEI", "ZTE", "ERICSSON"],
   },
+  category: {
+    label: "Category",
+    options: ["HOURLY", "QUARTERLY"],
+  },
   neType: {
     label: "NE Type",
     options: ["PM_CORE", "PM_RAN"],
   },
-  region: {
-    label: "NE Name",
-    options: ["SkyWave", "Next Wave", "Virelia"],
-  },
-  slaBreached: {
-    label: "SLA Breached",
-    options: ["TRUE", "FALSE"],
-  },
+  // slaBreached: {
+  //   label: "SLA Breached",
+  //   options: ["TRUE", "FALSE"],
+  // },
 } as const satisfies TFilterOptions;
 
 export const EMPTY_DATA_TIMELINESS_FILTERS: TFilters<typeof DATA_COMPLETENESS_FILTER_OPTIONS> = {
@@ -277,7 +279,7 @@ export const EMPTY_DATA_TIMELINESS_FILTERS: TFilters<typeof DATA_COMPLETENESS_FI
   vendor: [],
   neType: [],
   region: [],
-  slaBreached: [],
+  // slaBreached: [],
 };
 
 export const DATA_VALIDITY_FILTER_OPTIONS = {
@@ -285,26 +287,27 @@ export const DATA_VALIDITY_FILTER_OPTIONS = {
     label: "Rules",
     options: ["FILE_COLLECTIONNN", "EVENTS_FORMATTED", "E2E_PROCESSING"],
   },
-  category: {
-    label: "Category",
-    options: ["HOURLY", "QUARTERLY"],
+  region: {
+    label: "Region",
+    options: ["SkyWave", "Next Wave", "Virelia"],
+    variant: "dropdown",
   },
   vendor: {
     label: "Vendor",
     options: ["HUAWEI", "ZTE", "ERICSSON"],
   },
+  category: {
+    label: "Category",
+    options: ["HOURLY", "QUARTERLY"],
+  },
   neType: {
     label: "NE Type",
     options: ["PM_CORE", "PM_RAN"],
   },
-  region: {
-    label: "NE Name",
-    options: ["SkyWave", "Next Wave", "Virelia"],
-  },
-  slaBreached: {
-    label: "SLA Breached",
-    options: ["TRUE", "FALSE"],
-  },
+  // slaBreached: {
+  //   label: "SLA Breached",
+  //   options: ["TRUE", "FALSE"],
+  // },
 } as const satisfies TFilterOptions;
 
 export const EMPTY_DATA_VALIDITY_FILTERS: TFilters<typeof DATA_COMPLETENESS_FILTER_OPTIONS> = {
@@ -313,5 +316,5 @@ export const EMPTY_DATA_VALIDITY_FILTERS: TFilters<typeof DATA_COMPLETENESS_FILT
   vendor: [],
   neType: [],
   region: [],
-  slaBreached: [],
+  // slaBreached: [],
 };

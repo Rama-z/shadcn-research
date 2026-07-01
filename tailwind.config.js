@@ -37,6 +37,7 @@ export default {
         },
         card: {
           DEFAULT: "hsl(var(--card))",
+          card: "var(--card-card)",
           foreground: "hsl(var(--card-foreground))",
         },
 

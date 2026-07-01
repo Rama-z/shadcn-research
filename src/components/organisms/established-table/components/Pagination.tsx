@@ -11,12 +11,18 @@ export function Pagination({
   currentPage,
   getPageNumbers,
   totalPages,
+  totalData,
 }: TPaginationProps) {
+  const startEntry = totalData === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1;
+  const endEntry = Math.min(currentPage * rowsPerPage, totalData);
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
       {/* Rows per page */}
       <div className="flex items-center gap-2">
-        <span className="text-sm font-medium text-foreground">Rows per page</span>
+        <span className="text-sm font-medium text-foreground">
+          Showing {startEntry} to {endEntry} of {totalData} entries
+        </span>
         <Components.Select
           value={String(rowsPerPage)}
           onValueChange={(val) => {
