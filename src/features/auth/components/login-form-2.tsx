@@ -16,11 +16,13 @@ export function LoginForm() {
     // Mock: Log in as the first user (Super Admin)
     const mockUser = mockUsers[0];
     login({
-      id: mockUser.id,
-      name: mockUser.name,
-      email: mockUser.email,
-      avatar: mockUser.avatar,
-      role: mockUser.role,
+      username: mockUser.name,
+      fullname: mockUser.name,
+      role: String(mockUser.role),
+      accessToken: "mock-access-token",
+      refreshToken: "mock-refresh-token",
+      token: "mock-token",
+      features: [],
     });
     setIsLoading(false);
   };

@@ -5,7 +5,6 @@ import { DateTimeRangePicker, type DateTimeRange } from "@/components/ui/date-ti
 import { MetadataContent } from "./metadata-content";
 
 // ─── Types ──────────────────────────────────────────
-type TabKey = "completeness" | "timeliness" | "validity";
 type SortDir = "asc" | "desc" | null;
 
 interface DataQualityRow {
@@ -158,7 +157,6 @@ const mockData: DataQualityRow[] = [
 
 // ─── Main component ─────────────────────────────────
 export function Metadata() {
-  const [activeTab, setActiveTab] = useState<TabKey>("completeness");
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);

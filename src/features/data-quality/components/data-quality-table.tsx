@@ -47,11 +47,11 @@ export function DataQualityTable() {
     }
   }, [activeTab]);
 
-  const [dateRange, setDateRange] = useState<{ from: number; to: number }>({
+  const [dateRange, setDateRange] = useState<{ from: number; to: number }>(() => ({
     // from 1 days ago until now
     from: Date.now() - 1 * 24 * 60 * 60 * 1000,
     to: Date.now(),
-  });
+  }));
 
   const { ...tableProps } = useTable({
     filterOptions,

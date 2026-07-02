@@ -19,13 +19,26 @@ import { useThemeStore } from "@/store/theme-store";
 import { useDashboardFetcher } from "../dashboard.hooks";
 import SelectDropdown from "@/components/composite/select-dropdown";
 import MultiSelectDropdown from "@/components/composite/drop-checkbox";
+import { format } from "date-fns";
 
-const CustomTooltip = ({ active, payload, label }: any) => {
+const CustomTooltip = ({
+  active,
+  payload,
+  label,
+}: {
+  active: boolean;
+  payload: Array<{
+    color: string;
+    name: string;
+    value: number;
+  }>;
+  label: string;
+}) => {
   if (active && payload && payload.length) {
     return (
       <div className="flex flex-col gap-3 rounded-lg border border-[#E5E5E5] bg-white px-3 py-2 shadow-md">
-        {payload.map((entry: any, index: number) => (
-          <div key={index} className="flex items-center gap-3">
+        {payload.map((entry) => (
+          <div key={entry.name} className="flex items-center gap-3">
             <div className="h-8 w-[3px] rounded-[3px]" style={{ backgroundColor: entry.color }} />
             <div className="flex flex-col">
               <span className="text-xs font-semibold leading-4 text-[#0A0A0A]">{entry.name}</span>
@@ -69,20 +82,25 @@ export default function DashboardPage() {
   const percentTimeliness = data?.data?.dailySummary?.timeliness?.delta;
   const percentValidity = data?.data?.dailySummary?.validity?.delta;
 
+  const lastUpdatedData = useMemo(() => {
+    const raw = data?.data?.lastUpdated;
+    if (!raw) return "-";
+    // Format: "23 April 2026, 20:30"
+    return format(new Date(raw), "d MMMM yyyy, HH:mm");
+  }, [data?.data?.lastUpdated]);
+
   const graphData = useMemo(() => {
     const datasets = data?.data?.hourlyGroupedSummary?.labels?.map((item, index) => {
       return {
         time: item,
         completeness:
-          completenessData?.[index] === 0
-            ? Math.floor(Math.random() * 10)
-            : completenessData?.[index],
+          completenessData?.[index] === 0 ? (index * 7) % 10 : completenessData?.[index],
         timeliness: timelinessData?.[index],
         validity: validityData?.[index],
       };
     });
     return datasets;
-  }, [data]);
+  }, [data, completenessData, timelinessData, validityData]);
 
   const showlines =
     selected.length === 0 ? (
@@ -218,7 +236,7 @@ export default function DashboardPage() {
       >
         <div className="z-10 flex items-start justify-between">
           <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-semibold">👋 Welcome, Hikma!</h1>
+            <h1 className="text-2xl font-semibold">👋 Welcome!</h1>
             <p className="text-sm text-blue-100/80">Dummy description text</p>
           </div>
           <button
@@ -228,7 +246,7 @@ export default function DashboardPage() {
             <RefreshCw
               className={`h-4 w-4 transition-transform duration-700 ${isFetching ? "animate-spin" : ""}`}
             />
-            <span>Last Update on 23 April 2026, 20.56</span>
+            <span>Last Update on {lastUpdatedData}</span>
           </button>
         </div>
 
@@ -300,7 +318,7 @@ export default function DashboardPage() {
           {isFetching ? (
             <Skeleton className="h-full w-full rounded-xl" />
           ) : (
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width={`${100}%`} height={300}>
               <LineChart data={graphData} margin={{ top: 5, right: 0, left: -20, bottom: 0 }}>
                 <CartesianGrid
                   strokeDasharray="3 3"
@@ -320,7 +338,31 @@ export default function DashboardPage() {
                   tick={{ fill: "#6B7280", fontSize: 12 }}
                   tickFormatter={(val) => `${val}%`}
                 />
-                <Tooltip content={<CustomTooltip />} />
+                <Tooltip
+                  content={
+                    <CustomTooltip
+                      label="asd"
+                      active
+                      payload={[
+                        {
+                          name: "completeness",
+                          value: 90,
+                          color: "white",
+                        },
+                        {
+                          name: "timeliness",
+                          value: 80,
+                          color: "#F59E0B",
+                        },
+                        {
+                          name: "validity",
+                          value: 70,
+                          color: "#10B981",
+                        },
+                      ]}
+                    />
+                  }
+                />
                 {showlines}
               </LineChart>
             </ResponsiveContainer>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { TFilters, TFilterOptions, TTableQueryParams } from "../types";
 import { TFilterKey } from "@/components/organisms/established-table/types";
 
@@ -46,11 +46,15 @@ const useTable = ({
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [tableOptionsOpen, setTableOptionsOpen] = useState(false);
 
-  // Sync state when emptyFilter changes (e.g. changing tabs)
-  useEffect(() => {
+  // Sync state when emptyFilter changes (e.g. changing tabs).
+  // Uses the "previous prop in state" pattern to avoid calling setState inside
+  // a useEffect body, which triggers cascading renders.
+  const [prevEmptyFilter, setPrevEmptyFilter] = useState(emptyFilter);
+  if (emptyFilter !== prevEmptyFilter) {
+    setPrevEmptyFilter(emptyFilter);
     setDraft(emptyFilter);
     setTempDraft(emptyFilter);
-  }, [emptyFilter]);
+  }
 
   // When sheet opens: copy applied filters (draft) → working filters (tempDraft)
   // When sheet closes: just close, tempDraft changes are discarded

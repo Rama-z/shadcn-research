@@ -55,7 +55,7 @@ function AuthGate() {
     checkSession()
       .then((data) => {
         // Session is still valid — restore it
-        login(data as any);
+        login(data);
       })
       .catch((error) => {
         // Session invalid — clear stale data and show login

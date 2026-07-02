@@ -12,10 +12,6 @@ export type LoginPayload = {
   password: string;
 };
 
-export type LogoutPayload = {
-  refreshToken: string;
-};
-
 export type LoginResponse = {
   data: {
     accessToken: string;

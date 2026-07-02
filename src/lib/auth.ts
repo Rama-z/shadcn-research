@@ -3,7 +3,7 @@ const TOKEN_STORAGE_KEY = "token";
 
 type UnknownRecord = Record<string, unknown>;
 
-export interface AuthFeature {
+interface AuthFeature {
   id?: string | number;
   name: string;
   description?: string | null;
@@ -20,7 +20,7 @@ export interface AuthFeature {
   sidebarLabel: string;
 }
 
-export interface SidebarMenuItem {
+interface SidebarMenuItem {
   key: string;
   label: string;
   href?: string;
@@ -28,7 +28,7 @@ export interface SidebarMenuItem {
   feature: AuthFeature;
 }
 
-export interface SidebarMenuGroup {
+interface SidebarMenuGroup {
   key: string;
   label: string;
   items: SidebarMenuItem[];

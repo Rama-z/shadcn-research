@@ -2,7 +2,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { useAuthStore } from "@/store/auth-store";
 
 export function SettingsPage() {
@@ -24,11 +23,11 @@ export function SettingsPage() {
           <CardContent className="space-y-4">
             <div className="grid gap-2">
               <Label htmlFor="settings-name">Full Name</Label>
-              <Input id="settings-name" defaultValue={user?.name} />
+              <Input id="settings-name" defaultValue={user?.fullname} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="settings-email">Email</Label>
-              <Input id="settings-email" type="email" defaultValue={user?.email} disabled />
+              <Input id="settings-email" type="email" defaultValue={user?.username} disabled />
             </div>
             <Button className="bg-gradient-to-r from-violet-600 to-indigo-600">Save Changes</Button>
           </CardContent>

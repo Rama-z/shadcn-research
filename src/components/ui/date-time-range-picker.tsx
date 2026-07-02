@@ -114,14 +114,16 @@ export function DateTimeRangePicker({
   );
   const [toTime, setToTime] = React.useState<Date>(value?.to ?? new Date(2026, 0, 24, 20, 0, 0));
 
-  // Sync external value changes
-  React.useEffect(() => {
+  // Sync external value changes — previous-prop-in-state pattern.
+  const [prevValue, setPrevValue] = React.useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
     if (value) {
       setCalRange({ from: value.from, to: value.to });
       setFromTime(value.from);
       setToTime(value.to);
     }
-  }, [value]);
+  }
 
   // When calendar selection changes, update time states
   const handleCalendarSelect = (range: DateRange | undefined) => {

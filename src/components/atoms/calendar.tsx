@@ -4,7 +4,7 @@ import { DayPicker, getDefaultClassNames, type DayButton } from "react-day-picke
 
 import { cn } from "@/lib/utils";
 
-import { Button, buttonVariants } from "./button";
+import { Button, ButtonVariants } from "./button";
 import { useThemeStore } from "@/store/theme-store";
 
 function Calendar({
@@ -48,12 +48,12 @@ function Calendar({
           defaultClassNames.nav
         ),
         button_previous: cn(
-          buttonVariants({ variant: buttonVariant }),
+          ButtonVariants({ variant: buttonVariant }),
           "size-(--cell-size) p-0 select-none aria-disabled:opacity-50",
           defaultClassNames.button_previous
         ),
         button_next: cn(
-          buttonVariants({ variant: buttonVariant }),
+          ButtonVariants({ variant: buttonVariant }),
           "size-(--cell-size) p-0 select-none aria-disabled:opacity-50",
           defaultClassNames.button_next
         ),
@@ -181,4 +181,4 @@ function CalendarDayButton({
   );
 }
 
-export { Calendar, CalendarDayButton };
+export { Calendar };

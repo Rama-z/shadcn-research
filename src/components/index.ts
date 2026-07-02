@@ -1,6 +1,6 @@
 // Atoms
 
-import { Button, buttonVariants, Card, CardContent, Calendar } from "@/components/atoms";
+import { Button } from "@/components/atoms";
 
 // Composite
 
@@ -30,16 +30,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-import { ResourceTable } from "@/components/organisms/resource-table/ResourceTable";
-import { EstablishedTable } from "@/components/organisms/established-table/EstablishedTable";
+// import { ResourceTable } from "@/components/organisms/resource-table/ResourceTable";
+import { EstablishedTable } from "@/components/organisms/established-table/established-table";
 
 export {
   // Atoms
-  Card,
-  CardContent,
+  // Card,
+  // CardContent,
   Button,
-  buttonVariants,
-  Calendar,
+  // ButtonVariants,
+  // Calendar,
   Input,
   Label,
   Tabs,
@@ -64,6 +64,6 @@ export {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  ResourceTable,
+  // ResourceTable,
   EstablishedTable,
 };
