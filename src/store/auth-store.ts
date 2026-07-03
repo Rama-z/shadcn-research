@@ -25,6 +25,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   hasPermission: (permission: string) => {
     const { user } = get();
     if (!user) return false;
-    return user.role.permissions.some((p) => p.name === permission);
+    // role is a plain string (e.g. "ADMIN"); check if it matches the permission
+    return user.role === permission;
   },
 }));

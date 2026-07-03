@@ -28,7 +28,7 @@ export function UserDetailDialog({ open, onOpenChange, user }: UserDetailDialogP
         <div className="flex flex-col items-center gap-4 py-4">
           <Avatar className="h-20 w-20">
             <AvatarImage src={user.avatar} alt={user.name} />
-            <AvatarFallback className="bg-gradient-to-br from-violet-500 to-indigo-500 text-2xl text-white">
+            <AvatarFallback className="bg-linear-to-br from-violet-500 to-indigo-500 text-2xl text-white">
               {user.name.charAt(0)}
             </AvatarFallback>
           </Avatar>

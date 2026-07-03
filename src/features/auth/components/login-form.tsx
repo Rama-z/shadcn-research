@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { UserRound, Lock, EyeOff, Eye, Sun, Moon } from "lucide-react";
+import { UserRound, Lock, EyeOff, Eye } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
@@ -27,7 +27,7 @@ export function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const gradientRef = useRef<InstanceType<typeof Gradient> | null>(null);
 
-  const { theme, toggleTheme } = useThemeStore();
+  const { toggleTheme } = useThemeStore();
 
   useEffect(() => {
     // Detect local system mode for theme in login form

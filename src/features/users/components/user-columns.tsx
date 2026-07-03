@@ -42,7 +42,7 @@ export function getUserColumns({
         <div className="flex items-center gap-3">
           <Avatar className="h-8 w-8">
             <AvatarImage src={row.original.avatar} alt={row.original.name} />
-            <AvatarFallback className="bg-gradient-to-br from-violet-500 to-indigo-500 text-xs text-white">
+            <AvatarFallback className="bg-linear-to-br from-violet-500 to-indigo-500 text-xs text-white">
               {row.original.name.charAt(0)}
             </AvatarFallback>
           </Avatar>

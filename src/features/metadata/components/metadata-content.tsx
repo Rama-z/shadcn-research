@@ -34,6 +34,41 @@ interface DataQualityRow {
   totalFiles: number;
   category: string;
   completion: number;
+}// ─── Completion bar sub-component ───────────────────
+function CompletionBar({ value }: { value: number }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className="h-2 w-24 overflow-hidden rounded-full bg-muted">
+        <div
+          className="h-full rounded-full bg-violet-500 transition-all"
+          style={{ width: `${value}%` }}
+        />
+      </div>
+      <span className="text-xs text-muted-foreground">{value}%</span>
+    </div>
+  );
+}
+
+// ─── Sortable header sub-component ──────────────────
+function SortableHeader({
+  label,
+  sortKey,
+  onSort,
+}: {
+  label: string;
+  sortKey: string;
+  currentSort: { key: string; dir: SortDir };
+  onSort: (key: string) => void;
+}) {
+  return (
+    <button
+      className="flex items-center gap-1 font-medium text-foreground transition-colors hover:text-foreground/80"
+      onClick={() => onSort(sortKey)}
+    >
+      {label}
+      <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
+    </button>
+  );
 }
 
 export function MetadataContent({
@@ -68,42 +103,6 @@ export function MetadataContent({
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [filters, setFilters] = useState<MetadataFilters>(EMPTY_METADATA_FILTERS);
 
-  // ─── Completion bar sub-component ───────────────────
-  function CompletionBar({ value }: { value: number }) {
-    return (
-      <div className="flex items-center gap-2">
-        <div className="h-2 w-24 overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full rounded-full bg-violet-500 transition-all"
-            style={{ width: `${value}%` }}
-          />
-        </div>
-        <span className="text-xs text-muted-foreground">{value}%</span>
-      </div>
-    );
-  }
-
-  // ─── Sortable header sub-component ──────────────────
-  function SortableHeader({
-    label,
-    sortKey,
-    onSort,
-  }: {
-    label: string;
-    sortKey: string;
-    currentSort: { key: string; dir: SortDir };
-    onSort: (key: string) => void;
-  }) {
-    return (
-      <button
-        className="flex items-center gap-1 font-medium text-foreground transition-colors hover:text-foreground/80"
-        onClick={() => onSort(sortKey)}
-      >
-        {label}
-        <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
-      </button>
-    );
-  }
 
   const columns: { key: keyof DataQualityRow; label: string; className?: string }[] = [
     { key: "date", label: "Date" },
@@ -241,10 +240,10 @@ export function MetadataContent({
             ) : (
               <Button
                 key={page}
-                variant={page === currentPage ? "outline" : "ghost"}
+                variant={page === currentPage ? "outline-solid" : "ghost"}
                 size="sm"
                 onClick={() => setCurrentPage(page)}
-                className={page === currentPage ? "shadow-xs border-border" : ""}
+                className={page === currentPage ? "shadow-2xs border-border" : ""}
               >
                 {page}
               </Button>

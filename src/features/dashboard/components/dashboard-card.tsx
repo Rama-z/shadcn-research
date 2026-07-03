@@ -24,7 +24,7 @@ const DashboardCard: React.FC<{
   if (isLoading) {
     return (
       <div>
-        <div className="flex items-center gap-4 rounded-xl border border-general-border bg-card-card p-4 shadow-sm">
+        <div className="flex items-center gap-4 rounded-xl border border-general-border bg-card-card p-4 shadow-xs">
           <Skeleton className="h-12 w-12 rounded-lg" />
           <div className="mt-1 flex flex-1 flex-col gap-2">
             <Skeleton className="h-4 w-32" />
@@ -42,10 +42,10 @@ const DashboardCard: React.FC<{
     <div>
       <div
         className={cn(
-          "flex items-center gap-4 rounded-xl border border-general-border bg-card-card p-4 text-slate-900 shadow-sm"
+          "flex items-center gap-4 rounded-xl border border-general-border bg-card-card p-4 text-slate-900 shadow-xs"
         )}
       >
-        <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-pink-100">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-pink-100">
           {/* {icon} */}
           <img src={icon} alt="validity icon" className="h-12 w-12 object-contain" />
         </div>

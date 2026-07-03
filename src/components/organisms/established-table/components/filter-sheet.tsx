@@ -53,7 +53,7 @@ export function FilterSheet({
                       <Components.SelectTrigger className="mt-2 h-9 w-full">
                         <Components.SelectValue placeholder={`Select ${group?.label}`} />
                       </Components.SelectTrigger>
-                      <Components.SelectContent className="w-[26rem] bg-background">
+                      <Components.SelectContent className="w-104 bg-background">
                         {group?.options?.map((option) => (
                           <Components.SelectItem key={option} value={option}>
                             {option}

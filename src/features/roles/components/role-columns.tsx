@@ -19,7 +19,7 @@ export const roleColumns: ColumnDef<Role>[] = [
     ),
     cell: ({ row }) => (
       <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500/20 to-indigo-500/20">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-linear-to-br from-violet-500/20 to-indigo-500/20">
           <span className="text-sm font-bold text-violet-600">{row.original.name.charAt(0)}</span>
         </div>
         <div>

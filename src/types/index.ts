@@ -30,12 +30,15 @@ export interface Permission {
 }
 
 // ─── Auth ───────────────────────────────────────────
+// Reflects the actual shape returned by POST /user/api/v1/public/login
 export interface AuthUser {
-  id: string;
-  name: string;
-  email: string;
-  avatar?: string;
-  role: Role;
+  username: string;
+  fullname: string;
+  role: string;
+  accessToken: string;
+  refreshToken: string;
+  token: string;
+  features: string[];
 }
 
 // ─── Dashboard ──────────────────────────────────────

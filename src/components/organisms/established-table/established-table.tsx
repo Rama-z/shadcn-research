@@ -22,10 +22,20 @@ export function EstablishedTable<D>({
   // Column visibility state — starts with all columns from props
   const [visibleColumns, setVisibleColumns] = useState<TTableColumn<D>[]>(props.columns);
 
-  useEffect(() => {
+  // Sync visible columns when props.columns changes identity.
+  // setVisibleColumns is kept out of useEffect to avoid cascading renders.
+  const [prevColumns, setPrevColumns] = useState(props.columns);
+  if (props.columns !== prevColumns) {
+    setPrevColumns(props.columns);
     setVisibleColumns(props.columns);
+  }
+
+  // Calling props.handleReset is a legitimate side-effect (external callback),
+  // so useEffect is correct here. Only keep the non-setState call inside it.
+  useEffect(() => {
     props?.handleReset();
-  }, [props?.columns, props?.handleReset]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props?.columns]);
 
   const activeFilters = Object?.entries(props?.draft as TFilters<TFilterOptions>)?.filter(
     ([_, value]) => value?.length > 0

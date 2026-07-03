@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/select";
 import { useCreateUser, useUpdateUser } from "../hooks/use-users";
 import type { User } from "@/types";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { mockRoles } from "@/lib/mock-data";
 
@@ -40,18 +40,17 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
     status: "active" as "active" | "inactive" | "suspended",
   });
 
-  useEffect(() => {
+  // Reset form whenever the dialog opens or the target user changes.
+  // Previous-prop-in-state avoids setState inside a useEffect body.
+  const [prevKey, setPrevKey] = useState({ user, open });
+  if (user !== prevKey.user || open !== prevKey.open) {
+    setPrevKey({ user, open });
     if (user) {
-      setFormData({
-        name: user.name,
-        email: user.email,
-        roleId: user.role.id,
-        status: user.status,
-      });
+      setFormData({ name: user.name, email: user.email, roleId: user.role.id, status: user.status });
     } else {
       setFormData({ name: "", email: "", roleId: "", status: "active" });
     }
-  }, [user, open]);
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -169,7 +168,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
             <Button
               type="submit"
               isLoading={isPending}
-              className="bg-gradient-to-r from-violet-600 to-indigo-600"
+              className="bg-linear-to-r from-violet-600 to-indigo-600"
             >
               {isEditing ? "Save Changes" : "Create User"}
             </Button>

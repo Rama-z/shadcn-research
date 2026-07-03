@@ -16,29 +16,31 @@ export function LoginForm() {
     // Mock: Log in as the first user (Super Admin)
     const mockUser = mockUsers[0];
     login({
-      id: mockUser.id,
-      name: mockUser.name,
-      email: mockUser.email,
-      avatar: mockUser.avatar,
-      role: mockUser.role,
+      username: mockUser.name,
+      fullname: mockUser.name,
+      role: String(mockUser.role),
+      accessToken: "mock-access-token",
+      refreshToken: "mock-refresh-token",
+      token: "mock-token",
+      features: [],
     });
     setIsLoading(false);
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-950 via-violet-950/20 to-slate-950 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-linear-to-br from-slate-950 via-violet-950/20 to-slate-950 p-4">
       {/* Animated background orbs */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -left-[10%] -top-[10%] h-[500px] w-[500px] animate-pulse rounded-full bg-violet-600/10 blur-[128px]" />
+        <div className="absolute left-[-10%] top-[-10%] h-[500px] w-[500px] animate-pulse rounded-full bg-violet-600/10 blur-[128px]" />
         <div
-          className="absolute -bottom-[10%] -right-[10%] h-[500px] w-[500px] animate-pulse rounded-full bg-indigo-600/10 blur-[128px]"
+          className="absolute bottom-[-10%] right-[-10%] h-[500px] w-[500px] animate-pulse rounded-full bg-indigo-600/10 blur-[128px]"
           style={{ animationDelay: "1s" }}
         />
       </div>
 
       <Card className="relative w-full max-w-md border-border/50 bg-card/80 shadow-2xl backdrop-blur-xl">
         <CardHeader className="space-y-4 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 shadow-lg shadow-violet-500/25">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-linear-to-br from-violet-600 to-indigo-600 shadow-lg shadow-violet-500/25">
             <span className="text-2xl font-bold text-white">A</span>
           </div>
           <div>

@@ -17,11 +17,14 @@ export function ReferenceTable() {
     { key: "configurationManagement", label: "Configuration Management" },
   ];
 
-  const [dateRange, setDateRange] = useState<any>({
+  const [dateRange, setDateRange] = useState<{
+    from: number;
+    to: number;
+  }>(() => ({
     // from 1 days ago until now
     from: Date.now() - 1 * 24 * 60 * 60 * 1000,
     to: Date.now(),
-  });
+  }));
 
   const displayedDataQuality = useMemo(() => {
     switch (activeTab) {
@@ -53,7 +56,7 @@ export function ReferenceTable() {
                 }}
                 className={`rounded-md px-3 py-1.5 text-sm font-medium transition-all ${
                   activeTab === tab.key
-                    ? "bg-card text-foreground shadow-sm"
+                    ? "bg-card text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >

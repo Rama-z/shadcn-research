@@ -56,7 +56,7 @@ function TimeInput({
           maxLength={2}
           value={hours}
           onChange={(e) => handleChange("hours", e.target.value)}
-          className="w-6 bg-transparent text-center text-sm outline-none"
+          className="w-6 bg-transparent text-center text-sm outline-hidden"
           aria-label={`${label} hours`}
         />
         <span className="text-sm text-muted-foreground">:</span>
@@ -66,7 +66,7 @@ function TimeInput({
           maxLength={2}
           value={minutes}
           onChange={(e) => handleChange("minutes", e.target.value)}
-          className="w-6 bg-transparent text-center text-sm outline-none"
+          className="w-6 bg-transparent text-center text-sm outline-hidden"
           aria-label={`${label} minutes`}
         />
         <span className="text-sm text-muted-foreground">:</span>
@@ -76,7 +76,7 @@ function TimeInput({
           maxLength={2}
           value={secs}
           onChange={(e) => handleChange("seconds", e.target.value)}
-          className="w-6 bg-transparent text-center text-sm outline-none"
+          className="w-6 bg-transparent text-center text-sm outline-hidden"
           aria-label={`${label} seconds`}
         />
       </div>
@@ -114,14 +114,16 @@ export function DateTimeRangePicker({
   );
   const [toTime, setToTime] = React.useState<Date>(value?.to ?? new Date(2026, 0, 24, 20, 0, 0));
 
-  // Sync external value changes
-  React.useEffect(() => {
+  // Sync external value changes — previous-prop-in-state pattern.
+  const [prevValue, setPrevValue] = React.useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
     if (value) {
       setCalRange({ from: value.from, to: value.to });
       setFromTime(value.from);
       setToTime(value.to);
     }
-  }, [value]);
+  }
 
   // When calendar selection changes, update time states
   const handleCalendarSelect = (range: DateRange | undefined) => {
@@ -168,7 +170,7 @@ export function DateTimeRangePicker({
       <PopoverTrigger asChild>
         <button
           className={cn(
-            "shadow-xs inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm transition-colors hover:bg-muted/50",
+            "shadow-2xs inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm transition-colors hover:bg-muted/50",
             className
           )}
         >

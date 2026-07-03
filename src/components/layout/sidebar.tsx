@@ -131,7 +131,7 @@ export function Sidebar() {
                     className={cn(
                       "group flex items-center gap-3 rounded-md py-2 pl-2.5 text-sm font-medium transition-all duration-200",
                       isActive
-                        ? "bg-[#172554] text-white shadow-sm"
+                        ? "bg-[#172554] text-white shadow-xs"
                         : "text-foreground/80 hover:bg-muted hover:text-foreground"
                     )}
                   >
@@ -162,7 +162,7 @@ export function Sidebar() {
               className={cn(
                 "group flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-all duration-200",
                 isActive
-                  ? "bg-[#172554] text-white shadow-sm"
+                  ? "bg-[#172554] text-white shadow-xs"
                   : "text-foreground/80 hover:bg-muted hover:text-foreground"
               )}
             >
@@ -190,7 +190,7 @@ export function Sidebar() {
       <Button
         variant="ghost"
         size="icon"
-        className="absolute -right-3 top-20 h-6 w-6 rounded-full border border-border bg-background shadow-sm"
+        className="absolute -right-3 top-20 h-6 w-6 rounded-full border border-border bg-background shadow-xs"
         onClick={() => setCollapsed(!isCollapsed)}
       >
         <ChevronLeft

@@ -10,7 +10,7 @@ export async function login(payload: LoginPayload) {
   return response.data;
 }
 
-export async function logout(payload: any) {
+export async function logout(payload?: Record<string, unknown>) {
   const response = await axiosInstance.post("/user/api/v1/public/logout", payload);
 
   return response.data;
@@ -43,11 +43,10 @@ export async function refreshSession(): Promise<LoginResponse["data"]> {
 
   const API_URL = import.meta.env.VITE_API_URL;
 
-  const response = await axios.post(
-    API_ENDPOINTS.AUTH.RE_REQUEST_TOKEN,
-    null,
-    { baseURL: API_URL, params: { refreshToken } }
-  );
+  const response = await axios.post(API_ENDPOINTS.AUTH.RE_REQUEST_TOKEN, null, {
+    baseURL: API_URL,
+    params: { refreshToken },
+  });
 
   const data = response.data?.data ?? response.data;
 
@@ -91,10 +90,10 @@ export async function checkSession(): Promise<LoginResponse["data"]> {
 
   const API_URL = import.meta.env.VITE_API_URL;
 
-  const response = await axios.get(
-    API_ENDPOINTS.AUTH.CHECK_SESSION,
-    { baseURL: API_URL, params: { bearerToken: token } }
-  );
+  const response = await axios.get(API_ENDPOINTS.AUTH.CHECK_SESSION, {
+    baseURL: API_URL,
+    params: { bearerToken: token },
+  });
 
   const data = response.data?.data ?? response.data;
 

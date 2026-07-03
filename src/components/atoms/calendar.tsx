@@ -4,7 +4,7 @@ import { DayPicker, getDefaultClassNames, type DayButton } from "react-day-picke
 
 import { cn } from "@/lib/utils";
 
-import { Button, buttonVariants } from "./button";
+import { Button, ButtonVariants } from "./button";
 import { useThemeStore } from "@/store/theme-store";
 
 function Calendar({
@@ -26,12 +26,12 @@ function Calendar({
     <DayPicker
       showOutsideDays={showOutsideDays}
       className={cn(
-        "group/calendar w-96 bg-background p-3 [--cell-size:--spacing(8)] [[data-slot=card-content]_&]:bg-transparent",
-        String.raw`rtl:**:[.rdp-button\_next>svg]:rotate-180`,
-        String.raw`rtl:**:[.rdp-button\_previous>svg]:rotate-180`,
+        "group/calendar w-96 bg-background p-3 [--cell-size:--spacing(8)] in-data-[slot=card-content]:bg-transparent",
+        String.raw`[.rdp-button\_next>svg]:**:rtl:rotate-180`,
+        String.raw`[.rdp-button\_previous>svg]:**:rtl:rotate-180`,
         theme === "dark"
-          ? "[[data-slot=card-content]_&]:bg-black"
-          : "[[data-slot=card-content]_&]:bg-white",
+          ? "in-data-[slot=card-content]:bg-black"
+          : "in-data-[slot=card-content]:bg-white",
         className
       )}
       captionLayout={captionLayout}
@@ -48,12 +48,12 @@ function Calendar({
           defaultClassNames.nav
         ),
         button_previous: cn(
-          buttonVariants({ variant: buttonVariant }),
+          ButtonVariants({ variant: buttonVariant }),
           "size-(--cell-size) p-0 select-none aria-disabled:opacity-50",
           defaultClassNames.button_previous
         ),
         button_next: cn(
-          buttonVariants({ variant: buttonVariant }),
+          ButtonVariants({ variant: buttonVariant }),
           "size-(--cell-size) p-0 select-none aria-disabled:opacity-50",
           defaultClassNames.button_next
         ),
@@ -66,7 +66,7 @@ function Calendar({
           defaultClassNames.dropdowns
         ),
         dropdown_root: cn(
-          "relative rounded-md border border-input shadow-xs has-focus:border-ring has-focus:ring-[3px] has-focus:ring-ring/50",
+          "relative rounded-md border border-input shadow-2xs has-focus:border-ring has-focus:ring-[3px] has-focus:ring-ring/50",
           defaultClassNames.dropdown_root
         ),
         dropdown: cn("absolute inset-0 bg-popover opacity-0", defaultClassNames.dropdown),
@@ -181,4 +181,4 @@ function CalendarDayButton({
   );
 }
 
-export { Calendar, CalendarDayButton };
+export { Calendar };

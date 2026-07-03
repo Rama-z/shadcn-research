@@ -217,10 +217,10 @@ export function NetworkReference({
             ) : (
               <Button
                 key={page}
-                variant={page === currentPage ? "outline" : "ghost"}
+                variant={page === currentPage ? "outline-solid" : "ghost"}
                 size="sm"
                 onClick={() => setCurrentPage(page)}
-                className={page === currentPage ? "shadow-xs border-border" : ""}
+                className={page === currentPage ? "shadow-2xs border-border" : ""}
               >
                 {page}
               </Button>

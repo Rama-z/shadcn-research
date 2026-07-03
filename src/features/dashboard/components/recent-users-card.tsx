@@ -16,7 +16,7 @@ export function RecentUsersCard() {
           <div key={user.id} className="flex items-center gap-4">
             <Avatar className="h-9 w-9">
               <AvatarImage src={user.avatar} alt={user.name} />
-              <AvatarFallback className="bg-gradient-to-br from-violet-500 to-indigo-500 text-xs text-white">
+              <AvatarFallback className="bg-linear-to-br from-violet-500 to-indigo-500 text-xs text-white">
                 {user.name.charAt(0)}
               </AvatarFallback>
             </Avatar>

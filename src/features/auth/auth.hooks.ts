@@ -27,7 +27,7 @@ export function useLoginMutation() {
       );
 
       // Update the auth store — AuthGate reacts to this automatically
-      authStore.getState().login(data?.data as any);
+      authStore.getState().login(data?.data);
     },
   });
 }

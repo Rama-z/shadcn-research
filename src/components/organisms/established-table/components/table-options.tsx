@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef } from "react";
 import { GripVertical } from "lucide-react";
 
 import * as Components from "@/components";
@@ -85,10 +85,12 @@ export function TableOptions<T>({ open, onOpenChange, columns, onApply }: ITable
     onOpenChange(false);
   };
 
-  useEffect(() => {
-    handleReset();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [columns]);
+  // Reset draft when the columns prop changes (e.g. switching table views).
+  const [prevColumns, setPrevColumns] = useState(columns);
+  if (columns !== prevColumns) {
+    setPrevColumns(columns);
+    setDraft(columns.map((col) => ({ ...col, visible: true })));
+  }
 
   return (
     <Components.Sheet open={open} onOpenChange={handleOpenChange}>

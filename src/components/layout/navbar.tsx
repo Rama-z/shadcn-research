@@ -85,9 +85,9 @@ export function Navbar() {
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="relative h-9 w-9 rounded-full">
               <Avatar className="h-9 w-9">
-                <AvatarImage src={user?.avatar} alt={user?.name} />
-                <AvatarFallback className="bg-gradient-to-br from-violet-500 to-indigo-500 text-sm text-white">
-                  {user?.name?.charAt(0) ?? "U"}
+                <AvatarImage src={undefined} alt={user?.fullname} />
+                <AvatarFallback className="bg-linear-to-br from-violet-500 to-indigo-500 text-sm text-white">
+                  {user?.fullname?.charAt(0) ?? "U"}
                 </AvatarFallback>
               </Avatar>
             </Button>
@@ -95,8 +95,8 @@ export function Navbar() {
           <DropdownMenuContent className="w-56" align="end" forceMount>
             <DropdownMenuLabel className="font-normal">
               <div className="flex flex-col space-y-1">
-                <p className="text-sm font-medium leading-none">{user?.name}</p>
-                <p className="text-xs leading-none text-muted-foreground">{user?.email}</p>
+                <p className="text-sm font-medium leading-none">{user?.fullname}</p>
+                <p className="text-xs leading-none text-muted-foreground">{user?.username}</p>
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />

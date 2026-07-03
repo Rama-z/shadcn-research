@@ -1,6 +1,165 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@plugin 'tailwindcss-animate';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+
+  --color-card: hsl(var(--card));
+  --color-card-card: var(--card-card);
+  --color-card-foreground: hsl(var(--card-foreground));
+
+  --color-general-background: var(--general-background);
+  --color-general-foreground: var(--general-foreground);
+  --color-general-primary: var(--general-primary);
+  --color-general-primary-foreground: var(--general-primary-foreground);
+  --color-general-secondary: var(--general-secondary);
+  --color-general-secondary-foreground: var(--general-secondary-foreground);
+  --color-general-muted: var(--general-muted);
+  --color-general-muted-foreground: var(--general-muted-foreground);
+  --color-general-accent: var(--general-accent);
+  --color-general-accent-foreground: var(--general-accent-foreground);
+  --color-general-destructive: var(--general-destructive);
+  --color-general-destructive-foreground: var(--general-destructive-foreground);
+  --color-general-border: var(--general-border);
+  --color-general-input: var(--general-input);
+  --color-general-mute-input: var(--general-mute-input);
+  --color-general-page-bg: var(--general-page-bg);
+  --color-general-table-striped: var(--general-table-striped-background);
+
+  --color-focus-ring: var(--focus-ring);
+  --color-focus-ring-error: var(--focus-ring-error);
+  --color-focus-ring-primary: var(--focus-ring-primary);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-muted: var(--sidebar-unofficial-sidebar-muted);
+
+  --color-unofficial-border-0: var(--unofficial-border-0);
+  --color-unofficial-border-1: var(--unofficial-border-1);
+  --color-unofficial-border-3: var(--unofficial-border-3);
+  --color-unofficial-border-4: var(--unofficial-border-4);
+  --color-unofficial-border-5: var(--unofficial-border-5);
+  --color-unofficial-border-primary: var(--unofficial-border-primary);
+  --color-unofficial-accent-0: var(--unofficial-accent-0);
+  --color-unofficial-accent-2: var(--unofficial-accent-2);
+  --color-unofficial-accent-3: var(--unofficial-accent-3);
+  --color-unofficial-primary-hover: var(--unofficial-primary-hover);
+  --color-unofficial-secondary-hover: var(--unofficial-secondary-hover);
+  --color-unofficial-mid-alt: var(--unofficial-mid-alt);
+  --color-unofficial-ghost-hover: var(--unofficial-ghost-hover);
+  --color-unofficial-ghost-foreground: var(--unofficial-ghost-foreground);
+  --color-unofficial-ghost: var(--unofficial-ghost);
+  --color-unofficial-destructive-subtle: var(--unofficial-destructive-subtle);
+  --color-unofficial-destructive-border: var(--unofficial-destructive-border);
+  --color-unofficial-destructive-text: var(--unofficial-destructive-text);
+  --color-unofficial-backdrop: var(--unofficial-backdrop);
+  --color-unofficial-outline: var(--unofficial-outline);
+  --color-unofficial-outline-hover: var(--unofficial-outline-hover);
+  --color-unofficial-outline-active: var(--unofficial-outline-active);
+  --color-unofficial-foreground-alt: var(--unofficial-foreground-alt);
+  --color-unofficial-body-background: var(--unofficial-body-background);
+  --color-unofficial-breadcrumb: var(--unofficial-breadcrumb);
+  --color-unofficial-data-foreground: var(--unofficial-data-foreground);
+
+  --color-badge-positive: var(--badge-positive);
+  --color-badge-negative: var(--badge-negative);
+  --color-badge-warning: var(--badge-warning);
+  --color-badge-info: var(--badge-info);
+
+  --color-semantic-success: var(--semantic-success);
+  --color-semantic-success-border: var(--semantic-success-border);
+  --color-semantic-success-foreground: var(--semantic-success-foreground);
+  --color-semantic-error: var(--semantic-error);
+  --color-semantic-error-border: var(--semantic-error-border);
+  --color-semantic-error-foreground: var(--semantic-error-foreground);
+  --color-semantic-warning: var(--semantic-warning);
+  --color-semantic-warning-border: var(--semantic-warning-border);
+  --color-semantic-warning-foreground: var(--semantic-warning-foreground);
+  --color-semantic-info: var(--semantic-info);
+  --color-semantic-info-border: var(--semantic-info-border);
+  --color-semantic-info-foreground: var(--semantic-info-foreground);
+
+  --color-chart-1: var(--chart-chart-1);
+  --color-chart-2: var(--chart-chart-2);
+  --color-chart-3: var(--chart-chart-3);
+  --color-chart-4: var(--chart-chart-4);
+  --color-chart-5: var(--chart-chart-5);
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+
+  --font-sans: Inter, system-ui, -apple-system, sans-serif;
+
+  --animate-accordion-down: accordion-down 0.2s ease-out;
+  --animate-accordion-up: accordion-up 0.2s ease-out;
+
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--radix-accordion-content-height);
+    }
+  }
+  @keyframes accordion-up {
+    from {
+      height: var(--radix-accordion-content-height);
+    }
+    to {
+      height: 0;
+    }
+  }
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
 
 /* ─── shadcn/ui Dark Theme CSS Variables ──────────── */
 @layer base {

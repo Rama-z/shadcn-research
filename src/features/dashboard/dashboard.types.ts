@@ -23,7 +23,7 @@ export type TDashboardResponse = {
         value: number[];
       }>;
     };
-    lastUpdated: "2026-06-30T04:13:47.909019995Z";
+    lastUpdated: string;
     content: TDashboardData[];
     totalPages: number;
     number: number;

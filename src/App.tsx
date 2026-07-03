@@ -55,7 +55,7 @@ function AuthGate() {
     checkSession()
       .then((data) => {
         // Session is still valid — restore it
-        login(data as any);
+        login(data);
       })
       .catch((error) => {
         // Session invalid — clear stale data and show login
@@ -69,7 +69,7 @@ function AuthGate() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
-          <div className="flex h-14 w-14 animate-pulse items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 shadow-lg shadow-violet-500/25">
+          <div className="flex h-14 w-14 animate-pulse items-center justify-center rounded-2xl bg-linear-to-br from-violet-600 to-indigo-600 shadow-lg shadow-violet-500/25">
             <span className="text-2xl font-bold text-white">A</span>
           </div>
           <p className="text-sm text-muted-foreground">Loading...</p>

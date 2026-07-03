@@ -21,10 +21,10 @@ export function KPIWidget({ metric }: KPIWidgetProps) {
 
   return (
     <Card className="group relative overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-violet-500/5">
-      <div className="absolute inset-0 bg-gradient-to-br from-violet-600/5 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
+      <div className="absolute inset-0 bg-linear-to-br from-violet-600/5 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">{metric.title}</CardTitle>
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-violet-600/10 to-indigo-600/10">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-linear-to-br from-violet-600/10 to-indigo-600/10">
           <Icon className="h-4 w-4 text-violet-600" />
         </div>
       </CardHeader>

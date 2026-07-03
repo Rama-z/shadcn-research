@@ -1,5 +1,5 @@
 import { Calendar } from "./calendar";
 import { Card, CardContent } from "./card";
-import { Button, buttonVariants } from "./button";
+import { Button, ButtonVariants } from "./button";
 
-export { Calendar, Button, buttonVariants, Card, CardContent };
+export { Calendar, Button, ButtonVariants, Card, CardContent };

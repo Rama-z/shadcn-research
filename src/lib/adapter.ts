@@ -1,7 +1,7 @@
 import { TTableQueryParams } from "@/shared";
 
 export function paramsReferenceService(params: TTableQueryParams) {
-  const { smartSearch, maxTimestamp, page, size, sortBy, sortDir, ...filters } = params;
+  const { smartSearch, page, size, sortBy, sortDir, ...filters } = params;
 
   const date = params.maxTimestamp;
 
