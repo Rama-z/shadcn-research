@@ -15,11 +15,8 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useSidebarStore } from "@/store/sidebar-store";
-// import { useAuthStore } from "@/store/auth-store";
 import { UnemLogo } from "../organisms/svg-resource/unem-logo/UnemLogo.tsx";
-// import { logout } from "@/features/auth/auth.api.ts";
 import { useLogoutMutation } from "@/features/auth/auth.hooks.ts";
-// import { useAuth } from "@/features/auth/auth.hooks.ts";
 
 const menuSections = [
   {
@@ -78,7 +75,7 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "fixed left-0 top-0 z-40 flex h-screen flex-col border-r-0 border-border bg-card transition-all duration-300",
+        "border-border bg-card fixed top-0 left-0 z-40 flex h-screen flex-col border-r-0 transition-all duration-300",
         isCollapsed ? "w-[68px]" : "w-60"
       )}
     >
@@ -91,11 +88,11 @@ export function Sidebar() {
               alt="Telkomsel Logo"
               className="h-8 w-auto object-contain"
             />
-            <div className="flex flex-col text-foreground">
+            <div className="text-foreground flex flex-col">
               <div className="origin-left scale-[0.85]">
                 <UnemLogo />
               </div>
-              <span className="text-[10px] font-normal leading-tight tracking-[0.005em] text-muted-foreground">
+              <span className="text-muted-foreground text-[10px] leading-tight font-normal tracking-[0.005em]">
                 Network Management
               </span>
             </div>
@@ -117,7 +114,7 @@ export function Sidebar() {
         {menuSections.map((section) => (
           <div key={section.title} className="space-y-1">
             {!isCollapsed && (
-              <h3 className="px-3 py-2 text-[11px] font-semibold tracking-wider text-muted-foreground/70">
+              <h3 className="text-muted-foreground/70 px-3 py-2 text-[11px] font-semibold tracking-wider">
                 {section.title}
               </h3>
             )}
@@ -179,9 +176,9 @@ export function Sidebar() {
 
         <button
           onClick={handleLogout}
-          className="group flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-foreground/80 transition-all duration-200 hover:bg-red-500/10 hover:text-red-500 dark:hover:bg-red-500/20"
+          className="group text-foreground/80 flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-all duration-200 hover:bg-red-500/10 hover:text-red-500 dark:hover:bg-red-500/20"
         >
-          <LogOut className="h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-red-500" />
+          <LogOut className="text-muted-foreground h-4 w-4 shrink-0 transition-colors group-hover:text-red-500" />
           {!isCollapsed && <span>Logout</span>}
         </button>
       </div>
@@ -190,7 +187,7 @@ export function Sidebar() {
       <Button
         variant="ghost"
         size="icon"
-        className="absolute -right-3 top-20 h-6 w-6 rounded-full border border-border bg-background shadow-xs"
+        className="border-border bg-background absolute top-20 -right-3 h-6 w-6 rounded-full border shadow-xs"
         onClick={() => setCollapsed(!isCollapsed)}
       >
         <ChevronLeft

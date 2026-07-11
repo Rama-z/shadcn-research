@@ -3,22 +3,119 @@
 import * as React from "react";
 import { type DateRange } from "react-day-picker";
 import { CalendarIcon } from "lucide-react";
-import { format } from "date-fns";
+import {
+  format,
+  startOfDay,
+  endOfDay,
+  startOfWeek,
+  endOfWeek,
+  startOfMonth,
+  endOfMonth,
+  startOfYear,
+  endOfYear,
+  addWeeks,
+  addMonths,
+  addYears,
+  subDays,
+} from "date-fns";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/atoms/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
-import { useThemeStore } from "@/store/theme-store";
 
 // Hoisted outside component — never recreated on re-render
 const pad = (n: number) => String(n).padStart(2, "0");
 
-// ─── Time Input ─────────────────────────────────────
-// Uses <input type="number"> instead of Select dropdowns to avoid rendering
-// 144 SelectItem nodes per TimeInput (288 total) when the popover opens.
+// ─── Presets ────────────────────────────────────────
+type Preset = { label: string; getRange: () => { from: Date; to: Date } };
 
+const PRESETS: Preset[] = [
+  { label: "Today", getRange: () => ({ from: startOfDay(new Date()), to: endOfDay(new Date()) }) },
+  {
+    label: "Yesterday",
+    getRange: () => {
+      const d = subDays(new Date(), 1);
+      return { from: startOfDay(d), to: endOfDay(d) };
+    },
+  },
+  {
+    label: "This Week",
+    getRange: () => ({
+      from: startOfWeek(new Date(), { weekStartsOn: 1 }),
+      to: endOfWeek(new Date(), { weekStartsOn: 1 }),
+    }),
+  },
+  {
+    label: "Next Week",
+    getRange: () => {
+      const n = addWeeks(new Date(), 1);
+      return { from: startOfWeek(n, { weekStartsOn: 1 }), to: endOfWeek(n, { weekStartsOn: 1 }) };
+    },
+  },
+  {
+    label: "Previous Week",
+    getRange: () => {
+      const n = addWeeks(new Date(), -1);
+      return { from: startOfWeek(n, { weekStartsOn: 1 }), to: endOfWeek(n, { weekStartsOn: 1 }) };
+    },
+  },
+  {
+    label: "This Month",
+    getRange: () => ({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) }),
+  },
+  {
+    label: "Next Month",
+    getRange: () => {
+      const n = addMonths(new Date(), 1);
+      return { from: startOfMonth(n), to: endOfMonth(n) };
+    },
+  },
+  {
+    label: "Previous Month",
+    getRange: () => {
+      const n = addMonths(new Date(), -1);
+      return { from: startOfMonth(n), to: endOfMonth(n) };
+    },
+  },
+  {
+    label: "This Year",
+    getRange: () => ({ from: startOfYear(new Date()), to: endOfYear(new Date()) }),
+  },
+  {
+    label: "Next Year",
+    getRange: () => {
+      const n = addYears(new Date(), 1);
+      return { from: startOfYear(n), to: endOfYear(n) };
+    },
+  },
+  {
+    label: "Previous Year",
+    getRange: () => {
+      const n = addYears(new Date(), -1);
+      return { from: startOfYear(n), to: endOfYear(n) };
+    },
+  },
+  {
+    label: "Last 7 Days",
+    getRange: () => ({ from: startOfDay(subDays(new Date(), 6)), to: endOfDay(new Date()) }),
+  },
+  {
+    label: "Last 14 Days",
+    getRange: () => ({ from: startOfDay(subDays(new Date(), 13)), to: endOfDay(new Date()) }),
+  },
+  {
+    label: "Last 30 Days",
+    getRange: () => ({ from: startOfDay(subDays(new Date(), 29)), to: endOfDay(new Date()) }),
+  },
+  {
+    label: "Last 90 Days",
+    getRange: () => ({ from: startOfDay(subDays(new Date(), 89)), to: endOfDay(new Date()) }),
+  },
+];
+
+// ─── Time Input ─────────────────────────────────────
 function TimeInput({
   value,
   onChange,
@@ -42,7 +139,7 @@ function TimeInput({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <span className="text-muted-foreground text-xs font-medium">{label}</span>
 
       <div className="flex items-center gap-1">
         <input
@@ -93,7 +190,7 @@ export function RangePickers({
   className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
-  const { theme } = useThemeStore();
+  const [activePreset, setActivePreset] = React.useState<string | null>(null);
 
   // Internal date range (calendar part only)
   const [calRange, setCalRange] = React.useState<DateRange | undefined>(
@@ -107,11 +204,7 @@ export function RangePickers({
 
   const [toTime, setToTime] = React.useState<Date>(value?.to ?? new Date(2026, 0, 24, 20, 0, 0));
 
-  // Sync external value changes: store the previous prop in state and compare
-  // during render. React re-renders immediately when setState is called during
-  // render (discarding the current pass), so the browser never sees a stale frame.
-  // This is the pattern recommended by the React docs for adjusting state when a
-  // prop changes — it avoids both useEffect cascades and ref-during-render errors.
+  // Sync external value changes
   const [prevValue, setPrevValue] = React.useState(value);
   if (value !== prevValue) {
     setPrevValue(value);
@@ -125,6 +218,7 @@ export function RangePickers({
   // When calendar selection changes, update time states
   const handleCalendarSelect = (range: DateRange | undefined) => {
     setCalRange(range);
+    setActivePreset(null); // deselect preset when user picks manually
     if (range?.from) {
       setFromTime((prev) => {
         const d = new Date(range.from!);
@@ -139,6 +233,15 @@ export function RangePickers({
         return d;
       });
     }
+  };
+
+  // Apply a preset
+  const handlePreset = (preset: Preset) => {
+    const { from, to } = preset.getRange();
+    setCalRange({ from, to });
+    setFromTime(from);
+    setToTime(to);
+    setActivePreset(preset.label);
   };
 
   // Combine date + time
@@ -167,41 +270,55 @@ export function RangePickers({
       <PopoverTrigger asChild>
         <button
           className={cn(
-            "shadow-2xs inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm transition-colors hover:bg-muted/50",
+            "border-border bg-card hover:bg-muted/50 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm shadow-2xs transition-colors",
             className
           )}
         >
-          <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+          <CalendarIcon className="text-muted-foreground h-4 w-4" />
           {format(fromTime, "LLL dd, y")} - {format(toTime, "LLL dd, y")}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="end">
-        <div className="flex flex-col">
-          {/* Calendar */}
-          <Calendar
-            mode="range"
-            defaultMonth={calRange?.from}
-            selected={calRange}
-            onSelect={handleCalendarSelect}
-            numberOfMonths={2}
-          />
+      <PopoverContent className="bg-card-card w-auto p-0" align="end">
+        <div className="flex">
+          {/* ── Preset sidebar ── */}
+          <div className="bg-general-background flex w-40 flex-col overflow-y-auto border-r py-2">
+            {PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                onClick={() => handlePreset(preset)}
+                className={cn(
+                  "hover:bg-muted px-4 py-1.5 text-left text-sm transition-colors",
+                  activePreset === preset.label
+                    ? "bg-unofficial-primary-hover font-medium text-white"
+                    : "text-foreground/80"
+                )}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
 
-          <Separator />
+          {/* ── Calendar + time ── */}
+          <div className="flex flex-col">
+            <Calendar
+              mode="range"
+              defaultMonth={calRange?.from}
+              selected={calRange}
+              onSelect={handleCalendarSelect}
+              numberOfMonths={2}
+            />
 
-          {/* Time selectors */}
-          <div
-            className={cn(
-              "flex items-end justify-between gap-4 p-3",
-              theme === "dark" ? "bg-black" : "bg-white"
-            )}
-          >
-            <div className="flex flex-col gap-1">
-              <TimeInput label="Start time" value={fromTime} onChange={setFromTime} />
-              <TimeInput label="End time" value={toTime} onChange={setToTime} />
+            <Separator />
+
+            <div className={cn("bg-card-card flex items-end justify-between gap-4 p-3")}>
+              <div className="flex flex-col gap-1">
+                <TimeInput label="Start time" value={fromTime} onChange={setFromTime} />
+                <TimeInput label="End time" value={toTime} onChange={setToTime} />
+              </div>
+              <Button size="sm" onClick={handleApply} className="bg-general-primary ml-auto">
+                Apply
+              </Button>
             </div>
-            <Button size="sm" onClick={handleApply} className="ml-auto">
-              Apply
-            </Button>
           </div>
         </div>
       </PopoverContent>

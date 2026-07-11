@@ -86,10 +86,10 @@ export function EstablishedTable<D>({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-3 pt-5">
-        <div className="relative min-w-[200px] max-w-sm flex-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-3">
+        <div className="relative max-w-sm min-w-[200px] flex-1">
           <Components.Input
-            placeholder="Filename or IP Address"
+            placeholder="Type your keyword here"
             value={props?.searchQuery}
             onChange={(e) => {
               props?.handleSearch?.(e);
@@ -97,7 +97,7 @@ export function EstablishedTable<D>({
             }}
             className="pr-9"
           />
-          <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2" />
         </div>
         <div className="flex items-center gap-2">
           <Components.Button
@@ -155,7 +155,7 @@ export function EstablishedTable<D>({
       {/* ── Table ────────────────────────────────────── */}
       <div
         className={cn(
-          "mx-6 overflow-hidden rounded-xl border border-border",
+          "border-border mx-6 overflow-hidden rounded-xl border",
           isCollapsed ? "w-[calc(100vw-11.9rem)]" : "w-[calc(100vw-22.5rem)]"
         )}
       >
@@ -188,7 +188,7 @@ export function EstablishedTable<D>({
               <Components.TableRow>
                 <Components.TableCell
                   colSpan={visibleColumns?.length + 1}
-                  className="h-24 text-center text-muted-foreground"
+                  className="text-muted-foreground h-24 text-center"
                 >
                   No results found.
                 </Components.TableCell>

@@ -53,29 +53,20 @@ export const DATA_QUALITY_FILTER_OPTIONS = {
   },
 } as const satisfies TFilterOptions;
 
-export const EMPTY_DATA_QUALITY_FILTERS: TFilters<typeof DATA_QUALITY_FILTER_OPTIONS> = {
-  neName: [],
-  neType: [],
-  rules: [],
-  category: [],
-  vendor: [],
-  technology: [],
-};
-
 export const DATA_REFERENCE_2G_FILTER_OPTIONS = {
-  neName: {
+  siteId: {
     label: "NE Name",
     options: ["SkyWave", "Next Wave", "Virelia"],
   },
-  neType: {
+  lac: {
     label: "NE Type",
     options: ["Core", "Non-Core"],
   },
-  rules: {
+  ci: {
     label: "Rules",
     options: ["Rules A", "Rules B", "Rules C"],
   },
-  category: {
+  neid: {
     label: "Category",
     options: ["Hourly", "Quarterly"],
   },
@@ -83,35 +74,26 @@ export const DATA_REFERENCE_2G_FILTER_OPTIONS = {
     label: "Vendor",
     options: ["Ericsson", "Huawei", "ZTE"],
   },
-  technology: {
-    label: "Technology",
-    options: ["2G", "4G", "5G"],
-  },
 } as const satisfies TFilterOptions;
 
-export const EMPTY_DATA_REFERENCE_2G_FILTERS: TFilters<typeof DATA_QUALITY_FILTER_OPTIONS> = {
-  neName: [],
-  neType: [],
-  rules: [],
-  category: [],
+export const EMPTY_DATA_REFERENCE_2G_FILTERS: TFilters<typeof DATA_REFERENCE_2G_FILTER_OPTIONS> = {
+  siteId: [],
+  lac: [],
+  ci: [],
+  neid: [],
   vendor: [],
-  technology: [],
 };
 
 export const DATA_REFERENCE_4G_FILTER_OPTIONS = {
-  neName: {
+  enodebId: {
     label: "NE Name",
     options: ["SkyWave", "Next Wave", "Virelia"],
   },
-  neType: {
-    label: "NE Type",
-    options: ["Core", "Non-Core"],
-  },
-  rules: {
+  ci: {
     label: "Rules",
     options: ["Rules A", "Rules B", "Rules C"],
   },
-  category: {
+  neid: {
     label: "Category",
     options: ["Hourly", "Quarterly"],
   },
@@ -119,35 +101,25 @@ export const DATA_REFERENCE_4G_FILTER_OPTIONS = {
     label: "Vendor",
     options: ["Ericsson", "Huawei", "ZTE"],
   },
-  technology: {
-    label: "Technology",
-    options: ["2G", "4G", "5G"],
-  },
 } as const satisfies TFilterOptions;
 
-export const EMPTY_DATA_REFERENCE_4G_FILTERS: TFilters<typeof DATA_QUALITY_FILTER_OPTIONS> = {
-  neName: [],
-  neType: [],
-  rules: [],
-  category: [],
+export const EMPTY_DATA_REFERENCE_4G_FILTERS: TFilters<typeof DATA_REFERENCE_4G_FILTER_OPTIONS> = {
+  enodebId: [],
+  ci: [],
+  neid: [],
   vendor: [],
-  technology: [],
 };
 
 export const DATA_REFERENCE_5G_FILTER_OPTIONS = {
-  neName: {
+  GNodeB: {
     label: "NE Name",
     options: ["SkyWave", "Next Wave", "Virelia"],
   },
-  neType: {
-    label: "NE Type",
-    options: ["Core", "Non-Core"],
-  },
-  rules: {
+  ci: {
     label: "Rules",
     options: ["Rules A", "Rules B", "Rules C"],
   },
-  category: {
+  neid: {
     label: "Category",
     options: ["Hourly", "Quarterly"],
   },
@@ -155,85 +127,43 @@ export const DATA_REFERENCE_5G_FILTER_OPTIONS = {
     label: "Vendor",
     options: ["Ericsson", "Huawei", "ZTE"],
   },
-  technology: {
-    label: "Technology",
-    options: ["2G", "4G", "5G"],
-  },
 } as const satisfies TFilterOptions;
 
-export const EMPTY_DATA_REFERENCE_5G_FILTERS: TFilters<typeof DATA_QUALITY_FILTER_OPTIONS> = {
-  neName: [],
-  neType: [],
-  rules: [],
-  category: [],
+export const EMPTY_DATA_REFERENCE_5G_FILTERS: TFilters<typeof DATA_REFERENCE_5G_FILTER_OPTIONS> = {
+  GNodeB: [],
+  ci: [],
+  neid: [],
   vendor: [],
-  technology: [],
-};
-
-export const DATA_CONFIGURATION_MANAGEMENT_FILTER_OPTIONS = {
-  neName: {
-    label: "NE Name",
-    options: ["SkyWave", "Next Wave", "Virelia"],
-  },
-  neType: {
-    label: "NE Type",
-    options: ["Core", "Non-Core"],
-  },
-  rules: {
-    label: "Rules",
-    options: ["Rules A", "Rules B", "Rules C"],
-  },
-  category: {
-    label: "Category",
-    options: ["Hourly", "Quarterly"],
-  },
-  vendor: {
-    label: "Vendor",
-    options: ["Ericsson", "Huawei", "ZTE"],
-  },
-  technology: {
-    label: "Technology",
-    options: ["2G", "4G", "5G"],
-  },
-} as const satisfies TFilterOptions;
-
-export const EMPTY_DATA_CONFIGURATION_MANAGEMENT_FILTERS: TFilters<
-  typeof DATA_CONFIGURATION_MANAGEMENT_FILTER_OPTIONS
-> = {
-  neName: [],
-  neType: [],
-  rules: [],
-  category: [],
-  vendor: [],
-  technology: [],
 };
 
 export const DATA_COMPLETENESS_FILTER_OPTIONS = {
-  rule: {
-    label: "Rules",
-    options: ["FILE_COLLECTION", "EVENTS_FORMATTED", "E2E_PROCESSING"],
-  },
   region: {
     label: "Region",
     options: ["SkyWave", "Next Wave", "Virelia"],
+    optionsValue: ["sky_one", "next_wave", "virelia"],
     variant: "dropdown",
+    multiple: true,
   },
   vendor: {
     label: "Vendor",
-    options: ["HUAWEI", "ZTE", "ERICSSON"],
+    options: ["Ericsson", "Huawei", "ZTE"],
+    optionsValue: ["ERICSSON", "HUAWEI", "ZTE"],
   },
   category: {
     label: "Category",
-    options: ["HOURLY", "QUARTERLY"],
+    options: ["Hourly", "Quarterly"],
+    optionsValue: ["HOURLY", "QUARTERLY"],
   },
   neType: {
     label: "NE Type",
-    options: ["PM_CORE", "PM_RAN"],
+    options: ["PM RAN", "PM Core"],
+    optionsValue: ["PM_RAN", "PM_CORE"],
   },
-  // slaBreached: {
-  //   label: "SLA Breached",
-  //   options: ["TRUE", "FALSE"],
-  // },
+  rule: {
+    label: "Rules",
+    options: ["Events Formatted", "E2E Processing", "File Collection"],
+    optionsValue: ["EVENTS_FORMATTED", "E2E_PROCESSING", "FILE_COLLECTION"],
+  },
 } as const satisfies TFilterOptions;
 
 export const EMPTY_DATA_COMPLETENESS_FILTERS: TFilters<typeof DATA_COMPLETENESS_FILTER_OPTIONS> = {
@@ -242,35 +172,30 @@ export const EMPTY_DATA_COMPLETENESS_FILTERS: TFilters<typeof DATA_COMPLETENESS_
   vendor: [],
   neType: [],
   region: [],
-  // slaBreached: [],
 };
 
 export const DATA_TIMELINESS_FILTER_OPTIONS = {
-  rule: {
-    label: "Rules",
-    options: ["FILE_COLLECTION", "EVENTS_FORMATTED", "E2E_PROCESSING"],
-  },
   region: {
     label: "Region",
     options: ["SkyWave", "Next Wave", "Virelia"],
     variant: "dropdown",
+    multiple: true,
   },
   vendor: {
     label: "Vendor",
-    options: ["HUAWEI", "ZTE", "ERICSSON"],
+    options: ["Ericsson", "Huawei", "ZTE"],
+    optionsValue: ["ERICSSON", "HUAWEI", "ZTE"],
   },
   category: {
     label: "Category",
-    options: ["HOURLY", "QUARTERLY"],
+    options: ["Hourly", "Quarterly"],
+    optionsValue: ["HOURLY", "QUARTERLY"],
   },
   neType: {
     label: "NE Type",
-    options: ["PM_CORE", "PM_RAN"],
+    options: ["PM RAN", "PM Core"],
+    optionsValue: ["PM_RAN", "PM_CORE"],
   },
-  // slaBreached: {
-  //   label: "SLA Breached",
-  //   options: ["TRUE", "FALSE"],
-  // },
 } as const satisfies TFilterOptions;
 
 export const EMPTY_DATA_TIMELINESS_FILTERS: TFilters<typeof DATA_COMPLETENESS_FILTER_OPTIONS> = {
@@ -279,35 +204,30 @@ export const EMPTY_DATA_TIMELINESS_FILTERS: TFilters<typeof DATA_COMPLETENESS_FI
   vendor: [],
   neType: [],
   region: [],
-  // slaBreached: [],
 };
 
 export const DATA_VALIDITY_FILTER_OPTIONS = {
-  rule: {
-    label: "Rules",
-    options: ["FILE_COLLECTIONNN", "EVENTS_FORMATTED", "E2E_PROCESSING"],
-  },
   region: {
     label: "Region",
     options: ["SkyWave", "Next Wave", "Virelia"],
     variant: "dropdown",
+    multiple: true,
   },
   vendor: {
     label: "Vendor",
-    options: ["HUAWEI", "ZTE", "ERICSSON"],
+    options: ["Ericsson", "Huawei", "ZTE"],
+    optionsValue: ["ERICSSON", "HUAWEI", "ZTE"],
   },
   category: {
     label: "Category",
-    options: ["HOURLY", "QUARTERLY"],
+    options: ["Hourly", "Quarterly"],
+    optionsValue: ["HOURLY", "QUARTERLY"],
   },
   neType: {
     label: "NE Type",
-    options: ["PM_CORE", "PM_RAN"],
+    options: ["PM RAN", "PM Core"],
+    optionsValue: ["PM_RAN", "PM_CORE"],
   },
-  // slaBreached: {
-  //   label: "SLA Breached",
-  //   options: ["TRUE", "FALSE"],
-  // },
 } as const satisfies TFilterOptions;
 
 export const EMPTY_DATA_VALIDITY_FILTERS: TFilters<typeof DATA_COMPLETENESS_FILTER_OPTIONS> = {
@@ -316,5 +236,4 @@ export const EMPTY_DATA_VALIDITY_FILTERS: TFilters<typeof DATA_COMPLETENESS_FILT
   vendor: [],
   neType: [],
   region: [],
-  // slaBreached: [],
 };

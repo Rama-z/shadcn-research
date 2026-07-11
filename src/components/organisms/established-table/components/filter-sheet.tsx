@@ -1,4 +1,12 @@
 import * as Components from "@/components";
+import { X, ChevronDown, Loader2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 import { IFilterSheetProps } from "../types";
 
@@ -20,7 +28,7 @@ export function FilterSheet({
         showCloseButton
       >
         {/* ── Header ─────────────────────────────────── */}
-        <Components.SheetHeader className="px-4 pb-0 pt-4">
+        <Components.SheetHeader className="px-4 pt-4 pb-0">
           <Components.SheetTitle className="text-base font-semibold">Filters</Components.SheetTitle>
           <Components.SheetDescription>
             Filter the data based on your preferences
@@ -41,26 +49,125 @@ export function FilterSheet({
                   {idx > 0 && <Components.Separator className="mb-4" />}
 
                   {/* Group label */}
-                  <Components.Label className="mb-1 block text-sm font-medium text-foreground">
+                  <Components.Label className="text-foreground mb-1 block text-sm font-medium">
                     {group?.label}
                   </Components.Label>
 
                   {variant === "dropdown" ? (
-                    <Components.Select
-                      value={selectedValue}
-                      onValueChange={(value) => toggleValue(key, value)}
-                    >
-                      <Components.SelectTrigger className="mt-2 h-9 w-full">
-                        <Components.SelectValue placeholder={`Select ${group?.label}`} />
-                      </Components.SelectTrigger>
-                      <Components.SelectContent className="w-104 bg-background">
-                        {group?.options?.map((option) => (
-                          <Components.SelectItem key={option} value={option}>
-                            {option}
-                          </Components.SelectItem>
-                        ))}
-                      </Components.SelectContent>
-                    </Components.Select>
+                    <div className="flex flex-col gap-2">
+                      {group?.multiple ? (
+                        <DropdownMenu modal={false}>
+                          <DropdownMenuTrigger asChild>
+                            <Components.Button
+                              variant="outline"
+                              className="text-muted-foreground bg-background hover:bg-background mt-2 h-9 w-full justify-between font-normal"
+                            >
+                              <span className="truncate">
+                                {draft[key]?.length > 0
+                                  ? `${draft[key].length} Item selected`
+                                  : `Select ${group?.label}`}
+                              </span>
+                              <ChevronDown className="h-4 w-4 opacity-50" />
+                            </Components.Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent
+                            portal={false}
+                            className="bg-background z-[60] max-h-80 w-104"
+                            onScroll={(event) => {
+                              const target = event.currentTarget;
+                              const isNearBottom =
+                                target.scrollTop + target.clientHeight >= target.scrollHeight - 48;
+
+                              if (isNearBottom && group?.hasMore && !group?.isFetchingMore) {
+                                group?.onLoadMore?.();
+                              }
+                            }}
+                          >
+                            {group?.onSearch && (
+                              <div
+                                className="bg-background sticky top-0 z-10 p-1"
+                                onClick={(event) => event.stopPropagation()}
+                                onKeyDown={(event) => event.stopPropagation()}
+                              >
+                                <Components.Input
+                                  value={group.searchValue ?? ""}
+                                  onChange={(event) => group.onSearch?.(event.target.value)}
+                                  placeholder={group.searchPlaceholder ?? `Search ${group.label}`}
+                                  className="h-8"
+                                />
+                              </div>
+                            )}
+
+                            {group?.isLoading ? (
+                              <div className="text-muted-foreground flex items-center gap-2 px-2 py-3 text-sm">
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                                Loading options
+                              </div>
+                            ) : group?.options?.length === 0 ? (
+                              <div className="text-muted-foreground px-2 py-3 text-sm">
+                                No options found
+                              </div>
+                            ) : null}
+
+                            {group?.options?.map((option) => (
+                              <DropdownMenuCheckboxItem
+                                key={option}
+                                checked={draft[key]?.includes(option)}
+                                onCheckedChange={() => toggleValue(key, option)}
+                                onSelect={(e) => e.preventDefault()}
+                              >
+                                {option}
+                              </DropdownMenuCheckboxItem>
+                            ))}
+
+                            {group?.isFetchingMore && (
+                              <div className="text-muted-foreground flex items-center gap-2 px-2 py-2 text-sm">
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                                Loading more
+                              </div>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      ) : (
+                        <Components.Select
+                          value={selectedValue ?? ""}
+                          onValueChange={(value) => toggleValue(key, value)}
+                        >
+                          <Components.SelectTrigger className="mt-2 h-9 w-full">
+                            <Components.SelectValue placeholder={`Select ${group?.label}`} />
+                          </Components.SelectTrigger>
+                          <Components.SelectContent className="bg-background w-104">
+                            {group?.options?.map((option) => (
+                              <Components.SelectItem key={option} value={option}>
+                                {option}
+                              </Components.SelectItem>
+                            ))}
+                          </Components.SelectContent>
+                        </Components.Select>
+                      )}
+
+                      {/* Badges */}
+                      {group?.showBadge && draft[key]?.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {draft[key].map((option) => (
+                            <Badge
+                              key={option}
+                              variant="secondary"
+                              className="bg-muted flex items-center gap-1 px-2 py-0.5 font-normal"
+                            >
+                              {option}
+                              <button
+                                onClick={() => toggleValue(key, option)}
+                                className="hover:bg-muted-foreground/20 rounded-full p-0.5 transition-colors"
+                                type="button"
+                              >
+                                <X className="text-muted-foreground h-3 w-3" />
+                              </button>
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   ) : variant === "radio" ? (
                     <div className="mt-1 flex flex-col gap-1">
                       {group?.options?.map((option) => {
@@ -81,7 +188,7 @@ export function FilterSheet({
                               onChange={() => toggleValue(key, option)}
                               className="h-4 w-4 accent-blue-950"
                             />
-                            <span className="text-sm text-muted-foreground">{option}</span>
+                            <span className="text-muted-foreground text-sm">{option}</span>
                           </label>
                         );
                       })}
@@ -103,7 +210,7 @@ export function FilterSheet({
                               checked={checked}
                               onCheckedChange={() => toggleValue(key, option)}
                             />
-                            <span className="text-sm text-muted-foreground">{option}</span>
+                            <span className="text-muted-foreground text-sm">{option}</span>
                           </label>
                         );
                       })}

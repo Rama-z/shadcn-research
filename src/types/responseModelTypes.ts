@@ -41,20 +41,6 @@ export type TValidityData = {
   result: number;
 };
 
-export type TDataQualityResponse = {
-  data: {
-    content: TCompletenessData[] | TTimelinessData[] | TValidityData[];
-  };
-  meta: {
-    page: number;
-    size: number;
-    total: number;
-    totalPages: number;
-  };
-  status: number;
-  message: string;
-};
-
 export type T2GData = {
   id: number;
   date: string;

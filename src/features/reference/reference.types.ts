@@ -64,14 +64,25 @@ export type TICamMap = {
 
 export type TNetworkTab = "2G" | "4G" | "5G";
 
-export type TReference2G = {
-  data: T2GData[];
+export type TReference2GFilterKey = "siteId" | "lac" | "ci" | "neid";
+
+export type TReference2GBulkFilterKey = Exclude<TReference2GFilterKey, "siteId">;
+
+export type TReferenceFilterResponse = {
+  data: string[];
+  status: string;
+  message: string;
 };
 
-export type TReference4G = {
-  data: T4GData[];
-};
-
-export type TReference5G = {
-  data: T5GData[];
+export type TReferenceFilterPageResponse = {
+  data: {
+    content: string[];
+    totalPages: number;
+    number: number;
+    numberOfElements: number;
+    size: number;
+    totalElements: number;
+  };
+  status: string;
+  message: string;
 };

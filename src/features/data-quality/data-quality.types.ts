@@ -40,14 +40,8 @@ export type TDataQualityMap = {
 
 export type TDataQualityTab = "validity" | "timeliness" | "completeness";
 
-export type TDataQualityTimeliness = {
-  data: TTimelinessData[];
-};
-
-export type TDataQualityCompleteness = {
-  data: TCompletenessData[];
-};
-
-export type TDataQualityValidity = {
-  data: TValidityData[];
+export type TRegionResponse = {
+  data: string[];
+  status: number;
+  message?: string;
 };

@@ -13,7 +13,6 @@ export const Reference2GNetworkColumns: {
   label: string;
   className?: string;
 }[] = [
-  { key: "id", label: "ID" },
   { key: "date", label: "Date" },
   { key: "vendor", label: "Vendor" },
   { key: "cellName", label: "Cell Name" },
@@ -33,7 +32,6 @@ export const Reference4GNetworkColumns: {
   label: string;
   className?: string;
 }[] = [
-  { key: "id", label: "ID" },
   { key: "date", label: "Date" },
   { key: "vendor", label: "Vendor" },
   { key: "cellName", label: "Cell Name" },
@@ -53,7 +51,6 @@ export const Reference5GNetworkColumns: {
   label: string;
   className?: string;
 }[] = [
-  { key: "id", label: "ID" },
   { key: "date", label: "Date" },
   { key: "vendor", label: "Vendor" },
   { key: "cellName", label: "Cell Name" },
@@ -73,7 +70,6 @@ export const ReferenceCmZteColumns: {
   label: string;
   className?: string;
 }[] = [
-  { key: "id", label: "ID" },
   { key: "cellIdentity", label: "Cell Identity" },
   { key: "userLabel", label: "User Label" },
   { key: "updatedAt", label: "Last Update" },

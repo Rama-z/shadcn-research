@@ -1,9 +1,7 @@
-import React, { useState, useMemo } from "react";
-
 import { Separator } from "@/components/ui/separator";
 import { TCompletenessData, TTimelinessData, TValidityData } from "@/types";
 
-import { useDataQualityFetcher } from "../data-quality.hooks";
+import { useDataQualityHooks } from "../data-quality.hooks";
 import { EstablishedTable } from "@/components";
 import {
   DATA_COMPLETENESS_FILTER_OPTIONS,
@@ -16,61 +14,22 @@ import {
   EMPTY_DATA_TIMELINESS_FILTERS,
   EMPTY_DATA_VALIDITY_FILTERS,
 } from "@/shared";
-import useTable from "@/shared/hooks/use-table";
-import { RangePickers } from "@/components/composite/range-picker";
 
-// ─── Types ──────────────────────────────────────────
-type TabKey = "completeness" | "timeliness" | "validity";
+import { RangePickers } from "@/components/composite/range-picker";
 
 // ─── Main component ─────────────────────────────────
 export function DataQualityTable() {
-  const [activeTab, setActiveTab] = useState<TabKey>("completeness");
-  const filterOptions = useMemo(() => {
-    switch (activeTab) {
-      case "completeness":
-        return DATA_COMPLETENESS_FILTER_OPTIONS;
-      case "timeliness":
-        return DATA_TIMELINESS_FILTER_OPTIONS;
-      case "validity":
-        return DATA_VALIDITY_FILTER_OPTIONS;
-    }
-  }, [activeTab]);
-
-  const emptyFilter = useMemo(() => {
-    switch (activeTab) {
-      case "completeness":
-        return EMPTY_DATA_COMPLETENESS_FILTERS;
-      case "timeliness":
-        return EMPTY_DATA_TIMELINESS_FILTERS;
-      case "validity":
-        return EMPTY_DATA_VALIDITY_FILTERS;
-    }
-  }, [activeTab]);
-
-  const [dateRange, setDateRange] = useState<{ from: number; to: number }>(() => ({
-    // from 1 days ago until now
-    from: Date.now() - 1 * 24 * 60 * 60 * 1000,
-    to: Date.now(),
-  }));
-
-  const { ...tableProps } = useTable({
-    filterOptions,
-    emptyFilter,
+  const {
+    tabs,
+    fullData,
+    activeTab,
     dateRange,
-  });
-
-  const { data: dataQualityData } = useDataQualityFetcher({
-    type: activeTab,
-    params: tableProps?.queryParams,
-  });
-
-  const fullData = dataQualityData?.data?.content;
-
-  const tabs: { key: TabKey; label: string }[] = [
-    { key: "completeness", label: "Completeness" },
-    { key: "timeliness", label: "Timeliness" },
-    { key: "validity", label: "Validity" },
-  ];
+    tableProps,
+    setActiveTab,
+    setDateRange,
+    dataQualityData,
+    region,
+  } = useDataQualityHooks();
 
   const renderDataQuality = () => {
     switch (activeTab) {
@@ -83,7 +42,17 @@ export function DataQualityTable() {
             totalData={dataQualityData?.data?.totalElements as number}
             columns={DataQualityCompletenessColumn}
             emptyFilter={EMPTY_DATA_COMPLETENESS_FILTERS}
-            filterOptions={DATA_COMPLETENESS_FILTER_OPTIONS}
+            filterOptions={{
+              ...DATA_COMPLETENESS_FILTER_OPTIONS,
+              region: {
+                label: "Region",
+                options: region as string[],
+                optionsValue: region as string[],
+                variant: "dropdown",
+                multiple: true,
+                showBadge: true,
+              },
+            }}
           />
         );
       case "timeliness":
@@ -95,7 +64,17 @@ export function DataQualityTable() {
             totalPages={dataQualityData?.data?.totalPages as number}
             totalData={dataQualityData?.data?.totalElements as number}
             emptyFilter={EMPTY_DATA_TIMELINESS_FILTERS}
-            filterOptions={DATA_TIMELINESS_FILTER_OPTIONS}
+            filterOptions={{
+              ...DATA_TIMELINESS_FILTER_OPTIONS,
+              region: {
+                label: "Region",
+                options: region as string[],
+                optionsValue: region as string[],
+                variant: "dropdown",
+                multiple: true,
+                showBadge: true,
+              },
+            }}
           />
         );
       case "validity":
@@ -107,7 +86,17 @@ export function DataQualityTable() {
             totalData={dataQualityData?.data?.totalElements as number}
             columns={DataQualityValidityColumn}
             emptyFilter={EMPTY_DATA_VALIDITY_FILTERS}
-            filterOptions={DATA_VALIDITY_FILTER_OPTIONS}
+            filterOptions={{
+              ...DATA_VALIDITY_FILTER_OPTIONS,
+              region: {
+                label: "Region",
+                options: region as string[],
+                optionsValue: region as string[],
+                variant: "dropdown",
+                multiple: true,
+                showBadge: true,
+              },
+            }}
           />
         );
       default:
@@ -119,22 +108,30 @@ export function DataQualityTable() {
             columns={DataQualityCompletenessColumn}
             totalData={dataQualityData?.data?.totalElements as number}
             emptyFilter={EMPTY_DATA_COMPLETENESS_FILTERS}
-            filterOptions={DATA_COMPLETENESS_FILTER_OPTIONS}
+            filterOptions={{
+              ...DATA_COMPLETENESS_FILTER_OPTIONS,
+              region: {
+                label: "Region",
+                options: region as string[],
+                optionsValue: region as string[],
+                variant: "dropdown",
+                multiple: true,
+                showBadge: true,
+              },
+            }}
           />
         );
     }
   };
 
-  // const [status, setStatus] = useState("");
-
   return (
-    <div className="rounded-xl bg-card" id="data-quality-table">
+    <div className="bg-card rounded-xl" id="data-quality-table">
       {/* ── Header: Title + Tabs + DatePicker ─────────── */}
       <div className="flex flex-col gap-4 px-6 pb-0">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-xl font-semibold text-general-foreground">Data Quality</h2>
+          <h2 className="text-general-foreground text-xl font-semibold">Data Quality</h2>
           {/* Tabs */}
-          <div className="inline-flex items-center rounded-lg border border-border bg-muted/40 p-1">
+          <div className="border-border bg-muted/40 inline-flex items-center rounded-lg border p-1">
             {tabs.map((tab) => (
               <button
                 key={tab.key}

@@ -1,6 +1,6 @@
-@import 'tailwindcss';
+@import "tailwindcss";
 
-@plugin 'tailwindcss-animate';
+@plugin "tailwindcss-animate";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -217,7 +217,7 @@
     --unofficial-accent-0: #fafafa; /* neutral/50 */
     --unofficial-border-0: #fafafa; /* neutral/50 */
     --unofficial-border-3: #d4d4d4; /* neutral/300 */
-    --unofficial-primary-hover: #136fbe; /* tritronik/800 */
+    --unofficial-primary-hover: #b91c1c; /* red/700 — Unem theme */
     --unofficial-secondary-hover: #fafafa; /* neutral/50 */
     --unofficial-mid-deprecated: #737373; /* neutral/500 */
     --unofficial-mid-alt: #525252; /* neutral/600 */

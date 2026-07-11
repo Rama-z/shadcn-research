@@ -1,7 +1,12 @@
 import { axiosInstance } from "@/lib/axios";
 import { TParams } from "@/shared";
 
-import type { TDataQualityTab, TDataQualityResponse, TDataQualityMap } from "./data-quality.types";
+import type {
+  TDataQualityTab,
+  TDataQualityResponse,
+  TDataQualityMap,
+  TRegionResponse,
+} from "./data-quality.types";
 
 /**
  * Fetch data quality data.
@@ -21,6 +26,12 @@ export async function getDataQuality<T extends TDataQualityTab>(type: T, params?
     `/data-quality/api/v1/${type?.toLowerCase()}`,
     { params: cleanParams }
   );
+
+  return response.data;
+}
+
+export async function getRegions() {
+  const response = await axiosInstance.get<TRegionResponse>(`/data-quality/api/v1/filter/region`);
 
   return response.data;
 }

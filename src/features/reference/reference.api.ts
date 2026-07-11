@@ -2,8 +2,25 @@
 import { axiosInstance } from "@/lib/axios";
 import { TParams, TTableQueryParams } from "@/shared";
 
-import type { TNetworkTab, TICamMap, TICamResponse, TCmZteResponse } from "./reference.types";
+import type {
+  TNetworkTab,
+  TReference2GBulkFilterKey,
+  TReference2GFilterKey,
+  TReferenceFilterPageResponse,
+  TReferenceFilterResponse,
+  TICamMap,
+  TICamResponse,
+  TCmZteResponse,
+} from "./reference.types";
 import { paramsReferenceService } from "@/lib/adapter";
+
+const reference2GBulkFilterEndpoints: Record<TReference2GBulkFilterKey, string> = {
+  lac: "/reference/api/v1/2g/lac",
+  ci: "/reference/api/v1/2g/ci",
+  neid: "/reference/api/v1/2g/ne-id",
+};
+
+const reference2GSiteIdEndpoint = "/reference/api/v1/2g/site-id";
 
 /**
  * Fetch 2G, 4G, 5G data.
@@ -37,6 +54,46 @@ export async function getCmZteData(params: TTableQueryParams) {
 
   const response = await axiosInstance.get<TCmZteResponse>(`/reference/api/v1/cm-zte/search`, {
     params: cleanParams,
+  });
+
+  return response.data;
+}
+
+export async function getReference2GFilter(key: TReference2GFilterKey) {
+  const endpoint =
+    key === "siteId" ? reference2GSiteIdEndpoint : reference2GBulkFilterEndpoints[key];
+  const response = await axiosInstance.get<TReferenceFilterResponse>(endpoint);
+
+  return response.data;
+}
+
+export async function getReference2GFilters() {
+  const filterEntries = await Promise.all(
+    (Object.keys(reference2GBulkFilterEndpoints) as TReference2GBulkFilterKey[]).map(async (key) => {
+      const response = await getReference2GFilter(key);
+
+      return [key, response.data] as const;
+    })
+  );
+
+  return Object.fromEntries(filterEntries) as Record<TReference2GBulkFilterKey, string[]>;
+}
+
+export async function getReference2GSiteIdFilter({
+  page = 0,
+  search = "",
+  size = 20,
+}: {
+  page?: number;
+  search?: string;
+  size?: number;
+}) {
+  const response = await axiosInstance.get<TReferenceFilterPageResponse>(reference2GSiteIdEndpoint, {
+    params: {
+      page,
+      search,
+      size,
+    },
   });
 
   return response.data;

@@ -4,6 +4,22 @@ import { TFilterKey } from "@/components/organisms/established-table/types";
 
 type SortDir = "asc" | "desc" | null;
 
+const mapFilterLabelToValue = (
+  filterOptions: TFilterOptions,
+  key: string,
+  selectedLabels: string[]
+) => {
+  const option = filterOptions[key];
+
+  return selectedLabels.map((label) => {
+    const optionIndex = option?.options.indexOf(label);
+
+    if (optionIndex === undefined || optionIndex < 0) return label;
+
+    return option?.optionsValue?.[optionIndex] ?? label;
+  });
+};
+
 const useTable = ({
   emptyFilter,
   filterOptions,
@@ -74,8 +90,10 @@ const useTable = ({
       setTempDraft((prev) => {
         const current = prev[key];
         const variant = filterOptions[key]?.variant ?? "checkbox";
+        const isMultiple = filterOptions[key]?.multiple ?? false;
+
         const next =
-          variant === "checkbox"
+          variant === "checkbox" || isMultiple
             ? current.includes(value)
               ? current.filter((v) => v !== value)
               : [...current, value]
@@ -141,13 +159,15 @@ const useTable = ({
     if (draft) {
       Object.entries(draft).forEach(([key, values]) => {
         if (Array.isArray(values) && values.length > 0) {
-          (params as Record<string, unknown>)[key] = values.join(",");
+          const filterValues = mapFilterLabelToValue(filterOptions, key, values);
+
+          (params as Record<string, unknown>)[key] = filterValues.join(",");
         }
       });
     }
 
     return params;
-  }, [dateRange, currentPage, rowsPerPage, searchQuery, sort, draft]);
+  }, [dateRange, currentPage, rowsPerPage, searchQuery, sort, draft, filterOptions]);
 
   return {
     searchQuery,
