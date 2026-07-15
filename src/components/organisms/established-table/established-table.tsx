@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ListFilter, Search, Settings, CircleX } from "lucide-react";
+import { ListFilter, Search, Settings, CircleX, SearchX, Folder, Loader2 } from "lucide-react";
 
 import { cn } from "@/lib";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,7 @@ import { TFilterOptions, TFilters, TTableColumn } from "@/shared";
 
 import useEstablishedTable from "./hooks";
 import { TEstablishedTableProps, TFilterKey } from "./types";
-import { FilterSheet, Pagination, SortableHeader, TableOptions } from "./components";
+import { CompletionBar, FilterSheet, Pagination, SortableHeader, TableOptions } from "./components";
 
 export function EstablishedTable<D>({
   showTableOptions = false,
@@ -40,8 +40,8 @@ export function EstablishedTable<D>({
   const activeFilters = Object?.entries(props?.draft as TFilters<TFilterOptions>)?.filter(
     ([_, value]) => value?.length > 0
   );
-  const formattedDateKeys = new Set(["timestamp", "startTime", "endTime"]);
-  const formattedDurationKeys = new Set(["processingTime"]);
+  const hasSearchQuery = Boolean(props?.searchQuery?.trim());
+  const isLoading = Boolean(props?.isLoading);
 
   function formatDate(timestamp: number): string {
     const normalizedTimestamp = timestamp?.toString().length === 10 ? timestamp * 1000 : timestamp;
@@ -72,6 +72,35 @@ export function EstablishedTable<D>({
     return `${day} ${month} ${year} ${hours}:${minutes}:${seconds}`;
   }
 
+  function formatUtcDate(timestamp: number): string {
+    const normalizedTimestamp = timestamp?.toString().length === 10 ? timestamp * 1000 : timestamp;
+
+    const date = new Date(normalizedTimestamp);
+
+    const day = String(date.getUTCDate()).padStart(2, "0");
+    const month = [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ][date.getUTCMonth()];
+    const year = date.getUTCFullYear();
+
+    const hours = String(date.getUTCHours()).padStart(2, "0");
+    const minutes = String(date.getUTCMinutes()).padStart(2, "0");
+    const seconds = String(date.getUTCSeconds()).padStart(2, "0");
+
+    return `${day} ${month} ${year} ${hours}:${minutes}:${seconds}`;
+  }
+
   function formatDuration(milliseconds: number): string {
     const totalSeconds = Math.floor(milliseconds / 1000);
     const minutes = Math.floor(totalSeconds / 60);
@@ -82,6 +111,34 @@ export function EstablishedTable<D>({
     }
 
     return `${minutes}m ${seconds}s`;
+  }
+
+  function renderCellValue(row: D, col: TTableColumn<D>) {
+    const value = row[col.key as keyof D];
+
+    if (col.cellVariant === "completionBar") {
+      const numericValue = Number(value);
+
+      return Number.isFinite(numericValue) ? <CompletionBar value={numericValue} /> : "-";
+    }
+
+    if (col.format === "date") {
+      return formatDate(value as number);
+    }
+
+    if (col.format === "date-utc") {
+      return formatUtcDate(value as number);
+    }
+
+    if (col.format === "duration") {
+      return formatDuration(value as number);
+    }
+
+    if (typeof value === "string" && value.trim() === "") {
+      return "-";
+    }
+
+    return (value as React.ReactNode) ?? "-";
   }
 
   return (
@@ -184,13 +241,35 @@ export function EstablishedTable<D>({
             </Components.TableRow>
           </Components.TableHeader>
           <Components.TableBody>
-            {props?.data?.length === 0 ? (
+            {isLoading ? (
               <Components.TableRow>
-                <Components.TableCell
-                  colSpan={visibleColumns?.length + 1}
-                  className="text-muted-foreground h-24 text-center"
-                >
-                  No results found.
+                <Components.TableCell colSpan={visibleColumns?.length} className="h-80 text-center">
+                  <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-3 px-6 text-sm">
+                    <Loader2 className="text-general-foreground h-6 w-6 animate-spin" />
+                    <span>Loading data...</span>
+                  </div>
+                </Components.TableCell>
+              </Components.TableRow>
+            ) : props?.data?.length === 0 ? (
+              <Components.TableRow>
+                <Components.TableCell colSpan={visibleColumns?.length} className="h-80 text-center">
+                  <div className="flex h-full flex-col items-center justify-center px-6">
+                    <div className="bg-muted mb-5 flex h-12 w-12 items-center justify-center rounded-lg">
+                      {hasSearchQuery ? (
+                        <SearchX className="text-general-foreground h-6 w-6" />
+                      ) : (
+                        <Folder className="text-general-foreground h-6 w-6" />
+                      )}
+                    </div>
+                    <p className="text-general-foreground text-md font-semibold">
+                      {hasSearchQuery ? "We couldn't find a match" : "It's a bit empty here"}
+                    </p>
+                    <p className="text-muted-foreground max-w-s mt-2 text-sm leading-6">
+                      {hasSearchQuery
+                        ? "Your search didn't return any matches. Take a moment to review your typing or try using more general terms to see more results."
+                        : "There's currently no data associated with this workspace."}
+                    </p>
+                  </div>
                 </Components.TableCell>
               </Components.TableRow>
             ) : (
@@ -198,16 +277,9 @@ export function EstablishedTable<D>({
                 <Components.TableRow key={(row as { id: number }).id}>
                   {visibleColumns?.map((col) => (
                     <Components.TableCell key={col.key as string} className="h-12 text-sm">
-                      {formattedDateKeys.has(col.key as string)
-                        ? formatDate(row[col.key as keyof typeof row] as number)
-                        : formattedDurationKeys.has(col.key as string)
-                          ? formatDuration(row[col.key as keyof typeof row] as number)
-                          : ((row[col.key as keyof typeof row] as React.ReactNode) ?? "-")}
+                      {renderCellValue(row, col)}
                     </Components.TableCell>
                   ))}
-                  {/* <Components.TableCell>
-                    <CompletionBar value={row.completion} />
-                  </Components.TableCell> */}
                 </Components.TableRow>
               ))
             )}

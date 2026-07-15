@@ -184,7 +184,9 @@ export function RangePickers({
   value,
   onChange,
   className,
+  enable = true,
 }: {
+  enable?: boolean;
   value?: DateTimeRange;
   onChange?: (range: DateTimeRange) => void;
   className?: string;
@@ -265,8 +267,12 @@ export function RangePickers({
     setOpen(false);
   };
 
+  function onOpenChange(e: boolean) {
+    if (enable) setOpen(e);
+  }
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <button
           className={cn(

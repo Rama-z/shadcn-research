@@ -1,102 +1,63 @@
 import * as Components from "@/components";
 import { TCmZteData } from "@/types";
 import * as Shared from "@/shared";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import useTable from "@/shared/hooks/use-table";
-import {
-  useCmZteFetcher,
-  useDebouncedValue,
-  useReference2GFilterFetcher,
-  useReference2GSiteIdFilterFetcher,
-} from "../reference.hooks";
+import { useCmZteFetcher, useCmZteInfiniteFilterOptions } from "../reference.hooks";
 
-export function ConfigurationManagement({
-  dateRange,
-}: {
-  dateRange: { from: number; to: number };
-}) {
-  const [siteIdSearch, setSiteIdSearch] = useState("");
-  const debouncedSiteIdSearch = useDebouncedValue(siteIdSearch);
-  const { data: reference2GFilters } = useReference2GFilterFetcher();
-  const {
-    data: siteIdPages,
-    fetchNextPage: fetchNextSiteIdPage,
-    hasNextPage: hasNextSiteIdPage,
-    isFetchingNextPage: isFetchingNextSiteIdPage,
-    isLoading: isLoadingSiteId,
-  } = useReference2GSiteIdFilterFetcher({
-    search: debouncedSiteIdSearch,
+type TAsyncFilterOptions = ReturnType<typeof useCmZteInfiniteFilterOptions>;
+
+const buildCmZteAsyncFilter = (label: string, filter: TAsyncFilterOptions) => ({
+  label,
+  options: filter.options,
+  optionsValue: filter.options,
+  variant: "dropdown" as const,
+  multiple: true,
+  showBadge: true,
+  searchValue: filter.search,
+  searchPlaceholder: `Search ${label}`,
+  isLoading: filter.isLoading,
+  isFetchingMore: filter.isFetchingNextPage,
+  hasMore: filter.hasNextPage,
+  onSearch: filter.setSearch,
+  onLoadMore: () => {
+    if (filter.hasNextPage && !filter.isFetchingNextPage) {
+      filter.fetchNextPage();
+    }
+  },
+});
+
+export function ConfigurationManagement() {
+  const cellIdentityFilter = useCmZteInfiniteFilterOptions({
+    key: "cellIdentity",
   });
-  const siteIdOptions = useMemo(
-    () => Array.from(new Set(siteIdPages?.pages.flatMap((page) => page.data.content) ?? [])),
-    [siteIdPages]
-  );
+  const gbtsSiteManagerFilter = useCmZteInfiniteFilterOptions({
+    key: "gbtsSiteManager",
+  });
+  const gbssFunctionFilter = useCmZteInfiniteFilterOptions({
+    key: "gbssFunction",
+  });
+  const ggsnCellFilter = useCmZteInfiniteFilterOptions({
+    key: "ggsmCell",
+  });
 
-  const reference2GFilterOptions = useMemo(
+  const configurationManagementFilterOptions = useMemo(
     () => ({
-      ...Shared.DATA_REFERENCE_2G_FILTER_OPTIONS,
-      siteId: {
-        label: "Site ID",
-        options: siteIdOptions,
-        optionsValue: siteIdOptions,
-        variant: "dropdown" as const,
-        multiple: true,
-        showBadge: true,
-        searchValue: siteIdSearch,
-        searchPlaceholder: "Search Site ID",
-        isLoading: isLoadingSiteId,
-        isFetchingMore: isFetchingNextSiteIdPage,
-        hasMore: hasNextSiteIdPage,
-        onSearch: setSiteIdSearch,
-        onLoadMore: () => {
-          if (hasNextSiteIdPage && !isFetchingNextSiteIdPage) {
-            fetchNextSiteIdPage();
-          }
-        },
-      },
-      lac: {
-        label: "LAC",
-        options: reference2GFilters?.lac ?? [],
-        optionsValue: reference2GFilters?.lac ?? [],
-        variant: "dropdown" as const,
-        multiple: true,
-        showBadge: true,
-      },
-      ci: {
-        label: "CI",
-        options: reference2GFilters?.ci ?? [],
-        optionsValue: reference2GFilters?.ci ?? [],
-        variant: "dropdown" as const,
-        multiple: true,
-        showBadge: true,
-      },
-      neid: {
-        label: "NE ID",
-        options: reference2GFilters?.neid ?? [],
-        optionsValue: reference2GFilters?.neid ?? [],
-        variant: "dropdown" as const,
-        multiple: true,
-        showBadge: true,
-      },
+      ...Shared.CONFIGURATION_MANAGEMENT_FILTER_OPTIONS,
+      cellIdentity: buildCmZteAsyncFilter("Cell Identity", cellIdentityFilter),
+      gbtsSiteManager: buildCmZteAsyncFilter("GBTS Site Manager", gbtsSiteManagerFilter),
+      gbssFunction: buildCmZteAsyncFilter("GBSS Function", gbssFunctionFilter),
+      ggsmCell: buildCmZteAsyncFilter("GGSN Cell", ggsnCellFilter),
     }),
-    [
-      fetchNextSiteIdPage,
-      hasNextSiteIdPage,
-      isFetchingNextSiteIdPage,
-      isLoadingSiteId,
-      reference2GFilters,
-      siteIdOptions,
-      siteIdSearch,
-    ]
+    [cellIdentityFilter, gbssFunctionFilter, gbtsSiteManagerFilter, ggsnCellFilter]
   );
 
   const { ...tableProps } = useTable({
-    filterOptions: reference2GFilterOptions,
-    emptyFilter: Shared.EMPTY_DATA_REFERENCE_2G_FILTERS,
-    dateRange,
+    filterOptions: configurationManagementFilterOptions,
+    emptyFilter: Shared.EMPTY_CONFIGURATION_MANAGEMENT_FILTERS,
   });
 
-  const { data: cmZteData } = useCmZteFetcher({
+  const { data: cmZteData, isFetching } = useCmZteFetcher({
     params: tableProps?.queryParams,
   });
 
@@ -106,11 +67,12 @@ export function ConfigurationManagement({
     <Components.EstablishedTable<TCmZteData>
       {...tableProps}
       data={fullData as TCmZteData[]}
+      isLoading={isFetching}
       totalPages={cmZteData?.data?.totalPages as number}
       totalData={cmZteData?.data?.totalElements as number}
       columns={Shared.ReferenceCmZteColumns}
-      emptyFilter={Shared.EMPTY_DATA_REFERENCE_2G_FILTERS}
-      filterOptions={reference2GFilterOptions}
+      emptyFilter={Shared.EMPTY_CONFIGURATION_MANAGEMENT_FILTERS}
+      filterOptions={configurationManagementFilterOptions}
     />
   );
 }

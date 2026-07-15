@@ -64,25 +64,57 @@ export type TICamMap = {
 
 export type TNetworkTab = "2G" | "4G" | "5G";
 
-export type TReference2GFilterKey = "siteId" | "lac" | "ci" | "neid";
+export type TReferenceNetwork = Lowercase<TNetworkTab>;
 
-export type TReference2GBulkFilterKey = Exclude<TReference2GFilterKey, "siteId">;
+export type TReferenceFilterKeyByNetwork = {
+  "2g": "siteId" | "neid" | "lac" | "ci";
+  "4g": "enodebId" | "neid" | "ci";
+  "5g": "gnodebId" | "neid" | "ci";
+};
+
+export type TReferenceFilterKey<T extends TReferenceNetwork = TReferenceNetwork> =
+  TReferenceFilterKeyByNetwork[T];
+
+export type TReferenceFilterSuffixByNetwork = {
+  "2g": "site-id" | "ne-id" | "lac" | "ci";
+  "4g": "enodeb-id" | "ne-id" | "ci";
+  "5g": "gnodeb-id" | "ne-id" | "ci";
+};
+
+export type TReferenceFilterSuffix<T extends TReferenceNetwork = TReferenceNetwork> =
+  TReferenceFilterSuffixByNetwork[T];
+
+export type TReference2GFilterKey = TReferenceFilterKey<"2g">;
+
+export type TReference2GBulkFilterKey = TReference2GFilterKey;
+
+export type TCmZteFilterKey = "cellIdentity" | "gbtsSiteManager" | "gbssFunction" | "ggsmCell";
+
+export type TCmZteFilterSuffix =
+  | "cell-identity"
+  | "gbts-site-manager"
+  | "gbss-function"
+  | "ggsn-cell";
+
+export type TReferenceFilterData = {
+  content: string[];
+  last: boolean;
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+};
+
+export type TReferenceFilterParams = {
+  keyword?: string;
+  page?: number;
+  size?: number;
+};
 
 export type TReferenceFilterResponse = {
-  data: string[];
+  data: TReferenceFilterData;
   status: string;
   message: string;
 };
 
-export type TReferenceFilterPageResponse = {
-  data: {
-    content: string[];
-    totalPages: number;
-    number: number;
-    numberOfElements: number;
-    size: number;
-    totalElements: number;
-  };
-  status: string;
-  message: string;
-};
+export type TReferenceFilterPageResponse = TReferenceFilterResponse;

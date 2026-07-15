@@ -1,17 +1,19 @@
 // src/features/auth/auth.api.ts
 import axios from "axios";
 import { axiosInstance } from "@/lib/axios";
+import { getApiUrl } from "@/lib/runtime-config";
 import { API_ENDPOINTS } from "@/shared/constant/apiEndpoints";
 import type { LoginPayload, LoginResponse, User } from "./auth.types";
+import { normalizeAuthUser, type AuthUser } from "@/lib/auth";
 
 export async function login(payload: LoginPayload) {
-  const response = await axiosInstance.post<LoginResponse>("/user/api/v1/public/login", payload);
+  const response = await axiosInstance.post<LoginResponse>(API_ENDPOINTS.AUTH.LOGIN, payload);
 
   return response.data;
 }
 
 export async function logout(payload?: Record<string, unknown>) {
-  const response = await axiosInstance.post("/user/api/v1/public/logout", payload);
+  const response = await axiosInstance.post(API_ENDPOINTS.AUTH.LOGOUT, payload);
 
   return response.data;
 }
@@ -41,7 +43,7 @@ export async function refreshSession(): Promise<LoginResponse["data"]> {
     throw new Error("No refreshToken found");
   }
 
-  const API_URL = import.meta.env.VITE_API_URL;
+  const API_URL = getApiUrl();
 
   const response = await axios.post(API_ENDPOINTS.AUTH.RE_REQUEST_TOKEN, null, {
     baseURL: API_URL,
@@ -75,7 +77,7 @@ export async function refreshSession(): Promise<LoginResponse["data"]> {
  * Calls /user/api/v1/public/check-session with the token as a query param.
  * Returns the session data on success, or throws on failure.
  */
-export async function checkSession(): Promise<LoginResponse["data"]> {
+export async function checkSession(): Promise<AuthUser> {
   const authData = localStorage.getItem("auth");
   if (!authData) {
     throw new Error("No auth data in localStorage");
@@ -88,7 +90,7 @@ export async function checkSession(): Promise<LoginResponse["data"]> {
     throw new Error("No token found");
   }
 
-  const API_URL = import.meta.env.VITE_API_URL;
+  const API_URL = getApiUrl();
 
   const response = await axios.get(API_ENDPOINTS.AUTH.CHECK_SESSION, {
     baseURL: API_URL,
@@ -97,5 +99,5 @@ export async function checkSession(): Promise<LoginResponse["data"]> {
 
   const data = response.data?.data ?? response.data;
 
-  return data;
+  return normalizeAuthUser(data);
 }

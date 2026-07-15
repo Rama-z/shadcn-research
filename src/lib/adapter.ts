@@ -10,8 +10,7 @@ export function paramsReferenceService(params: TTableQueryParams) {
     date,
     page,
     size,
-    sort:
-      sortBy && sortDir ? [`${params.sortBy},${params.sortDir.toLocaleUpperCase()}`] : undefined,
+    sort: sortBy && sortDir ? `${params.sortBy},${params.sortDir.toLocaleUpperCase()}` : undefined,
     ...filters,
   };
 }

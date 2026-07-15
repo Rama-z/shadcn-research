@@ -87,7 +87,7 @@ export function useDataQualityHooks() {
     dateRange,
   });
 
-  const { data: dataQualityData } = useDataQualityFetcher({
+  const { data: dataQualityData, isFetching: isFetchingDataQuality } = useDataQualityFetcher({
     type: activeTab,
     params: tableProps?.queryParams,
   });
@@ -111,6 +111,7 @@ export function useDataQualityHooks() {
     setActiveTab,
     setDateRange,
     dataQualityData,
+    isFetchingDataQuality,
     region: regionsData?.data,
   };
 }

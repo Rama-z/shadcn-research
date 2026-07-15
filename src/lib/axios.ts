@@ -1,6 +1,7 @@
 import axios from "axios";
 import type { AxiosInstance } from "axios";
 
+import { getApiUrl } from "@/lib/runtime-config";
 import { API_ENDPOINTS } from "@/shared/constant/apiEndpoints";
 
 // ---------------------------------------------------------------------------
@@ -122,7 +123,7 @@ export function createAxios(baseURL: string): AxiosInstance {
         }
 
         // Token refresh always goes to the primary auth API
-        const authBaseUrl = import.meta.env.VITE_API_URL;
+        const authBaseUrl = getApiUrl();
 
         try {
           const response = await axios.post(API_ENDPOINTS.AUTH.RE_REQUEST_TOKEN, null, {
@@ -192,4 +193,4 @@ export function createAxios(baseURL: string): AxiosInstance {
 // ---------------------------------------------------------------------------
 // Default instance — backward-compatible for existing consumers
 // ---------------------------------------------------------------------------
-export const axiosInstance = createAxios(import.meta.env.VITE_API_URL ?? "");
+export const axiosInstance = createAxios(getApiUrl());

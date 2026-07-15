@@ -6,6 +6,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { LoginForm } from "./features/auth/components/login-form.tsx";
 import { useEffect, useRef } from "react";
 import { checkSession } from "./features/auth/auth.api";
+import { getStoredAuth, setStoredAuth } from "@/lib/auth";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -55,6 +56,13 @@ function AuthGate() {
     checkSession()
       .then((data) => {
         // Session is still valid — restore it
+        const storedAuth = getStoredAuth();
+        if (storedAuth) {
+          setStoredAuth({
+            ...storedAuth,
+            user: data,
+          });
+        }
         login(data);
       })
       .catch((error) => {

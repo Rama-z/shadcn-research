@@ -7,13 +7,10 @@ import {
   TTimelinessData,
   TValidityData,
 } from "@/types";
+import { TTableColumn } from "../types";
 
-export const Reference2GNetworkColumns: {
-  key: keyof T2GData;
-  label: string;
-  className?: string;
-}[] = [
-  { key: "date", label: "Date" },
+export const Reference2GNetworkColumns: TTableColumn<T2GData>[] = [
+  { key: "date", label: "Date", format: "date" },
   { key: "vendor", label: "Vendor" },
   { key: "cellName", label: "Cell Name" },
   { key: "siteId", label: "Site ID" },
@@ -23,16 +20,12 @@ export const Reference2GNetworkColumns: {
   { key: "ci", label: "CI" },
   { key: "neId", label: "NE ID" },
   { key: "cellNameAlias", label: "Cell Name Alias" },
-  { key: "updatedAt", label: "Last Update" },
+  { key: "updatedAt", label: "Last Update", format: "date" },
   { key: "meid", label: "ME ID" },
 ];
 
-export const Reference4GNetworkColumns: {
-  key: keyof T4GData;
-  label: string;
-  className?: string;
-}[] = [
-  { key: "date", label: "Date" },
+export const Reference4GNetworkColumns: TTableColumn<T4GData>[] = [
+  { key: "date", label: "Date", format: "date" },
   { key: "vendor", label: "Vendor" },
   { key: "cellName", label: "Cell Name" },
   { key: "siteId", label: "Site ID" },
@@ -43,15 +36,11 @@ export const Reference4GNetworkColumns: {
   { key: "ci", label: "CI" },
   { key: "neId", label: "NE ID" },
   { key: "cellNameAlias", label: "Cell Name Alias" },
-  { key: "updatedAt", label: "Last Update" },
+  { key: "updatedAt", label: "Last Update", format: "date" },
 ];
 
-export const Reference5GNetworkColumns: {
-  key: keyof T5GData;
-  label: string;
-  className?: string;
-}[] = [
-  { key: "date", label: "Date" },
+export const Reference5GNetworkColumns: TTableColumn<T5GData>[] = [
+  { key: "date", label: "Date", format: "date" },
   { key: "vendor", label: "Vendor" },
   { key: "cellName", label: "Cell Name" },
   { key: "siteId", label: "Site ID" },
@@ -62,47 +51,33 @@ export const Reference5GNetworkColumns: {
   { key: "ci", label: "CI" },
   { key: "neId", label: "NE ID" },
   { key: "cellNameAlias", label: "Cell Name Alias" },
-  { key: "updatedAt", label: "Last Update" },
+  { key: "updatedAt", label: "Last Update", format: "date" },
 ];
 
-export const ReferenceCmZteColumns: {
-  key: keyof TCmZteData;
-  label: string;
-  className?: string;
-}[] = [
+export const ReferenceCmZteColumns: TTableColumn<TCmZteData>[] = [
   { key: "cellIdentity", label: "Cell Identity" },
   { key: "userLabel", label: "User Label" },
-  { key: "updatedAt", label: "Last Update" },
+  { key: "updatedAt", label: "Last Update", format: "date" },
   { key: "gbtsSiteManager", label: "GBTS Site Manager" },
   { key: "gbssFunction", label: "GBSS Function" },
   { key: "ggsmCell", label: "GGSN Cell" },
 ];
 
-export const DataQualityTimelinessColumn: {
-  key: keyof TTimelinessData;
-  label: string;
-  className?: string;
-  sortable?: boolean;
-}[] = [
-  { key: "timestamp", label: "Timestamp" },
+export const DataQualityTimelinessColumn: TTableColumn<TTimelinessData>[] = [
+  { key: "timestamp", label: "Timestamp", format: "date" },
   { key: "filename", label: "Filename" },
   { key: "ipSource", label: "IP Address" },
   { key: "region", label: "Region" },
   { key: "vendor", label: "Vendor" },
   { key: "category", label: "Category" },
   { key: "neType", label: "NE Type" },
-  { key: "startTime", label: "Start Time" },
-  { key: "endTime", label: "End Time" },
-  { key: "processingTime", label: "Processing Time" },
+  { key: "startTime", label: "Start Time", format: "date" },
+  { key: "endTime", label: "End Time", format: "date" },
+  { key: "processingTime", label: "Processing Time", format: "duration" },
 ];
 
-export const DataQualityValidityColumn: {
-  key: keyof TValidityData;
-  label: string;
-  className?: string;
-  sortable?: boolean;
-}[] = [
-  { key: "timestamp", label: "Timestamp" },
+export const DataQualityValidityColumn: TTableColumn<TValidityData>[] = [
+  { key: "timestamp", label: "Timestamp", format: "date" },
   { key: "filename", label: "Filename" },
   { key: "ipSource", label: "IP Address" },
   { key: "region", label: "Region" },
@@ -111,16 +86,11 @@ export const DataQualityValidityColumn: {
   { key: "neType", label: "NE Type" },
   { key: "count", label: "Count" },
   { key: "expectedCount", label: "Expected Count" },
-  { key: "result", label: "Validity(%)" },
+  { key: "result", label: "Validity(%)", cellVariant: "completionBar" },
 ];
 
-export const DataQualityCompletenessColumn: {
-  key: keyof TCompletenessData;
-  label: string;
-  className?: string;
-  sortable?: boolean;
-}[] = [
-  { key: "timestamp", label: "Timestamp" },
+export const DataQualityCompletenessColumn: TTableColumn<TCompletenessData>[] = [
+  { key: "timestamp", label: "Timestamp", format: "date" },
   { key: "filename", label: "Filename" },
   { key: "ipSource", label: "IP Address" },
   { key: "region", label: "Region" },
@@ -130,5 +100,5 @@ export const DataQualityCompletenessColumn: {
   { key: "rule", label: "Rules" },
   { key: "count", label: "Count" },
   { key: "expectedCount", label: "Expected Count" },
-  { key: "result", label: "Completeness(%)" },
+  { key: "result", label: "Completeness(%)", cellVariant: "completionBar" },
 ];

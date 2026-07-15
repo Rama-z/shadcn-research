@@ -1,9 +1,10 @@
 // src/features/auth/auth.hooks.ts
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { login as loginApi, logout as logoutApi } from "./auth.api";
+import { checkSession, login as loginApi, logout as logoutApi } from "./auth.api";
 import { authKeys, meQueryOptions } from "./auth.query";
 import { useAuthStore } from "@/store/auth-store";
+import { normalizeAuthSession, setStoredAuth } from "@/lib/auth";
 
 /**
  * useLoginMutation — for use in LoginForm (renders OUTSIDE RouterProvider).
@@ -16,18 +17,28 @@ export function useLoginMutation() {
 
   return useMutation({
     mutationFn: loginApi,
-    onSuccess: (data) => {
-      // Persist tokens to localStorage
-      localStorage.setItem(
-        "auth",
-        JSON.stringify({
-          token: data.data.token,
-          refreshToken: data.data.refreshToken,
-        })
-      );
+    onSuccess: async (data) => {
+      const session = normalizeAuthSession(data);
+      if (session) {
+        setStoredAuth(session);
+      }
 
-      // Update the auth store — AuthGate reacts to this automatically
-      authStore.getState().login(data?.data);
+      if (session) {
+        try {
+          const sessionUser = await checkSession();
+          setStoredAuth({
+            ...session,
+            user: sessionUser,
+          });
+          authStore.getState().login(sessionUser);
+        } catch {
+          if (session.user) {
+            authStore.getState().login(session.user);
+          }
+        }
+      }
+
+      window.history.replaceState(null, "", "/");
     },
   });
 }
@@ -55,15 +66,29 @@ export function useAuth() {
   const loginMutation = useMutation({
     mutationFn: loginApi,
     onSuccess: async (data) => {
-      localStorage.setItem(
-        "auth",
-        JSON.stringify({
-          token: data.data.token,
-          refreshToken: data.data.refreshToken,
-        })
-      );
+      const session = normalizeAuthSession(data);
+      if (session) {
+        setStoredAuth(session);
+      }
 
-      queryClient.setQueryData(authKeys.me, data.data.username);
+      let sessionUser = session?.user;
+
+      if (session) {
+        try {
+          sessionUser = await checkSession();
+          setStoredAuth({
+            ...session,
+            user: sessionUser,
+          });
+          useAuthStore.getState().login(sessionUser);
+        } catch {
+          if (session.user) {
+            useAuthStore.getState().login(session.user);
+          }
+        }
+      }
+
+      queryClient.setQueryData(authKeys.me, sessionUser?.username ?? data.data.username);
 
       await router.invalidate();
 

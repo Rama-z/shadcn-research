@@ -28,6 +28,7 @@ export type TEstablishedTableProps<D> = {
   filterOptions: TFilterOptions;
   showTableOptions?: boolean;
   data: D[];
+  isLoading?: boolean;
   handleSort: (key: string) => void;
   sort?: { key: string; dir: "asc" | "desc" | null };
   searchQuery?: string;
@@ -46,6 +47,7 @@ export type TEstablishedTableProps<D> = {
   removePartialFilter: (key: TFilterKey<TFilterOptions>) => void;
   handleReset: () => void;
   handleApply: () => void;
+  resetTableState: () => void;
   filterKeys: TFilterKey<TFilterOptions>[];
   setDraft: (draft: TFilters<TFilterOptions>) => void;
   setFilterSheetOpen: (open: boolean) => void;

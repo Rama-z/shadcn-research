@@ -1,54 +1,27 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { UserRound, Lock, EyeOff, Eye } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { UserRound, Lock, EyeOff, Eye, Moon, Sun } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
 import { UnemLogo } from "@/components/organisms/svg-resource/unem-logo/UnemLogo";
-// @ts-expect-error - Gradient.js is an untyped third-party library
-import Gradient from "@/lib/gradient/Gradient.js";
 import { useLoginMutation } from "../auth.hooks";
 import { useThemeStore } from "@/store/theme-store";
+import { HtmlBackground } from "./animated";
 
 const loginSchema = z.object({
   username: z.string().min(1, "Username is required"),
   password: z.string().min(1, "Password is required"),
 });
 
-function getSystemTheme(): "dark" | "light" {
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
-
 export function LoginForm() {
   const loginMutation = useLoginMutation();
   const [isLoading, setIsLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const gradientRef = useRef<InstanceType<typeof Gradient> | null>(null);
-
-  const { toggleTheme } = useThemeStore();
-
-  useEffect(() => {
-    // Detect local system mode for theme in login form
-    const isDarkMode = getSystemTheme();
-
-    if (isDarkMode) {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
-
-    // Initialize Stripe WebGL gradient
-    const gradient = new Gradient();
-    gradient.initGradient("#gradient-canvas");
-    gradientRef.current = gradient;
-
-    return () => {
-      // Cleanup on unmount
-      gradientRef.current?.disconnect?.();
-    };
-  }, []);
+  const { theme, toggleTheme } = useThemeStore();
+  const isDark = theme === "dark";
 
   const form = useForm({
     defaultValues: {
@@ -73,31 +46,25 @@ export function LoginForm() {
         setLoginError(message);
       } finally {
         setIsLoading(false);
-        toggleTheme();
       }
     },
   });
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-white font-sans">
-      {/* Stripe WebGL Gradient Background */}
-      <canvas
-        id="gradient-canvas"
-        data-transition-in
-        className="absolute inset-0 z-0 h-full w-full"
-      />
+    <div className="relative isolate flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#141414] font-sans">
+      <HtmlBackground />
 
-      {/* Brand Identity
-      <div className="mb-8 flex flex-col items-center gap-[2.67px]">
-        <img
-          src="/assets/images/brand-logo.png"
-          alt="Brand Logo"
-          className="h-8 w-auto object-contain"
-        />
-        <span className="text-[13.33px] font-normal leading-none tracking-[0.005em] text-[#737373]">
-          Network Management
-        </span>
-      </div> */}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={toggleTheme}
+        aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+        title={isDark ? "Switch to light theme" : "Switch to dark theme"}
+        className="text-general-foreground hover:bg-general-accent/80 hover:text-general-accent-foreground absolute top-6 right-6 z-10 h-10 w-10 rounded-lg"
+      >
+        {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+      </Button>
 
       <div className="relative z-10 w-full max-w-[460px] px-6">
         {/* Form Container */}
@@ -113,8 +80,8 @@ export function LoginForm() {
               {/* Horizontal */}
               <div className="flex flex-col">
                 <UnemLogo />
-                <div className="flex items-center gap-2 text-general-muted-foreground">
-                  <span className="text-[14px] font-medium ">Network Management</span>
+                <div className="text-general-muted-foreground flex items-center gap-2">
+                  <span className="text-[14px] font-medium">Network Management</span>
                 </div>
               </div>
             </div>
@@ -122,10 +89,10 @@ export function LoginForm() {
 
           {/* Header */}
           <div className="space-y-2 text-center">
-            <h1 className="text-[20px] font-semibold leading-[28px] text-general-foreground">
+            <h1 className="text-general-foreground text-[20px] leading-[28px] font-semibold">
               Log In to your Account
             </h1>
-            <p className="text-general-muted-foreground] text-[14px] leading-[20px]">
+            <p className="text-general-muted-foreground text-[14px] leading-[20px]">
               Enter your username and password.
             </p>
           </div>
@@ -152,12 +119,12 @@ export function LoginForm() {
                 <div className="space-y-1">
                   <Label
                     htmlFor={field.name}
-                    className="flex items-center gap-0.5 text-[14px] font-medium text-general-foreground"
+                    className="text-general-foreground flex items-center gap-0.5 text-[14px] font-medium"
                   >
                     Username <span className="text-[#DC2626]">*</span>
                   </Label>
                   <div className="relative">
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                    <div className="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400">
                       <UserRound size={20} strokeWidth={1.5} />
                     </div>
                     <Input
@@ -168,7 +135,7 @@ export function LoginForm() {
                       onChange={(e) => field.handleChange(e.target.value)}
                       type="text"
                       placeholder="Enter your username"
-                      className={`h-[48px] w-full rounded-[8px] border-[0.5px]  border-[#E5E5E5] pl-10 text-[14px] text-general-foreground focus-visible:ring-1 focus-visible:ring-[#172554] ${
+                      className={`text-general-foreground h-[48px] w-full rounded-[8px] border-[0.5px] border-[#E5E5E5] pl-10 text-[14px] focus-visible:ring-1 focus-visible:ring-[#172554] ${
                         field.state.meta.errors.length > 0 ? "border-red-500" : ""
                       }`}
                       style={{ backgroundColor: "transparent" }}
@@ -195,12 +162,12 @@ export function LoginForm() {
                 <div className="space-y-1">
                   <Label
                     htmlFor={field.name}
-                    className="flex items-center gap-0.5 text-[14px] font-medium text-general-foreground"
+                    className="text-general-foreground flex items-center gap-0.5 text-[14px] font-medium"
                   >
                     Password <span className="text-[#DC2626]">*</span>
                   </Label>
                   <div className="relative">
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                    <div className="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400">
                       <Lock size={20} strokeWidth={1.5} />
                     </div>
                     <Input
@@ -211,7 +178,7 @@ export function LoginForm() {
                       onChange={(e) => field.handleChange(e.target.value)}
                       type={showPassword ? "text" : "password"}
                       placeholder="Enter your password"
-                      className={`h-[48px] w-full rounded-[8px] border-[0.5px] border-[#E5E5E5] px-10 text-[14px] text-general-foreground focus-visible:ring-1 focus-visible:ring-[#172554] ${
+                      className={`text-general-foreground h-[48px] w-full rounded-[8px] border-[0.5px] border-[#E5E5E5] px-10 text-[14px] focus-visible:ring-1 focus-visible:ring-[#172554] ${
                         field.state.meta.errors.length > 0 ? "border-red-500" : ""
                       }`}
                       style={{ backgroundColor: "transparent" }}
@@ -219,7 +186,7 @@ export function LoginForm() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition-colors hover:text-gray-600"
+                      className="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 transition-colors hover:text-gray-600"
                     >
                       {showPassword ? (
                         <Eye size={20} strokeWidth={1.5} />
@@ -246,7 +213,7 @@ export function LoginForm() {
             <div className="flex flex-col space-y-4 pt-2">
               <Button
                 type="submit"
-                className="h-[48px] w-full rounded-[8px] bg-general-primary font-medium text-general-primary-foreground transition-colors hover:bg-primary-foreground hover:text-black"
+                className="bg-general-primary text-general-primary-foreground hover:bg-general-primary-foreground h-[48px] w-full rounded-[8px] font-medium transition-colors hover:text-black"
                 isLoading={isLoading}
                 disabled={isLoading}
               >
@@ -255,7 +222,7 @@ export function LoginForm() {
               <Button
                 type="button"
                 variant="ghost"
-                className="h-[48px] w-full rounded-[8px] font-medium text-general-primary hover:bg-blue-50 hover:text-[#1e3a8a]"
+                className="text-general-primary h-[48px] w-full rounded-[8px] font-medium hover:bg-blue-50 hover:text-[#1e3a8a]"
               >
                 Forgot password?
               </Button>

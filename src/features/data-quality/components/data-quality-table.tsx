@@ -28,6 +28,7 @@ export function DataQualityTable() {
     setActiveTab,
     setDateRange,
     dataQualityData,
+    isFetchingDataQuality,
     region,
   } = useDataQualityHooks();
 
@@ -38,6 +39,7 @@ export function DataQualityTable() {
           <EstablishedTable<TCompletenessData>
             {...tableProps}
             data={fullData as TCompletenessData[]}
+            isLoading={isFetchingDataQuality}
             totalPages={dataQualityData?.data?.totalPages as number}
             totalData={dataQualityData?.data?.totalElements as number}
             columns={DataQualityCompletenessColumn}
@@ -60,6 +62,7 @@ export function DataQualityTable() {
           <EstablishedTable<TTimelinessData>
             {...tableProps}
             data={fullData as TTimelinessData[]}
+            isLoading={isFetchingDataQuality}
             columns={DataQualityTimelinessColumn}
             totalPages={dataQualityData?.data?.totalPages as number}
             totalData={dataQualityData?.data?.totalElements as number}
@@ -82,6 +85,7 @@ export function DataQualityTable() {
           <EstablishedTable<TValidityData>
             {...tableProps}
             data={fullData as TValidityData[]}
+            isLoading={isFetchingDataQuality}
             totalPages={dataQualityData?.data?.totalPages as number}
             totalData={dataQualityData?.data?.totalElements as number}
             columns={DataQualityValidityColumn}
@@ -104,6 +108,7 @@ export function DataQualityTable() {
           <EstablishedTable
             {...tableProps}
             data={[]}
+            isLoading={isFetchingDataQuality}
             totalPages={dataQualityData?.data?.totalPages as number}
             columns={DataQualityCompletenessColumn}
             totalData={dataQualityData?.data?.totalElements as number}
@@ -136,8 +141,10 @@ export function DataQualityTable() {
               <button
                 key={tab.key}
                 onClick={() => {
+                  if (activeTab === tab.key) return;
+
+                  tableProps?.resetSearchAndSort();
                   setActiveTab(tab.key);
-                  tableProps?.setCurrentPage(1);
                 }}
                 className={`rounded-md px-3 py-1.5 text-sm font-medium transition-all ${
                   activeTab === tab.key

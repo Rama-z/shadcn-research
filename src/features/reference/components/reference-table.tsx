@@ -17,36 +17,36 @@ export function ReferenceTable() {
     { key: "configurationManagement", label: "Configuration Management" },
   ];
 
-  const [dateRange, setDateRange] = useState<{
-    from: number;
-    to: number;
-  }>(() => ({
-    // from 1 days ago until now
-    from: Date.now() - 1 * 24 * 60 * 60 * 1000,
-    to: Date.now(),
-  }));
+  // const [dateRange, setDateRange] = useState<{
+  //   from: number;
+  //   to: number;
+  // }>(() => ({
+  //   // from 1 days ago until now
+  //   from: Date.now() - 1 * 24 * 60 * 60 * 1000,
+  //   to: Date.now(),
+  // }));
 
   const displayedDataQuality = useMemo(() => {
     switch (activeTab) {
       case "integratedCam":
-        return <IntegratedCam dateRange={dateRange} />;
+        return <IntegratedCam />;
 
       case "configurationManagement":
-        return <ConfigurationManagement dateRange={dateRange} />;
+        return <ConfigurationManagement />;
 
       default:
         return <></>;
     }
-  }, [activeTab, dateRange]);
+  }, [activeTab]);
 
   return (
-    <div className="rounded-xl bg-card" id="data-quality-table">
+    <div className="bg-card rounded-xl" id="data-quality-table">
       {/* ── Header: Title + Tabs + DatePicker ─────────── */}
       <div className="flex flex-col gap-4 pb-0">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-xl font-semibold text-general-foreground">Reference</h2>
+          <h2 className="text-general-foreground text-xl font-semibold">Reference</h2>
           {/* Tabs */}
-          <div className="inline-flex items-center rounded-lg border border-border bg-muted/40 p-1">
+          <div className="border-border bg-muted/40 inline-flex items-center rounded-lg border p-1">
             {tabs.map((tab) => (
               <button
                 key={tab.key}
@@ -67,16 +67,15 @@ export function ReferenceTable() {
 
           {/* Date time range picker */}
           <RangePickers
+            enable={false}
             value={{
-              from: new Date(dateRange.from),
-              to: new Date(dateRange.to),
+              from: new Date(),
+              to: new Date(),
             }}
             onChange={(range) => {
-              setDateRange({
-                from: range.from.getTime(),
-                to: range.to.getTime(),
-              });
+              console.log(range);
             }}
+            className="opacity-0"
           />
         </div>
       </div>

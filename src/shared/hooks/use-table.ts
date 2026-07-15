@@ -25,7 +25,7 @@ const useTable = ({
   filterOptions,
   dateRange,
 }: {
-  dateRange: {
+  dateRange?: {
     from: number;
     to: number;
   };
@@ -117,6 +117,23 @@ const useTable = ({
     setTempDraft(emptyFilter);
   }, [emptyFilter]);
 
+  const resetTableState = useCallback(() => {
+    setSearchQuery("");
+    setCurrentPage(1);
+    setRowsPerPage(10);
+    setSort({ key: "", dir: null });
+    setDraft(emptyFilter);
+    setTempDraft(emptyFilter);
+    setFilterSheetOpen(false);
+    setTableOptionsOpen(false);
+  }, [emptyFilter]);
+
+  const resetSearchAndSort = useCallback(() => {
+    setSearchQuery("");
+    setCurrentPage(1);
+    setSort({ key: "", dir: null });
+  }, []);
+
   // Commit working filters → applied filters, close sheet
   const handleApply = useCallback(() => {
     setDraft(tempDraft);
@@ -133,8 +150,8 @@ const useTable = ({
       smartSearch: "",
       sortDir: "",
       sortBy: "",
-      minTimestamp: dateRange.from,
-      maxTimestamp: dateRange.to,
+      minTimestamp: dateRange?.from,
+      maxTimestamp: dateRange?.to,
     };
 
     if (searchQuery) {
@@ -146,11 +163,11 @@ const useTable = ({
       params.sortDir = sort.dir.toUpperCase();
     }
 
-    if (dateRange.from) {
+    if (dateRange?.from) {
       params.minTimestamp = dateRange.from;
     }
 
-    if (dateRange.to) {
+    if (dateRange?.to) {
       params.maxTimestamp = dateRange.to;
     }
 
@@ -188,6 +205,8 @@ const useTable = ({
     removePartialFilter,
     handleReset,
     handleApply,
+    resetTableState,
+    resetSearchAndSort,
     filterKeys,
     setDraft,
     // setDateRange,

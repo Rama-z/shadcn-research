@@ -1,5 +1,5 @@
 import * as Components from "@/components";
-import { X, ChevronDown, Loader2 } from "lucide-react";
+import { X, ChevronDown, Loader2, SearchX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
@@ -42,6 +42,7 @@ export function FilterSheet({
               const group = filterOptions[key];
               const variant = group?.variant ?? "checkbox";
               const selectedValue = draft[key]?.[0];
+              const hasSearchValue = Boolean(group?.searchValue?.trim());
 
               return (
                 <div key={key}>
@@ -72,7 +73,7 @@ export function FilterSheet({
                           </DropdownMenuTrigger>
                           <DropdownMenuContent
                             portal={false}
-                            className="bg-background z-[60] max-h-80 w-104"
+                            className="bg-background z-60 max-h-96 w-104"
                             onScroll={(event) => {
                               const target = event.currentTarget;
                               const isNearBottom =
@@ -99,9 +100,35 @@ export function FilterSheet({
                             )}
 
                             {group?.isLoading ? (
-                              <div className="text-muted-foreground flex items-center gap-2 px-2 py-3 text-sm">
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                                Loading options
+                              <div className="px-2 py-3">
+                                <div className="bg-card flex min-h-44 flex-col items-center justify-center rounded-lg px-6 py-8 text-center">
+                                  <div className="bg-muted mb-4 flex h-12 w-12 items-center justify-center rounded-lg">
+                                    <Loader2 className="text-general-foreground h-6 w-6 animate-spin" />
+                                  </div>
+                                  <p className="text-general-foreground text-base font-semibold">
+                                    Loading Options
+                                  </p>
+                                  <p className="text-muted-foreground mt-2 max-w-72 text-sm leading-6">
+                                    Searching available options. This should only take a moment
+                                    <br />
+                                    <br />
+                                  </p>
+                                </div>
+                              </div>
+                            ) : group?.options?.length === 0 && hasSearchValue ? (
+                              <div className="px-2 py-3">
+                                <div className="bg-card flex min-h-44 flex-col items-center justify-center rounded-lg px-6 py-8 text-center">
+                                  <div className="bg-muted mb-4 flex h-12 w-12 items-center justify-center rounded-lg">
+                                    <SearchX className="text-general-foreground h-6 w-6" />
+                                  </div>
+                                  <p className="text-general-foreground text-base font-semibold">
+                                    Search Not Found
+                                  </p>
+                                  <p className="text-muted-foreground mt-2 max-w-72 text-sm leading-6">
+                                    We couldn't find anything matching your search. Try a different
+                                    keyword or check spelling
+                                  </p>
+                                </div>
                               </div>
                             ) : group?.options?.length === 0 ? (
                               <div className="text-muted-foreground px-2 py-3 text-sm">

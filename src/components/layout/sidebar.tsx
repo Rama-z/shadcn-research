@@ -1,4 +1,5 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
+import { useEffect } from "react";
 import {
   ShieldCheck,
   Database,
@@ -11,54 +12,167 @@ import {
   Shield,
   User,
   LayoutDashboard,
+  CircleDot,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getStoredAuth, hasFeature, setStoredAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { useSidebarStore } from "@/store/sidebar-store";
 import { UnemLogo } from "../organisms/svg-resource/unem-logo/UnemLogo.tsx";
 import { useLogoutMutation } from "@/features/auth/auth.hooks.ts";
+import { useAuthStore } from "@/store/auth-store";
+import { checkSession } from "@/features/auth/auth.api";
 
 const menuSections = [
   {
     title: "DASHBOARD",
-    items: [{ name: "Dashboard", href: "/", icon: LayoutDashboard }],
+    items: [
+      {
+        name: "Dashboard",
+        href: "/",
+        icon: LayoutDashboard,
+        requiredFeatures: ["READ_HOME", "READ_DASHBOARD", "READ_NEW_DASHBOARD"],
+      },
+    ],
   },
   {
     title: "DATA MANAGEMENT",
     items: [
-      { name: "Data Quality", href: "/data-quality", icon: ShieldCheck },
-      { name: "Metadata", href: "/metadata", icon: Database },
-      { name: "Reference", href: "/reference", icon: BookOpen },
+      {
+        name: "Data Quality",
+        href: "/data-quality",
+        icon: ShieldCheck,
+        requiredFeatures: ["DATA_QUALITY_PUBLIC_ROLE"],
+      },
+      { name: "Metadata", href: "/metadata", icon: Database, requiredFeatures: ["READ_METADATA"] },
+      {
+        name: "Reference",
+        href: "/reference",
+        icon: BookOpen,
+        requiredFeatures: ["DATA_REFERENCE_PUBLIC_ROLE"],
+      },
     ],
   },
   {
     title: "CDC",
     items: [
-      { name: "CDC Connector", href: "/cdc-connector", icon: Database },
-      { name: "Guidelines", href: "/cdc-guideline", icon: ScrollText },
+      {
+        name: "CDC Connector",
+        href: "/cdc-connector",
+        icon: Database,
+        requiredFeatures: ["READ_CDC_CONNECTOR"],
+      },
+      {
+        name: "Source",
+        href: "/cdc-connector/source",
+        icon: CircleDot,
+        requiredFeatures: ["READ_CDC_SOURCE"],
+      },
+      {
+        name: "Destination",
+        href: "/cdc-connector/destination",
+        icon: CircleDot,
+        requiredFeatures: ["READ_CDC_DESTINATION"],
+      },
+      {
+        name: "Guidelines",
+        href: "/cdc-guideline",
+        icon: ScrollText,
+        requiredFeatures: ["READ_CDC_GUIDELINE"],
+      },
     ],
   },
   {
     title: "MONITORING",
-    items: [{ name: "Activity Log", href: "/activity-log", icon: ScrollText }],
+    items: [
+      {
+        name: "Activity Log",
+        href: "/activity-log",
+        icon: ScrollText,
+        requiredFeatures: ["READ_ACTIVITY"],
+      },
+    ],
   },
   {
     title: "CONFIGURATION",
     items: [
-      { name: "Feature Management", href: "/feature-management", icon: Cog },
-      { name: "Roles Management", href: "/roles", icon: Shield },
-      { name: "User Management", href: "/users", icon: User },
+      {
+        name: "Feature Management",
+        href: "/feature-management",
+        icon: Cog,
+        requiredFeatures: ["READ_FEATURE"],
+      },
+      {
+        name: "Roles Management",
+        href: "/roles",
+        icon: Shield,
+        requiredFeatures: ["READ_ROLE"],
+      },
+      {
+        name: "User Management",
+        href: "/users",
+        icon: User,
+        requiredFeatures: ["READ_USER"],
+      },
     ],
   },
 ];
 
-const bottomNav = [{ name: "Settings", href: "/settings", icon: Settings }];
+const bottomNav = [
+  { name: "Settings", href: "/settings", icon: Settings, requiredFeatures: ["READ_PROFILE"] },
+];
 
 export function Sidebar() {
   const { isCollapsed, setCollapsed } = useSidebarStore();
-  // const { logout } = useAuthStore();
+  const user = useAuthStore((state) => state.user);
   const matchRoute = useMatchRoute();
   const logoutMutation = useLogoutMutation();
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const syncSession = async () => {
+      try {
+        const sessionUser = await checkSession();
+
+        if (!isMounted) {
+          return;
+        }
+
+        const storedAuth = getStoredAuth();
+
+        if (storedAuth) {
+          setStoredAuth({
+            ...storedAuth,
+            user: sessionUser,
+          });
+        }
+
+        useAuthStore.getState().login(sessionUser);
+      } catch (error) {
+        console.error("Failed to sync session permissions:", error);
+      }
+    };
+
+    syncSession();
+    window.addEventListener("focus", syncSession);
+
+    return () => {
+      isMounted = false;
+      window.removeEventListener("focus", syncSession);
+    };
+  }, []);
+
+  const canAccessItem = (item: { requiredFeatures: string[] }) =>
+    item.requiredFeatures.some((featureKey) => hasFeature(featureKey, user));
+
+  const accessibleMenuSections = menuSections
+    .map((section) => ({
+      ...section,
+      items: section.items.filter(canAccessItem),
+    }))
+    .filter((section) => section.items.length > 0);
+  const accessibleBottomNav = bottomNav.filter(canAccessItem);
 
   // Logout function
   const handleLogout = async () => {
@@ -111,7 +225,7 @@ export function Sidebar() {
 
       {/* Navigation */}
       <nav className="flex-1 space-y-6 overflow-y-auto px-4 py-4">
-        {menuSections.map((section) => (
+        {accessibleMenuSections.map((section) => (
           <div key={section.title} className="space-y-1">
             {!isCollapsed && (
               <h3 className="text-muted-foreground/70 px-3 py-2 text-[11px] font-semibold tracking-wider">
@@ -120,7 +234,10 @@ export function Sidebar() {
             )}
             <div className="space-y-0.5">
               {section.items.map((item) => {
-                const isActive = matchRoute({ to: item.href, fuzzy: true });
+                const isActive = matchRoute({
+                  to: item.href,
+                  fuzzy: item.href !== "/cdc-connector",
+                });
                 return (
                   <Link
                     key={item.name}
@@ -150,7 +267,7 @@ export function Sidebar() {
       </nav>
 
       <div className="mt-auto space-y-0.5 px-4 pb-4">
-        {bottomNav.map((item) => {
+        {accessibleBottomNav.map((item) => {
           const isActive = matchRoute({ to: item.href, fuzzy: true });
           return (
             <Link

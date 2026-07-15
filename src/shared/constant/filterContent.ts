@@ -26,32 +26,32 @@ export const EMPTY_METADATA_FILTERS: TFilters<typeof METADATA_FILTER_OPTIONS> = 
   technology: [],
 };
 
-export const DATA_QUALITY_FILTER_OPTIONS = {
-  neName: {
-    label: "NE Name",
-    options: ["SkyWave", "Next Wave", "Virelia"],
-  },
-  neType: {
-    label: "NE Type",
-    options: ["Core", "Non-Core"],
-  },
-  rules: {
-    label: "Rules",
-    options: ["Rules A", "Rules B", "Rules C"],
-  },
-  category: {
-    label: "Category",
-    options: ["Hourly", "Quarterly"],
-  },
-  vendor: {
-    label: "Vendor",
-    options: ["Ericsson", "Huawei", "ZTE"],
-  },
-  technology: {
-    label: "Technology",
-    options: ["2G", "4G", "5G"],
-  },
-} as const satisfies TFilterOptions;
+// const DATA_QUALITY_FILTER_OPTIONS = {
+//   neName: {
+//     label: "NE Name",
+//     options: ["SkyWave", "Next Wave", "Virelia"],
+//   },
+//   neType: {
+//     label: "NE Type",
+//     options: ["Core", "Non-Core"],
+//   },
+//   rules: {
+//     label: "Rules",
+//     options: ["Rules A", "Rules B", "Rules C"],
+//   },
+//   category: {
+//     label: "Category",
+//     options: ["Hourly", "Quarterly"],
+//   },
+//   vendor: {
+//     label: "Vendor",
+//     options: ["Ericsson", "Huawei", "ZTE"],
+//   },
+//   technology: {
+//     label: "Technology",
+//     options: ["2G", "4G", "5G"],
+//   },
+// } as const satisfies TFilterOptions;
 
 export const DATA_REFERENCE_2G_FILTER_OPTIONS = {
   siteId: {
@@ -86,15 +86,15 @@ export const EMPTY_DATA_REFERENCE_2G_FILTERS: TFilters<typeof DATA_REFERENCE_2G_
 
 export const DATA_REFERENCE_4G_FILTER_OPTIONS = {
   enodebId: {
-    label: "NE Name",
+    label: "ENodeB ID",
     options: ["SkyWave", "Next Wave", "Virelia"],
   },
   ci: {
-    label: "Rules",
+    label: "CI",
     options: ["Rules A", "Rules B", "Rules C"],
   },
   neid: {
-    label: "Category",
+    label: "NE ID",
     options: ["Hourly", "Quarterly"],
   },
   vendor: {
@@ -111,16 +111,16 @@ export const EMPTY_DATA_REFERENCE_4G_FILTERS: TFilters<typeof DATA_REFERENCE_4G_
 };
 
 export const DATA_REFERENCE_5G_FILTER_OPTIONS = {
-  GNodeB: {
-    label: "NE Name",
+  gnodebId: {
+    label: "GNodeB ID",
     options: ["SkyWave", "Next Wave", "Virelia"],
   },
   ci: {
-    label: "Rules",
+    label: "CI",
     options: ["Rules A", "Rules B", "Rules C"],
   },
   neid: {
-    label: "Category",
+    label: "NE ID",
     options: ["Hourly", "Quarterly"],
   },
   vendor: {
@@ -130,10 +130,38 @@ export const DATA_REFERENCE_5G_FILTER_OPTIONS = {
 } as const satisfies TFilterOptions;
 
 export const EMPTY_DATA_REFERENCE_5G_FILTERS: TFilters<typeof DATA_REFERENCE_5G_FILTER_OPTIONS> = {
-  GNodeB: [],
+  gnodebId: [],
   ci: [],
   neid: [],
   vendor: [],
+};
+
+export const CONFIGURATION_MANAGEMENT_FILTER_OPTIONS = {
+  cellIdentity: {
+    label: "Cell Identity",
+    options: [],
+  },
+  gbtsSiteManager: {
+    label: "GBTS Site Manager",
+    options: [],
+  },
+  gbssFunction: {
+    label: "GBSS Function",
+    options: [],
+  },
+  ggsmCell: {
+    label: "GGSN Cell",
+    options: [],
+  },
+} as const satisfies TFilterOptions;
+
+export const EMPTY_CONFIGURATION_MANAGEMENT_FILTERS: TFilters<
+  typeof CONFIGURATION_MANAGEMENT_FILTER_OPTIONS
+> = {
+  cellIdentity: [],
+  gbtsSiteManager: [],
+  gbssFunction: [],
+  ggsmCell: [],
 };
 
 export const DATA_COMPLETENESS_FILTER_OPTIONS = {

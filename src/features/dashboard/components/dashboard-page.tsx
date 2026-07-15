@@ -21,6 +21,14 @@ import SelectDropdown from "@/components/composite/select-dropdown";
 import MultiSelectDropdown from "@/components/composite/drop-checkbox";
 import { format } from "date-fns";
 
+const CHART_SERIES = [
+  { key: "completeness", label: "Completeness", color: "#3B82F6" },
+  { key: "timeliness", label: "Timeliness", color: "#F59E0B" },
+  { key: "validity", label: "Validity", color: "#10B981" },
+] as const;
+
+const normalizeDatasetLabel = (label: string) => label.trim().toLowerCase().replace(/\s+/g, "");
+
 const CustomTooltip = ({
   active,
   payload,
@@ -41,10 +49,10 @@ const CustomTooltip = ({
           <div key={entry.name} className="flex items-center gap-3">
             <div className="h-8 w-[3px] rounded-[3px]" style={{ backgroundColor: entry.color }} />
             <div className="flex flex-col">
-              <span className="text-xs font-semibold leading-4 text-[#0A0A0A]">{entry.name}</span>
+              <span className="text-xs leading-4 font-semibold text-[#0A0A0A]">{entry.name}</span>
               <div className="flex items-center gap-2">
                 <span className="text-xs leading-4 text-[#737373]">{label}</span>
-                <span className="text-xs font-semibold leading-4 text-[#0A0A0A]">
+                <span className="text-xs leading-4 font-semibold text-[#0A0A0A]">
                   {entry.value}%
                 </span>
               </div>
@@ -70,9 +78,6 @@ export default function DashboardPage() {
   const handleRefresh = () => {
     refetch();
   };
-  const completenessData = data?.data?.hourlyGroupedSummary?.datasets[0]?.value;
-  const timelinessData = data?.data?.hourlyGroupedSummary?.datasets[1]?.value;
-  const validityData = data?.data?.hourlyGroupedSummary?.datasets[2]?.value;
 
   const cardCompleteness = data?.data?.dailySummary?.completeness?.percentage;
   const cardTimeliness = data?.data?.dailySummary?.timeliness?.percentage;
@@ -90,140 +95,77 @@ export default function DashboardPage() {
   }, [data?.data?.lastUpdated]);
 
   const graphData = useMemo(() => {
-    const datasets = data?.data?.hourlyGroupedSummary?.labels?.map((item, index) => {
-      return {
-        time: item,
-        completeness:
-          completenessData?.[index] === 0 ? (index * 7) % 10 : completenessData?.[index],
-        timeliness: timelinessData?.[index],
-        validity: validityData?.[index],
-      };
-    });
-    return datasets;
-  }, [data, completenessData, timelinessData, validityData]);
+    const groupedSummary = data?.data?.hourlyGroupedSummary;
+    const datasetByKey = new Map(
+      groupedSummary?.datasets?.map((dataset) => [
+        normalizeDatasetLabel(dataset.label),
+        dataset.value,
+      ]) ?? [],
+    );
+
+    return groupedSummary?.labels?.map((time, index) => ({
+      time,
+      ...Object.fromEntries(
+        CHART_SERIES.map(({ key }) => [key, datasetByKey.get(normalizeDatasetLabel(key))?.[index]]),
+      ),
+    }));
+  }, [data?.data?.hourlyGroupedSummary]);
 
   const showlines =
     selected.length === 0 ? (
       <>
-        <Line
-          type="monotone"
-          dataKey="completeness"
-          name="Completeness"
-          stroke="#3B82F6"
-          strokeWidth={2}
-          dot={false}
-        />
-        <Line
-          type="monotone"
-          dataKey="timeliness"
-          name="Timeliness"
-          stroke="#F59E0B"
-          strokeWidth={2}
-          dot={false}
-        />
-        <Line
-          type="monotone"
-          dataKey="validity"
-          name="Validity"
-          stroke="#10B981"
-          strokeWidth={2}
-          dot={false}
-        />
+        {CHART_SERIES.map(({ key, label, color }) => (
+          <Line
+            key={key}
+            type="monotone"
+            dataKey={key}
+            name={label}
+            stroke={color}
+            strokeWidth={2}
+            dot={false}
+          />
+        ))}
       </>
     ) : (
       selected.map((item) => {
-        switch (item) {
-          case "completeness":
-            return (
-              <Line
-                key={item}
-                type="monotone"
-                dataKey={item}
-                name={item}
-                stroke="#3B82F6"
-                strokeWidth={2}
-                dot={false}
-              />
-            );
+        const series = CHART_SERIES.find(({ key }) => key === item);
+        if (!series) return null;
 
-          case "timeliness":
-            return (
-              <Line
-                key={item}
-                type="monotone"
-                dataKey={item}
-                name={item}
-                stroke="#F59E0B"
-                strokeWidth={2}
-                dot={false}
-              />
-            );
-
-          case "validity":
-            return (
-              <Line
-                key={item}
-                type="monotone"
-                dataKey={item}
-                name={item}
-                stroke="#10B981"
-                strokeWidth={2}
-                dot={false}
-              />
-            );
-
-          default:
-            return null;
-        }
+        return (
+          <Line
+            key={series.key}
+            type="monotone"
+            dataKey={series.key}
+            name={series.label}
+            stroke={series.color}
+            strokeWidth={2}
+            dot={false}
+          />
+        );
       })
     );
 
   const showLegend =
     selected.length === 0 ? (
       <>
-        <div className="flex items-center gap-2">
-          <div className="h-3 w-3 rounded-sm bg-[#3B82F6]"></div>
-          <span className="text-sm text-slate-600">Completeness</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="h-3 w-3 rounded-sm bg-[#F59E0B]"></div>
-          <span className="text-sm text-slate-600">Timeliness</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="h-3 w-3 rounded-sm bg-[#10B981]"></div>
-          <span className="text-sm text-slate-600">Validity</span>
-        </div>
+        {CHART_SERIES.map(({ key, label, color }) => (
+          <div className="flex items-center gap-2" key={key}>
+            <div className="h-3 w-3 rounded-sm" style={{ backgroundColor: color }}></div>
+            <span className="text-sm text-slate-600">{label}</span>
+          </div>
+        ))}
       </>
     ) : (
       selected.map((item) => {
-        switch (item) {
-          case "completeness":
-            return (
-              <div className="flex items-center gap-2" key={item}>
-                <div className="h-3 w-3 rounded-sm bg-[#3B82F6]"></div>
-                <span className="text-sm text-slate-600">Completeness</span>
-              </div>
-            );
+        const series = CHART_SERIES.find(({ key }) => key === item);
+        if (!series) return null;
 
-          case "timeliness":
-            return (
-              <div className="flex items-center gap-2" key={item}>
-                <div className="h-3 w-3 rounded-sm bg-[#F59E0B]"></div>
-                <span className="text-sm text-slate-600">Timeliness</span>
-              </div>
-            );
-
-          case "validity":
-            return (
-              <div className="flex items-center gap-2" key={item}>
-                <div className="h-3 w-3 rounded-sm bg-[#10B981]"></div>
-                <span className="text-sm text-slate-600">Validity</span>
-              </div>
-            );
-
-          default:
-            return null;
-        }
+        return (
+          <div className="flex items-center gap-2" key={series.key}>
+            <div className="h-3 w-3 rounded-sm" style={{ backgroundColor: series.color }}></div>
+            <span className="text-sm text-slate-600">{series.label}</span>
+          </div>
+        );
       })
     );
 
@@ -243,11 +185,11 @@ export default function DashboardPage() {
         <div className="z-10 flex items-start justify-between">
           <div className="flex flex-col gap-1">
             <h1 className="text-2xl font-semibold">👋 Welcome!</h1>
-            <p className="text-sm text-blue-100/80">Dummy description text</p>
+            {/* <p className="text-sm text-blue-100/80">Dummy description text</p> */}
           </div>
           <button
             onClick={handleRefresh}
-            className="flex cursor-pointer items-center gap-2 rounded-full px-3 py-1.5 text-sm text-general-primary-foreground backdrop-blur-xs transition-colors hover:bg-white/10"
+            className="text-general-primary-foreground flex cursor-pointer items-center gap-2 rounded-full px-3 py-1.5 text-sm backdrop-blur-xs transition-colors hover:bg-white/10"
           >
             <RefreshCw
               className={`h-4 w-4 transition-transform duration-700 ${isFetching ? "animate-spin" : ""}`}
@@ -267,18 +209,18 @@ export default function DashboardPage() {
             isLoading={isFetching}
           />
 
-          {/* Timeliness Below SLA */}
+          {/* Timeliness Breach SLA */}
           <DashboardCard
-            title="Timeliness Below SLA"
+            title="Timeliness Breach SLA"
             value={cardTimeliness ?? 0}
             percentage={percentTimeliness ?? 0}
             icon={timelinessSvg}
             isLoading={isFetching}
           />
 
-          {/* Validity Below SLA */}
+          {/* Validity Breach SLA */}
           <DashboardCard
-            title="Validity Below SLA"
+            title="Validity Breach SLA"
             value={cardValidity ?? 0}
             percentage={percentValidity ?? 0}
             icon={validitySvg}
@@ -288,10 +230,10 @@ export default function DashboardPage() {
       </div>
 
       {/* Data Quality Parameter Chart */}
-      <div className="border-general flex w-full flex-col gap-6 rounded-2xl border bg-card-card p-6 shadow-xs">
+      <div className="border-general bg-card-card flex w-full flex-col gap-6 rounded-2xl border p-6 shadow-xs">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <h2 className="text-base font-semibold text-general-foreground">
+            <h2 className="text-general-foreground text-base font-semibold">
               Data Quality Parameter
             </h2>
             <Info className="h-4 w-4 text-slate-400" />
@@ -303,9 +245,7 @@ export default function DashboardPage() {
               icons={<Settings className="h-4 w-4 text-slate-500" />}
               placeholder="Chart Options"
               options={[
-                { label: "Completeness", value: "completeness" },
-                { label: "Timeliness", value: "timeliness" },
-                { label: "Validity", value: "validity" },
+                ...CHART_SERIES.map(({ label, key }) => ({ label, value: key })),
               ]}
             />
             <SelectDropdown

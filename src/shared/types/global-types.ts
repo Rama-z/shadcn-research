@@ -2,6 +2,8 @@ export type TTableColumn<C> = {
   key: keyof C;
   label: string;
   className?: string;
+  cellVariant?: "completionBar";
+  format?: "date" | "date-utc" | "duration";
   /** Set to `false` to disable sorting on this column. Defaults to `true`. */
   sortable?: boolean;
 };
@@ -23,7 +25,7 @@ export type TTableQueryParams = {
   size: number;
   sortBy: string;
   sortDir: "asc" | "desc" | string;
-  minTimestamp: number;
-  maxTimestamp: number;
+  minTimestamp?: number;
+  maxTimestamp?: number;
   smartSearch: string;
 };

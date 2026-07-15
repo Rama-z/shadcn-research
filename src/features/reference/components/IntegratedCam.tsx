@@ -4,92 +4,119 @@ import * as Shared from "@/shared";
 import * as Components from "@/components";
 import { T4GData, T5GData, T2GData } from "@/types";
 
-import {
-  useDebouncedValue,
-  useICamFetcher,
-  useReference2GFilterFetcher,
-  useReference2GSiteIdFilterFetcher,
-} from "../reference.hooks";
+import { useICamFetcher, useReferenceInfiniteFilterOptions } from "../reference.hooks";
 import { TNetworkTab } from "../reference.types";
 
-export function IntegratedCam({ dateRange }: { dateRange: { from: number; to: number } }) {
+type TAsyncFilterOptions = {
+  options: string[];
+  search: string;
+  isLoading: boolean;
+  isFetchingNextPage: boolean;
+  hasNextPage: boolean;
+  setSearch: (value: string) => void;
+  fetchNextPage: () => unknown;
+};
+
+const buildReferenceAsyncFilter = (label: string, filter: TAsyncFilterOptions) => ({
+  label,
+  options: filter.options,
+  optionsValue: filter.options,
+  variant: "dropdown" as const,
+  multiple: true,
+  showBadge: true,
+  searchValue: filter.search,
+  searchPlaceholder: `Search ${label}`,
+  isLoading: filter.isLoading,
+  isFetchingMore: filter.isFetchingNextPage,
+  hasMore: filter.hasNextPage,
+  onSearch: filter.setSearch,
+  onLoadMore: () => {
+    if (filter.hasNextPage && !filter.isFetchingNextPage) {
+      filter.fetchNextPage();
+    }
+  },
+});
+
+export function IntegratedCam() {
   const [activeTab, setActiveTab] = useState<TNetworkTab>("2G");
-  const [siteIdSearch, setSiteIdSearch] = useState("");
-  const debouncedSiteIdSearch = useDebouncedValue(siteIdSearch);
-  const { data: reference2GFilters } = useReference2GFilterFetcher({
+  const siteIdFilter = useReferenceInfiniteFilterOptions({
     enabled: activeTab === "2G",
+    key: "siteId",
+    network: "2g",
   });
-  const {
-    data: siteIdPages,
-    fetchNextPage: fetchNextSiteIdPage,
-    hasNextPage: hasNextSiteIdPage,
-    isFetchingNextPage: isFetchingNextSiteIdPage,
-    isLoading: isLoadingSiteId,
-  } = useReference2GSiteIdFilterFetcher({
+  const lacFilter = useReferenceInfiniteFilterOptions({
     enabled: activeTab === "2G",
-    search: debouncedSiteIdSearch,
+    key: "lac",
+    network: "2g",
   });
-  const siteIdOptions = useMemo(
-    () => Array.from(new Set(siteIdPages?.pages.flatMap((page) => page.data.content) ?? [])),
-    [siteIdPages]
-  );
+  const ciFilter = useReferenceInfiniteFilterOptions({
+    enabled: activeTab === "2G",
+    key: "ci",
+    network: "2g",
+  });
+  const neIdFilter = useReferenceInfiniteFilterOptions({
+    enabled: activeTab === "2G",
+    key: "neid",
+    network: "2g",
+  });
+  const enodebIdFilter = useReferenceInfiniteFilterOptions({
+    enabled: activeTab === "4G",
+    key: "enodebId",
+    network: "4g",
+  });
+  const fourGCiFilter = useReferenceInfiniteFilterOptions({
+    enabled: activeTab === "4G",
+    key: "ci",
+    network: "4g",
+  });
+  const fourGNeIdFilter = useReferenceInfiniteFilterOptions({
+    enabled: activeTab === "4G",
+    key: "neid",
+    network: "4g",
+  });
+  const gnodebIdFilter = useReferenceInfiniteFilterOptions({
+    enabled: activeTab === "5G",
+    key: "gnodebId",
+    network: "5g",
+  });
+  const fiveGCiFilter = useReferenceInfiniteFilterOptions({
+    enabled: activeTab === "5G",
+    key: "ci",
+    network: "5g",
+  });
+  const fiveGNeIdFilter = useReferenceInfiniteFilterOptions({
+    enabled: activeTab === "5G",
+    key: "neid",
+    network: "5g",
+  });
 
   const reference2GFilterOptions = useMemo(
     () => ({
       ...Shared.DATA_REFERENCE_2G_FILTER_OPTIONS,
-      siteId: {
-        label: "Site ID",
-        options: siteIdOptions,
-        optionsValue: siteIdOptions,
-        variant: "dropdown" as const,
-        multiple: true,
-        showBadge: true,
-        searchValue: siteIdSearch,
-        searchPlaceholder: "Search Site ID",
-        isLoading: isLoadingSiteId,
-        isFetchingMore: isFetchingNextSiteIdPage,
-        hasMore: hasNextSiteIdPage,
-        onSearch: setSiteIdSearch,
-        onLoadMore: () => {
-          if (hasNextSiteIdPage && !isFetchingNextSiteIdPage) {
-            fetchNextSiteIdPage();
-          }
-        },
-      },
-      lac: {
-        label: "LAC",
-        options: reference2GFilters?.lac ?? [],
-        optionsValue: reference2GFilters?.lac ?? [],
-        variant: "dropdown" as const,
-        multiple: true,
-        showBadge: true,
-      },
-      ci: {
-        label: "CI",
-        options: reference2GFilters?.ci ?? [],
-        optionsValue: reference2GFilters?.ci ?? [],
-        variant: "dropdown" as const,
-        multiple: true,
-        showBadge: true,
-      },
-      neid: {
-        label: "NE ID",
-        options: reference2GFilters?.neid ?? [],
-        optionsValue: reference2GFilters?.neid ?? [],
-        variant: "dropdown" as const,
-        multiple: true,
-        showBadge: true,
-      },
+      siteId: buildReferenceAsyncFilter("Site ID", siteIdFilter),
+      lac: buildReferenceAsyncFilter("LAC", lacFilter),
+      ci: buildReferenceAsyncFilter("CI", ciFilter),
+      neid: buildReferenceAsyncFilter("NE ID", neIdFilter),
     }),
-    [
-      fetchNextSiteIdPage,
-      hasNextSiteIdPage,
-      isFetchingNextSiteIdPage,
-      isLoadingSiteId,
-      reference2GFilters,
-      siteIdOptions,
-      siteIdSearch,
-    ]
+    [ciFilter, lacFilter, neIdFilter, siteIdFilter]
+  );
+  const reference4GFilterOptions = useMemo(
+    () => ({
+      ...Shared.DATA_REFERENCE_4G_FILTER_OPTIONS,
+      enodebId: buildReferenceAsyncFilter("ENodeB ID", enodebIdFilter),
+      ci: buildReferenceAsyncFilter("CI", fourGCiFilter),
+      neid: buildReferenceAsyncFilter("NE ID", fourGNeIdFilter),
+    }),
+    [enodebIdFilter, fourGCiFilter, fourGNeIdFilter]
+  );
+  const reference5GFilterOptions = useMemo(
+    () => ({
+      ...Shared.DATA_REFERENCE_5G_FILTER_OPTIONS,
+      gnodebId: buildReferenceAsyncFilter("GNodeB ID", gnodebIdFilter),
+      ci: buildReferenceAsyncFilter("CI", fiveGCiFilter),
+      neid: buildReferenceAsyncFilter("NE ID", fiveGNeIdFilter),
+    }),
+    [fiveGCiFilter, fiveGNeIdFilter, gnodebIdFilter]
   );
 
   const filterOptions = useMemo(() => {
@@ -97,11 +124,11 @@ export function IntegratedCam({ dateRange }: { dateRange: { from: number; to: nu
       case "2G":
         return reference2GFilterOptions;
       case "4G":
-        return Shared.DATA_REFERENCE_4G_FILTER_OPTIONS;
+        return reference4GFilterOptions;
       case "5G":
-        return Shared.DATA_REFERENCE_5G_FILTER_OPTIONS;
+        return reference5GFilterOptions;
     }
-  }, [activeTab, reference2GFilterOptions]);
+  }, [activeTab, reference2GFilterOptions, reference4GFilterOptions, reference5GFilterOptions]);
 
   const emptyFilter = useMemo(() => {
     switch (activeTab) {
@@ -117,10 +144,10 @@ export function IntegratedCam({ dateRange }: { dateRange: { from: number; to: nu
   const { ...tableProps } = Shared.useTable({
     filterOptions,
     emptyFilter,
-    dateRange,
+    // dateRange
   });
 
-  const { data: iCamData } = useICamFetcher({
+  const { data: iCamData, isFetching } = useICamFetcher({
     type: activeTab,
     params: tableProps?.queryParams,
   });
@@ -128,11 +155,14 @@ export function IntegratedCam({ dateRange }: { dateRange: { from: number; to: nu
   const fullData = iCamData?.data?.content;
 
   const handleTabChange = (tab: TNetworkTab) => {
+    if (tab === activeTab) return;
+
+    tableProps.resetTableState();
     setActiveTab(tab);
   };
 
   const tabLine = (
-    <Components.Tabs defaultValue="2G" className="px-6">
+    <Components.Tabs defaultValue={activeTab} className="px-6">
       <Components.TabsList variant="line">
         <Components.TabsTrigger value="2G" onClick={() => handleTabChange("2G")}>
           2G Network
@@ -155,6 +185,7 @@ export function IntegratedCam({ dateRange }: { dateRange: { from: number; to: nu
           <Components.EstablishedTable<T2GData>
             {...tableProps}
             data={fullData as T2GData[]}
+            isLoading={isFetching}
             totalData={iCamData?.data?.totalElements as number}
             totalPages={iCamData?.data?.totalPages as number}
             columns={Shared.Reference2GNetworkColumns}
@@ -170,11 +201,12 @@ export function IntegratedCam({ dateRange }: { dateRange: { from: number; to: nu
           <Components.EstablishedTable<T4GData>
             {...tableProps}
             data={fullData as T4GData[]}
+            isLoading={isFetching}
             totalData={iCamData?.data?.totalElements as number}
             totalPages={iCamData?.data?.totalPages as number}
             columns={Shared.Reference4GNetworkColumns}
             emptyFilter={Shared.EMPTY_DATA_REFERENCE_4G_FILTERS}
-            filterOptions={Shared.DATA_REFERENCE_4G_FILTER_OPTIONS}
+            filterOptions={reference4GFilterOptions}
           />
         </>
       );
@@ -185,11 +217,12 @@ export function IntegratedCam({ dateRange }: { dateRange: { from: number; to: nu
           <Components.EstablishedTable<T5GData>
             {...tableProps}
             data={fullData as T5GData[]}
+            isLoading={isFetching}
             totalData={iCamData?.data?.totalElements as number}
             totalPages={iCamData?.data?.totalPages as number}
             columns={Shared.Reference5GNetworkColumns}
             emptyFilter={Shared.EMPTY_DATA_REFERENCE_5G_FILTERS}
-            filterOptions={Shared.DATA_REFERENCE_5G_FILTER_OPTIONS}
+            filterOptions={reference5GFilterOptions}
           />
         </>
       );

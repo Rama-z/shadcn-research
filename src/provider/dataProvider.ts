@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 
 import { axiosInstance } from "@/lib/axios";
 import { generateFilter, generateSort } from "@/lib/data-utils";
+import { getApiUrl } from "@/lib/runtime-config";
 import type { DataProvider, GetListParams } from "@/types/data-provider";
 
 export const dataProvider = (
@@ -111,7 +112,7 @@ export const dataProvider = (
   },
 });
 
-export const defaultDataProvider = dataProvider(import.meta.env.VITE_API_URL ?? "");
+export const defaultDataProvider = dataProvider(getApiUrl());
 
 const DataProviderContext = createContext<DataProvider | undefined>(undefined);
 

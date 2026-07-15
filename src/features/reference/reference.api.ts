@@ -1,26 +1,77 @@
 // src/features/reference/reference.api.ts
 import { axiosInstance } from "@/lib/axios";
-import { TParams, TTableQueryParams } from "@/shared";
+import { TTableQueryParams } from "@/shared";
 
 import type {
+  TCmZteFilterKey,
+  TCmZteFilterSuffix,
   TNetworkTab,
   TReference2GBulkFilterKey,
   TReference2GFilterKey,
+  TReferenceFilterKey,
+  TReferenceFilterData,
+  TReferenceFilterParams,
   TReferenceFilterPageResponse,
   TReferenceFilterResponse,
+  TReferenceFilterSuffix,
+  TReferenceNetwork,
   TICamMap,
   TICamResponse,
   TCmZteResponse,
 } from "./reference.types";
 import { paramsReferenceService } from "@/lib/adapter";
 
-const reference2GBulkFilterEndpoints: Record<TReference2GBulkFilterKey, string> = {
-  lac: "/reference/api/v1/2g/lac",
-  ci: "/reference/api/v1/2g/ci",
-  neid: "/reference/api/v1/2g/ne-id",
+const referenceFilterSuffixes = {
+  "2g": {
+    siteId: "site-id",
+    neid: "ne-id",
+    lac: "lac",
+    ci: "ci",
+  },
+  "4g": {
+    enodebId: "enodeb-id",
+    neid: "ne-id",
+    ci: "ci",
+  },
+  "5g": {
+    gnodebId: "gnodeb-id",
+    neid: "ne-id",
+    ci: "ci",
+  },
+} as const;
+
+const reference2GBulkFilterKeys: TReference2GBulkFilterKey[] = ["neid", "lac", "ci"];
+
+const cmZteFilterSuffixes = {
+  cellIdentity: "cell-identity",
+  gbtsSiteManager: "gbts-site-manager",
+  gbssFunction: "gbss-function",
+  ggsmCell: "ggsn-cell",
+} as const satisfies Record<TCmZteFilterKey, TCmZteFilterSuffix>;
+
+function getReferenceFilterEndpoint<T extends TReferenceNetwork>(
+  network: T,
+  key: TReferenceFilterKey<T>
+) {
+  const suffix = (
+    referenceFilterSuffixes[network] as unknown as Record<string, TReferenceFilterSuffix<T>>
+  )[key];
+
+  return `/reference/api/v1/${network}/${suffix}`;
+}
+
+function getReferenceFilterKeys<T extends TReferenceNetwork>(network: T) {
+  return Object.keys(referenceFilterSuffixes[network]) as TReferenceFilterKey<T>[];
+}
+
+export const referenceFilterConfig = {
+  suffixes: referenceFilterSuffixes,
+  getEndpoint: getReferenceFilterEndpoint,
 };
 
-const reference2GSiteIdEndpoint = "/reference/api/v1/2g/site-id";
+function getCmZteFilterEndpoint(key: TCmZteFilterKey) {
+  return `/reference/api/v1/cm-zte/${cmZteFilterSuffixes[key]}`;
+}
 
 /**
  * Fetch 2G, 4G, 5G data.
@@ -30,9 +81,12 @@ const reference2GSiteIdEndpoint = "/reference/api/v1/2g/site-id";
  * @param params - Optional query parameters (page, size, search, sort, etc.)
  */
 
-export async function getICamData<T extends TNetworkTab>(type: T, params?: TParams) {
-  const cleanParams = params
-    ? Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined))
+export async function getICamData<T extends TNetworkTab>(type: T, params?: TTableQueryParams) {
+  const referenceParams = params ? paramsReferenceService(params) : undefined;
+  const cleanParams = referenceParams
+    ? Object.fromEntries(
+        Object.entries(referenceParams).filter(([, v]) => v !== undefined && v !== "")
+      )
     : undefined;
 
   const response = await axiosInstance.get<TICamResponse<TICamMap[T]>>(
@@ -59,24 +113,120 @@ export async function getCmZteData(params: TTableQueryParams) {
   return response.data;
 }
 
-export async function getReference2GFilter(key: TReference2GFilterKey) {
-  const endpoint =
-    key === "siteId" ? reference2GSiteIdEndpoint : reference2GBulkFilterEndpoints[key];
-  const response = await axiosInstance.get<TReferenceFilterResponse>(endpoint);
+export async function getCmZteFilterPage({
+  key,
+  page = 0,
+  search = "",
+  size = 20,
+}: {
+  key: TCmZteFilterKey;
+  page?: number;
+  search?: string;
+  size?: number;
+}) {
+  const response = await axiosInstance.get<TReferenceFilterPageResponse>(
+    getCmZteFilterEndpoint(key),
+    {
+      params: {
+        keyword: search,
+        page,
+        size,
+      },
+    }
+  );
 
   return response.data;
 }
 
-export async function getReference2GFilters() {
+export async function getReferenceFilter<T extends TReferenceNetwork>({
+  key,
+  network,
+  params,
+}: {
+  key: TReferenceFilterKey<T>;
+  network: T;
+  params?: TReferenceFilterParams;
+}) {
+  const endpoint = getReferenceFilterEndpoint(network, key);
+  const response = await axiosInstance.get<TReferenceFilterResponse>(endpoint, {
+    params: {
+      keyword: params?.keyword ?? "",
+      page: params?.page ?? 0,
+      size: params?.size ?? 20,
+    },
+  });
+
+  return response.data;
+}
+
+export async function getReferenceFilters<T extends TReferenceNetwork>({
+  exclude = [],
+  network,
+  params,
+}: {
+  exclude?: TReferenceFilterKey<T>[];
+  network: T;
+  params?: TReferenceFilterParams;
+}) {
   const filterEntries = await Promise.all(
-    (Object.keys(reference2GBulkFilterEndpoints) as TReference2GBulkFilterKey[]).map(async (key) => {
-      const response = await getReference2GFilter(key);
+    getReferenceFilterKeys(network)
+      .filter((key) => !exclude.includes(key))
+      .map(async (key) => {
+        const response = await getReferenceFilter({ key, network, params });
+
+        return [key, response.data] as const;
+      })
+  );
+
+  return Object.fromEntries(filterEntries) as Partial<
+    Record<TReferenceFilterKey<T>, TReferenceFilterData>
+  >;
+}
+
+export async function getReferenceFilterPage<T extends TReferenceNetwork>({
+  key,
+  network,
+  page = 0,
+  search = "",
+  size = 20,
+}: {
+  key: TReferenceFilterKey<T>;
+  network: T;
+  page?: number;
+  search?: string;
+  size?: number;
+}) {
+  const response = await axiosInstance.get<TReferenceFilterPageResponse>(
+    getReferenceFilterEndpoint(network, key),
+    {
+      params: {
+        keyword: search,
+        page,
+        size,
+      },
+    }
+  );
+
+  return response.data;
+}
+
+export async function getReference2GFilter(key: TReference2GFilterKey) {
+  return getReferenceFilter({ key, network: "2g" });
+}
+
+export async function getReference2GFilters(params?: TReferenceFilterParams) {
+  const filterEntries = await Promise.all(
+    reference2GBulkFilterKeys.map(async (key) => {
+      const response = await getReferenceFilter({ key, network: "2g", params });
 
       return [key, response.data] as const;
     })
   );
 
-  return Object.fromEntries(filterEntries) as Record<TReference2GBulkFilterKey, string[]>;
+  return Object.fromEntries(filterEntries) as Record<
+    TReference2GBulkFilterKey,
+    TReferenceFilterData
+  >;
 }
 
 export async function getReference2GSiteIdFilter({
@@ -88,13 +238,11 @@ export async function getReference2GSiteIdFilter({
   search?: string;
   size?: number;
 }) {
-  const response = await axiosInstance.get<TReferenceFilterPageResponse>(reference2GSiteIdEndpoint, {
-    params: {
-      page,
-      search,
-      size,
-    },
+  return getReferenceFilterPage({
+    key: "siteId",
+    network: "2g",
+    page,
+    search,
+    size,
   });
-
-  return response.data;
 }

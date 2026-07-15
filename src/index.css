@@ -480,10 +480,10 @@
 #gradient-canvas {
   width: 100%;
   height: 100%;
-  --gradient-color-1: #ed1c24;
-  --gradient-color-2: #b5121b;
-  --gradient-color-3: #f15b5d;
-  --gradient-color-4: #ec7979;
+  --gradient-color-1: #141414;
+  --gradient-color-2: #a52d32;
+  --gradient-color-3: #8c232a;
+  --gradient-color-4: #731a20;
 }
 
 /* ─── Scrollbar ────────────────────────────────────── */

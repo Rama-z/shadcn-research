@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Glow Waves — Dark</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+
+  body {
+    background: #141414;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .scene { position: fixed; inset: 0; overflow: hidden; }
+
+  .blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    will-change: transform;
+  }
+
+  /* Gelombang merah besar kiri-bawah */
+  .blob--1 {
+    width: 90vw; height: 80vh;
+    left: -30vw; bottom: -40vh;
+    background: radial-gradient(ellipse at center,
+      rgba(165, 45, 50, 0.90) 0%,
+      rgba(130, 32, 38, 0.55) 40%,
+      transparent 70%);
+    animation: move1 10s ease-in-out infinite;
+  }
+
+  /* Kabut merah lebar tengah-bawah */
+  .blob--2 {
+    width: 120vw; height: 65vh;
+    left: 0vw; bottom: -32vh;
+    background: radial-gradient(ellipse at center,
+      rgba(140, 35, 42, 0.70) 0%,
+      transparent 70%);
+    animation: move2 13s ease-in-out infinite;
+  }
+
+  /* Semburat merah kanan naik ke atas */
+  .blob--3 {
+    width: 75vw; height: 120vh;
+    right: -38vw; top: -15vh;
+    background: radial-gradient(ellipse at center,
+      rgba(115, 26, 32, 0.60) 0%,
+      transparent 68%);
+    animation: move3 16s ease-in-out infinite;
+  }
+
+  /* Lengkungan tajam seperti sabit kiri-bawah */
+  .arc {
+    position: absolute;
+    width: 130vw; height: 130vw;
+    left: -65vw; bottom: -118vw;
+    border-radius: 50%;
+    box-shadow: 0 -20px 55px 14px rgba(180, 55, 60, 0.75);
+    filter: blur(12px);
+    animation: arcMove 8s ease-in-out infinite;
+  }
+
+  /* Gerakan bolak-balik yang jelas terlihat */
+  @keyframes move1 {
+    0%   { transform: translate(0, 0) scale(1); }
+    50%  { transform: translate(14vw, -10vh) scale(1.25); }
+    100% { transform: translate(0, 0) scale(1); }
+  }
+  @keyframes move2 {
+    0%   { transform: translate(0, 0) scale(1); }
+    50%  { transform: translate(-12vw, -8vh) scale(1.18); }
+    100% { transform: translate(0, 0) scale(1); }
+  }
+  @keyframes move3 {
+    0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
+    50%  { transform: translate(-8vw, 10vh) rotate(6deg) scale(1.15); }
+    100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  }
+  @keyframes arcMove {
+    0%   { transform: translateY(0);    opacity: 0.65; }
+    50%  { transform: translateY(-4vh); opacity: 1; }
+    100% { transform: translateY(0);    opacity: 0.65; }
+  }
+</style>
+</head>
+<body>
+  <div class="scene" aria-hidden="true">
+    <div class="blob blob--1"></div>
+    <div class="blob blob--2"></div>
+    <div class="blob blob--3"></div>
+    <div class="arc"></div>
+  </div>
+</body>
+</html>
