@@ -23,95 +23,144 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/atoms/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Separator } from "@/components/ui/separator";
 
 // Hoisted outside component — never recreated on re-render
 const pad = (n: number) => String(n).padStart(2, "0");
 
 // ─── Presets ────────────────────────────────────────
-type Preset = { label: string; getRange: () => { from: Date; to: Date } };
+export type DateRangePreset = { label: string; getRange: () => { from: Date; to: Date } };
 
-const PRESETS: Preset[] = [
-  { label: "Today", getRange: () => ({ from: startOfDay(new Date()), to: endOfDay(new Date()) }) },
+const EMPTY_PRESETS: DateRangePreset[] = [];
+
+const atCurrentTime = (date: Date, currentTime: Date) => {
+  const result = new Date(date);
+  result.setHours(
+    currentTime.getHours(),
+    currentTime.getMinutes(),
+    currentTime.getSeconds(),
+    currentTime.getMilliseconds()
+  );
+  return result;
+};
+
+const PRESETS: DateRangePreset[] = [
+  {
+    label: "Today",
+    getRange: () => {
+      const now = new Date();
+      return { from: startOfDay(now), to: now };
+    },
+  },
   {
     label: "Yesterday",
     getRange: () => {
-      const d = subDays(new Date(), 1);
-      return { from: startOfDay(d), to: endOfDay(d) };
+      const now = new Date();
+      const d = subDays(now, 1);
+      return { from: startOfDay(d), to: atCurrentTime(d, now) };
     },
   },
   {
     label: "This Week",
-    getRange: () => ({
-      from: startOfWeek(new Date(), { weekStartsOn: 1 }),
-      to: endOfWeek(new Date(), { weekStartsOn: 1 }),
-    }),
+    getRange: () => {
+      const now = new Date();
+      return { from: startOfWeek(now, { weekStartsOn: 1 }), to: now };
+    },
   },
   {
     label: "Next Week",
     getRange: () => {
-      const n = addWeeks(new Date(), 1);
-      return { from: startOfWeek(n, { weekStartsOn: 1 }), to: endOfWeek(n, { weekStartsOn: 1 }) };
+      const now = new Date();
+      const n = addWeeks(now, 1);
+      return {
+        from: startOfWeek(n, { weekStartsOn: 1 }),
+        to: atCurrentTime(endOfWeek(n, { weekStartsOn: 1 }), now),
+      };
     },
   },
   {
     label: "Previous Week",
     getRange: () => {
-      const n = addWeeks(new Date(), -1);
-      return { from: startOfWeek(n, { weekStartsOn: 1 }), to: endOfWeek(n, { weekStartsOn: 1 }) };
+      const now = new Date();
+      const n = addWeeks(now, -1);
+      return {
+        from: startOfWeek(n, { weekStartsOn: 1 }),
+        to: atCurrentTime(endOfWeek(n, { weekStartsOn: 1 }), now),
+      };
     },
   },
   {
     label: "This Month",
-    getRange: () => ({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) }),
+    getRange: () => {
+      const now = new Date();
+      return { from: startOfMonth(now), to: now };
+    },
   },
   {
     label: "Next Month",
     getRange: () => {
-      const n = addMonths(new Date(), 1);
-      return { from: startOfMonth(n), to: endOfMonth(n) };
+      const now = new Date();
+      const n = addMonths(now, 1);
+      return { from: startOfMonth(n), to: atCurrentTime(endOfMonth(n), now) };
     },
   },
   {
     label: "Previous Month",
     getRange: () => {
-      const n = addMonths(new Date(), -1);
-      return { from: startOfMonth(n), to: endOfMonth(n) };
+      const now = new Date();
+      const n = addMonths(now, -1);
+      return { from: startOfMonth(n), to: atCurrentTime(endOfMonth(n), now) };
     },
   },
   {
     label: "This Year",
-    getRange: () => ({ from: startOfYear(new Date()), to: endOfYear(new Date()) }),
+    getRange: () => {
+      const now = new Date();
+      return { from: startOfYear(now), to: now };
+    },
   },
   {
     label: "Next Year",
     getRange: () => {
-      const n = addYears(new Date(), 1);
-      return { from: startOfYear(n), to: endOfYear(n) };
+      const now = new Date();
+      const n = addYears(now, 1);
+      return { from: startOfYear(n), to: atCurrentTime(endOfYear(n), now) };
     },
   },
   {
     label: "Previous Year",
     getRange: () => {
-      const n = addYears(new Date(), -1);
-      return { from: startOfYear(n), to: endOfYear(n) };
+      const now = new Date();
+      const n = addYears(now, -1);
+      return { from: startOfYear(n), to: atCurrentTime(endOfYear(n), now) };
     },
   },
   {
     label: "Last 7 Days",
-    getRange: () => ({ from: startOfDay(subDays(new Date(), 6)), to: endOfDay(new Date()) }),
+    getRange: () => {
+      const now = new Date();
+      return { from: startOfDay(subDays(now, 6)), to: now };
+    },
   },
   {
     label: "Last 14 Days",
-    getRange: () => ({ from: startOfDay(subDays(new Date(), 13)), to: endOfDay(new Date()) }),
+    getRange: () => {
+      const now = new Date();
+      return { from: startOfDay(subDays(now, 13)), to: now };
+    },
   },
   {
     label: "Last 30 Days",
-    getRange: () => ({ from: startOfDay(subDays(new Date(), 29)), to: endOfDay(new Date()) }),
+    getRange: () => {
+      const now = new Date();
+      return { from: startOfDay(subDays(now, 29)), to: now };
+    },
   },
   {
     label: "Last 90 Days",
-    getRange: () => ({ from: startOfDay(subDays(new Date(), 89)), to: endOfDay(new Date()) }),
+    getRange: () => {
+      const now = new Date();
+      return { from: startOfDay(subDays(now, 89)), to: now };
+    },
   },
 ];
 
@@ -179,17 +228,29 @@ export interface DateTimeRange {
   to: Date;
 }
 
+const combineDateAndTime = (date: Date, time: Date) => {
+  const combined = new Date(date);
+  combined.setHours(time.getHours(), time.getMinutes(), time.getSeconds());
+  return combined;
+};
+
 // ─── Main component ─────────────────────────────────
 export function RangePickers({
   value,
   onChange,
   className,
   enable = true,
+  maxDurationMs,
+  maxDate,
+  additionalPresets = EMPTY_PRESETS,
 }: {
   enable?: boolean;
   value?: DateTimeRange;
   onChange?: (range: DateTimeRange) => void;
   className?: string;
+  maxDurationMs?: number;
+  maxDate?: Date;
+  additionalPresets?: DateRangePreset[];
 }) {
   const [open, setOpen] = React.useState(false);
   const [activePreset, setActivePreset] = React.useState<string | null>(null);
@@ -206,6 +267,29 @@ export function RangePickers({
 
   const [toTime, setToTime] = React.useState<Date>(value?.to ?? new Date(2026, 0, 24, 20, 0, 0));
 
+  const maximumDate = React.useMemo(() => (maxDate ? endOfDay(maxDate) : undefined), [maxDate]);
+
+  const limitEndTime = React.useCallback(
+    (from: Date, to: Date) => {
+      if (!maxDurationMs || to.getTime() - from.getTime() <= maxDurationMs) return to;
+      return new Date(from.getTime() + maxDurationMs);
+    },
+    [maxDurationMs]
+  );
+
+  const availablePresets = React.useMemo(
+    () =>
+      [...additionalPresets, ...PRESETS].filter((preset) => {
+        const range = preset.getRange();
+        const isWithinDuration =
+          !maxDurationMs || range.to.getTime() - range.from.getTime() <= maxDurationMs;
+        const isWithinMaximumDate = !maximumDate || range.to.getTime() <= maximumDate.getTime();
+
+        return isWithinDuration && isWithinMaximumDate;
+      }),
+    [additionalPresets, maxDurationMs, maximumDate]
+  );
+
   // Sync external value changes
   const [prevValue, setPrevValue] = React.useState(value);
   if (value !== prevValue) {
@@ -219,8 +303,23 @@ export function RangePickers({
 
   // When calendar selection changes, update time states
   const handleCalendarSelect = (range: DateRange | undefined) => {
-    setCalRange(range);
     setActivePreset(null); // deselect preset when user picks manually
+
+    if (range?.from && range?.to) {
+      const from = combineDateAndTime(range.from, fromTime);
+      const to = combineDateAndTime(range.to, toTime);
+      const limitedFrom =
+        maxDurationMs && to.getTime() - from.getTime() > maxDurationMs
+          ? new Date(to.getTime() - maxDurationMs)
+          : from;
+
+      setCalRange({ from: limitedFrom, to: range.to });
+      setFromTime(limitedFrom);
+      setToTime(to);
+      return;
+    }
+
+    setCalRange(range);
     if (range?.from) {
       setFromTime((prev) => {
         const d = new Date(range.from!);
@@ -237,32 +336,58 @@ export function RangePickers({
     }
   };
 
+  const handleCalendarDayClick = (date: Date) => {
+    if (!maxDurationMs || !calRange?.from || !calRange.to) return;
+
+    const selectedDate = combineDateAndTime(date, fromTime);
+    setCalRange({ from: selectedDate, to: undefined });
+    setFromTime(selectedDate);
+    setToTime(selectedDate);
+    setActivePreset(null);
+  };
+
   // Apply a preset
-  const handlePreset = (preset: Preset) => {
+  const handlePreset = (preset: DateRangePreset) => {
     const { from, to } = preset.getRange();
-    setCalRange({ from, to });
+    const limitedTo = limitEndTime(from, to);
+    setCalRange({ from, to: limitedTo });
     setFromTime(from);
-    setToTime(to);
+    setToTime(limitedTo);
     setActivePreset(preset.label);
   };
 
   // Combine date + time
-  const getCombinedFrom = (): Date => {
-    const d = new Date(calRange?.from ?? fromTime);
-    d.setHours(fromTime.getHours(), fromTime.getMinutes(), fromTime.getSeconds());
-    return d;
+  const getCombinedFrom = (): Date => combineDateAndTime(calRange?.from ?? fromTime, fromTime);
+
+  const getCombinedTo = (): Date => combineDateAndTime(calRange?.to ?? toTime, toTime);
+
+  const handleFromTimeChange = (time: Date) => {
+    const from = combineDateAndTime(calRange?.from ?? time, time);
+    const limitedTo = limitEndTime(from, getCombinedTo());
+
+    setFromTime(time);
+    if (limitedTo.getTime() !== getCombinedTo().getTime()) {
+      setCalRange((current) => (current?.from ? { from: current.from, to: limitedTo } : current));
+      setToTime(limitedTo);
+    }
   };
 
-  const getCombinedTo = (): Date => {
-    const d = new Date(calRange?.to ?? toTime);
-    d.setHours(toTime.getHours(), toTime.getMinutes(), toTime.getSeconds());
-    return d;
+  const handleToTimeChange = (time: Date) => {
+    const to = combineDateAndTime(calRange?.to ?? time, time);
+    const limitedTo = limitEndTime(getCombinedFrom(), to);
+
+    setToTime(limitedTo);
+    if (limitedTo.getTime() !== to.getTime()) {
+      setCalRange((current) => (current?.from ? { from: current.from, to: limitedTo } : current));
+    }
   };
 
   // Apply button
   const handleApply = () => {
     if (calRange?.from && calRange?.to) {
-      onChange?.({ from: getCombinedFrom(), to: getCombinedTo() });
+      const from = getCombinedFrom();
+      const to = limitEndTime(from, getCombinedTo());
+      onChange?.({ from, to });
     }
     setOpen(false);
   };
@@ -284,11 +409,15 @@ export function RangePickers({
           {format(fromTime, "LLL dd, y")} - {format(toTime, "LLL dd, y")}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="bg-card-card w-auto p-0" align="end">
+      <PopoverContent
+        className="bg-card-card max-h-[var(--radix-popover-content-available-height)] w-auto overflow-y-auto overscroll-contain p-0"
+        align="end"
+        collisionPadding={16}
+      >
         <div className="flex">
           {/* ── Preset sidebar ── */}
           <div className="bg-general-background flex w-40 flex-col overflow-y-auto border-r py-2">
-            {PRESETS.map((preset) => (
+            {availablePresets.map((preset) => (
               <button
                 key={preset.label}
                 onClick={() => handlePreset(preset)}
@@ -311,15 +440,19 @@ export function RangePickers({
               defaultMonth={calRange?.from}
               selected={calRange}
               onSelect={handleCalendarSelect}
+              onDayClick={handleCalendarDayClick}
+              disabled={maximumDate ? { after: maximumDate } : undefined}
               numberOfMonths={2}
             />
 
-            <Separator />
-
-            <div className={cn("bg-card-card flex items-end justify-between gap-4 p-3")}>
+            <div
+              className={cn(
+                "bg-card-card sticky bottom-0 z-10 flex items-end justify-between gap-4 border-t p-3"
+              )}
+            >
               <div className="flex flex-col gap-1">
-                <TimeInput label="Start time" value={fromTime} onChange={setFromTime} />
-                <TimeInput label="End time" value={toTime} onChange={setToTime} />
+                <TimeInput label="Start time" value={fromTime} onChange={handleFromTimeChange} />
+                <TimeInput label="End time" value={toTime} onChange={handleToTimeChange} />
               </div>
               <Button size="sm" onClick={handleApply} className="bg-general-primary ml-auto">
                 Apply

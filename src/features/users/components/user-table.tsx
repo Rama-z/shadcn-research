@@ -258,7 +258,7 @@ export function UserTable() {
               <SelectTrigger className="w-20">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="bg-general-background">
                 {[10, 20, 50].map((size) => (
                   <SelectItem key={size} value={String(size)}>
                     {size}

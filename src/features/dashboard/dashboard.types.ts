@@ -1,5 +1,10 @@
 import type { TDashboardData } from "@/types";
 
+type TDashboardChartDataset = {
+  label: string;
+  value: number[];
+};
+
 export type TDashboardResponse = {
   data: {
     dailySummary: {
@@ -18,10 +23,7 @@ export type TDashboardResponse = {
     };
     hourlyGroupedSummary: {
       labels: Array<string>;
-      datasets: Array<{
-        label: string;
-        value: number[];
-      }>;
+      datasets: TDashboardChartDataset[];
     };
     lastUpdated: string;
     content: TDashboardData[];
@@ -44,5 +46,14 @@ export type TDashboardResponse = {
     totalElements: 34;
   };
   status: string;
+  message: string;
+};
+
+export type TPeriodicBreachSlaResponse = {
+  status: number;
+  data: {
+    labels: number[];
+    datasets: TDashboardChartDataset[];
+  };
   message: string;
 };

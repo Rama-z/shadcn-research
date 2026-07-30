@@ -1,0 +1,1216 @@
+import { Button, Input } from "@/components";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/atoms/dialog";
+import SelectDropdown from "@/components/composite/select-dropdown";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import {
+  AlertTriangle,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  CircleCheck,
+  Eye,
+  EyeOff,
+  Info,
+  Link2,
+  Loader2,
+} from "lucide-react";
+import { useRef, useState } from "react";
+
+import {
+  SOURCE_DATABASE_PROFILES as DATABASE_PROFILES,
+  SOURCE_STEPPER_TOOLTIPS,
+} from "../cdc.constant";
+import { useDatabaseAwareSourceConnectorModal } from "../cdc.hooks";
+import type {
+  DatabaseAwareSourceModalProps,
+  SourceDatabaseType,
+  SourceField,
+  SourceStep,
+  TDatabaseConnectionStatus,
+} from "../cdc.types";
+import OptionsIcon from "./option-icon";
+import { ResetFormPopover } from "./reset-form-popover";
+
+/**
+ * Source-creation scaffold with database-specific steps.
+ * This is intentionally not wired to the active route or create endpoint yet;
+ * the existing add-connector-modal.tsx remains the active implementation.
+ */
+function hasConfigChanges(initialConfig: Record<string, string>, config: Record<string, string>) {
+  const keys = new Set([...Object.keys(initialConfig), ...Object.keys(config)]);
+
+  return [...keys].some((key) => (initialConfig[key] ?? "") !== (config[key] ?? ""));
+}
+
+export function DatabaseAwareSourceConnectorModal({
+  open,
+  onOpenChange,
+  editConnectorName,
+}: DatabaseAwareSourceModalProps) {
+  const [discardConfirmationOpen, setDiscardConfirmationOpen] = useState(false);
+  const bypassCloseGuardRef = useRef(false);
+  const {
+    databaseType,
+    step,
+    setStep,
+    config,
+    initialConfig,
+    databaseConnectionStatus,
+    showPreview,
+    setShowPreview,
+    confirmationOpen,
+    setConfirmationOpen,
+    sourceConnectorMutation,
+    updateSourceConnectorMutation,
+    profile,
+    steps,
+    activeStep,
+    stepCompletion,
+    isFormComplete,
+    databaseConnectionFieldsFilled,
+    databaseOptions: sourceDatabaseOptions,
+    updateConfig,
+    selectDatabase,
+    reset,
+    runConnectionTest,
+    handleNext,
+    handleCreate,
+  } = useDatabaseAwareSourceConnectorModal({ open, onOpenChange, editConnectorName });
+
+  const hasFormData = Boolean(databaseType) || Object.values(config).some((value) => value.trim());
+  const hasEditChanges = editConnectorName
+    ? hasConfigChanges(initialConfig, config)
+    : false;
+  const hasUnsavedChanges = editConnectorName ? hasEditChanges : hasFormData;
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (nextOpen || bypassCloseGuardRef.current) {
+      bypassCloseGuardRef.current = false;
+      onOpenChange(nextOpen);
+      return;
+    }
+
+    if (hasUnsavedChanges) {
+      setDiscardConfirmationOpen(true);
+      return;
+    }
+
+    onOpenChange(false);
+  };
+
+  const closeAndKeepForm = () => {
+    setDiscardConfirmationOpen(false);
+    bypassCloseGuardRef.current = true;
+    onOpenChange(false);
+  };
+
+  const clearAndCloseForm = () => {
+    reset();
+    setDiscardConfirmationOpen(false);
+    bypassCloseGuardRef.current = true;
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent
+        className="flex max-h-[92vh] flex-col overflow-hidden sm:max-w-[700px]"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => event.preventDefault()}
+      >
+        {discardConfirmationOpen ? (
+          <>
+            <DialogHeader>
+              <DialogTitle className="text-2xl">
+                {editConnectorName ? "Discard Changes?" : "Keep Your Progress?"}
+              </DialogTitle>
+            </DialogHeader>
+            <p className="text-muted-foreground text-base">
+              {editConnectorName
+                ? "This source has unsaved changes. Do you want to keep editing or discard them?"
+                : "This source form has unsaved information. Do you want to keep it for later or clear the entire form?"}
+            </p>
+            <DialogFooter className="mt-6">
+              <Button variant="outline" onClick={clearAndCloseForm}>
+                {editConnectorName ? "Discard Changes" : "Clear Form"}
+              </Button>
+              <Button className="bg-general-primary text-primary-foreground" onClick={closeAndKeepForm}>
+                {editConnectorName ? "Keep Editing" : "Keep Form"}
+              </Button>
+            </DialogFooter>
+          </>
+        ) : confirmationOpen ? (
+          <>
+            <DialogHeader>
+              <DialogTitle className="text-2xl">
+                {editConnectorName ? "Ready to Edit?" : "Ready to Create?"}
+              </DialogTitle>
+            </DialogHeader>
+            <p className="text-muted-foreground text-base">
+              {editConnectorName
+                ? "This action will update the source connector based on the information you’ve provided."
+                : "This action will create a new source connector based on the information you’ve provided."}
+            </p>
+            <DialogFooter className="mt-6">
+              <Button variant="outline" onClick={() => setConfirmationOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                className="bg-general-primary text-primary-foreground"
+                disabled={!isFormComplete || sourceConnectorMutation.isPending || updateSourceConnectorMutation.isPending}
+                onClick={() => void handleCreate()}
+              >
+                {sourceConnectorMutation.isPending || updateSourceConnectorMutation.isPending ? "Saving..." : editConnectorName ? "Save" : "Yes, Create Now"}
+              </Button>
+            </DialogFooter>
+          </>
+        ) : showPreview ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>Preview</DialogTitle>
+            </DialogHeader>
+            <SourceDraftPreview databaseType={databaseType} config={config} />
+            <DialogFooter className="mt-4 flex w-full justify-between sm:justify-between">
+              <Button variant="outline" onClick={() => setShowPreview(false)}>
+                Back
+              </Button>
+              <Button
+                className="bg-general-primary text-primary-foreground ml-auto min-w-24"
+                disabled={!isFormComplete}
+                onClick={() => setConfirmationOpen(true)}
+              >
+                {editConnectorName ? "Edit" : "Create Now"}
+              </Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+          <DialogTitle>{editConnectorName ? "Edit Source" : "Create New Source"}</DialogTitle>
+            </DialogHeader>
+
+            <SourceStepper
+              steps={steps}
+              currentStep={step}
+              completedSteps={stepCompletion}
+              onStepChange={setStep}
+            />
+
+            <div className="min-h-0 flex-1 overflow-y-auto py-4 pr-1">
+          {activeStep?.key === "identity" && (
+            <div className="space-y-4">
+              <DraftField label="Database Type" required tooltip="Select the source database type that CDC will read from.">
+                <SelectDropdown
+                  value={databaseType}
+                  onChange={selectDatabase}
+                  triggerProps={{ disabled: Boolean(editConnectorName) }}
+                  placeholder="Select source database type"
+                  options={sourceDatabaseOptions.map(({ icon, iconColor, ...option }) => ({
+                    ...option,
+                    icon: <OptionsIcon value={icon} color={iconColor} />,
+                  }))}
+                />
+              </DraftField>
+              <DraftInput
+                label="Connector Name"
+                value={config.name ?? ""}
+                onChange={(value) => updateConfig("name", value)}
+                readOnly={Boolean(editConnectorName)}
+                placeholder="e.g. postgres-source-orders"
+                tooltip="Unique name for the source connector shown in monitoring and connector actions."
+              />
+              <DraftInput
+                label="Task Max"
+                type="number"
+                value={config["tasks.max"] ?? ""}
+                onChange={(value) => updateConfig("tasks.max", value)}
+                placeholder="e.g. 1"
+                tooltip="Number of parallel tasks used by the connector. For most use cases, 1 is easier to monitor and sufficient."
+              />
+            </div>
+          )}
+
+          {activeStep?.key === "connection" &&
+          (databaseType === "POSTGRESQL" ||
+            databaseType === "MYSQL" ||
+            databaseType === "MARIADB" ||
+            databaseType === "SQLSERVER" ||
+            databaseType === "ORACLEDB") ? (
+            <div className="space-y-4">
+              <DatabaseConnectionStatusBanner
+                status={databaseConnectionStatus}
+                canRunTest={databaseConnectionFieldsFilled}
+                onRunTest={() => void runConnectionTest()}
+              />
+              {databaseType === "POSTGRESQL" ? (
+                <PostgreSqlConnectionStep
+                  config={config}
+                  onChange={updateConfig}
+                  readOnly={Boolean(editConnectorName)}
+                />
+              ) : databaseType === "SQLSERVER" ? (
+                <SqlServerConnectionStep config={config} onChange={updateConfig} />
+              ) : databaseType === "ORACLEDB" ? (
+                <OracleConnectionStep
+                  config={config}
+                  onChange={updateConfig}
+                  readOnly={Boolean(editConnectorName)}
+                />
+              ) : (
+                <MySqlConnectionStep
+                  config={config}
+                  onChange={updateConfig}
+                  databaseType={databaseType}
+                />
+              )}
+            </div>
+          ) : activeStep?.key === "connection" && profile ? (
+            <DynamicFields fields={profile.connectionFields} config={config} onChange={updateConfig} />
+          ) : null}
+
+          {activeStep?.key === "scope" && databaseType === "POSTGRESQL" ? (
+            <PostgreSqlScopeStep config={config} onChange={updateConfig} />
+          ) : activeStep?.key === "scope" &&
+            (databaseType === "MYSQL" || databaseType === "MARIADB") ? (
+            <MySqlScopeStep config={config} onChange={updateConfig} databaseType={databaseType} />
+          ) : activeStep?.key === "scope" && databaseType === "SQLSERVER" ? (
+            <SqlServerScopeStep config={config} onChange={updateConfig} />
+          ) : activeStep?.key === "scope" && databaseType === "ORACLEDB" ? (
+            <OracleScopeStep config={config} onChange={updateConfig} />
+          ) : activeStep?.key === "scope" && profile ? (
+            <DynamicFields fields={profile.scopeFields} config={config} onChange={updateConfig} />
+          ) : null}
+
+          {activeStep?.key === "capture" && databaseType === "POSTGRESQL" ? (
+            <PostgreSqlSnapshotStep
+              config={config}
+              onChange={updateConfig}
+              readOnly={Boolean(editConnectorName)}
+            />
+          ) : activeStep?.key === "capture" &&
+            (databaseType === "MYSQL" || databaseType === "MARIADB") ? (
+            <MySqlSnapshotStep config={config} onChange={updateConfig} databaseType={databaseType} />
+          ) : activeStep?.key === "capture" && databaseType === "SQLSERVER" ? (
+            <MySqlSnapshotStep config={config} onChange={updateConfig} databaseType={databaseType} />
+          ) : activeStep?.key === "capture" && databaseType === "ORACLEDB" ? (
+            <OracleSnapshotStep config={config} onChange={updateConfig} />
+          ) : activeStep?.key === "capture" && profile ? (
+            <DynamicFields fields={profile.captureFields} config={config} onChange={updateConfig} />
+          ) : null}
+
+            </div>
+
+            <DialogFooter className="flex w-full shrink-0 justify-between border-t pt-4 sm:justify-between">
+              <ResetFormPopover onReset={reset} />
+              <div className="flex gap-2">
+                <Button variant="outline" disabled={step === 1} onClick={() => setStep((value) => value - 1)}>
+                  Back
+                </Button>
+                <Button
+                  className="bg-general-primary text-primary-foreground"
+                  disabled={!editConnectorName && !stepCompletion[step - 1]}
+                  onClick={handleNext}
+                >
+                  {step === steps.length ? "Preview" : "Next"}
+                </Button>
+              </div>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PostgreSqlConnectionStep({
+  config,
+  onChange,
+  readOnly = false,
+}: {
+  config: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+  readOnly?: boolean;
+}) {
+  return (
+    <div className="space-y-4">
+      <DraftInput
+        label="Database Hostname"
+        value={config["database.hostname"] ?? ""}
+        onChange={(value) => onChange("database.hostname", value)}
+        placeholder="<SOURCE_DB_HOST>"
+        tooltip="Host or IP address of the source database that can be accessed by CDC/Kafka Connect."
+      />
+      <DraftInput
+        label="Database Port"
+        type="number"
+        value={config["database.port"] ?? ""}
+        onChange={(value) => onChange("database.port", value)}
+        placeholder="5432"
+        tooltip="Port used to connect to the source database."
+      />
+      <DraftInput
+        label="Database Username"
+        value={config["database.user"] ?? ""}
+        onChange={(value) => onChange("database.user", value)}
+        placeholder="cdc_user"
+        tooltip="Username used by the connector to read source changes. A dedicated CDC user is useful."
+      />
+      <DraftInput
+        label="Database Password"
+        type="password"
+        value={config["database.password"] ?? ""}
+        onChange={(value) => onChange("database.password", value)}
+        placeholder="<CDC_PASSWORD>"
+        tooltip="Password for the CDC database user."
+      />
+      <DraftInput
+        label="Database Name"
+        value={config["database.dbname"] ?? ""}
+        onChange={(value) => onChange("database.dbname", value)}
+        readOnly={readOnly}
+        placeholder="source_db"
+        tooltip="Database or service name used as the source context for CDC."
+      />
+    </div>
+  );
+}
+
+function MySqlConnectionStep({
+  config,
+  onChange,
+  databaseType,
+}: {
+  config: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+  databaseType: "MYSQL" | "MARIADB";
+}) {
+  const databasePlaceholder = databaseType === "MARIADB" ? "mariadb_cdc" : "inventory";
+  const showTooltips = databaseType === "MYSQL" || databaseType === "MARIADB";
+  const databaseIncludeTooltip = databaseType === "MARIADB"
+    ? "Database name(s) included in CDC for MariaDB. This is used as the database include list."
+    : "Database name(s) included in CDC for MySQL. This is used as the database include list.";
+
+  return (
+    <div className="space-y-4">
+      <DraftInput
+        label="Database Hostname"
+        value={config["database.hostname"] ?? ""}
+        onChange={(value) => onChange("database.hostname", value)}
+        placeholder="<SOURCE_DB_HOST>"
+        tooltip={showTooltips ? "Host or IP address of the source database that can be accessed by CDC/Kafka Connect." : undefined}
+      />
+      <DraftInput
+        label="Database Port"
+        type="number"
+        value={config["database.port"] ?? ""}
+        onChange={(value) => onChange("database.port", value)}
+        placeholder="3306"
+        tooltip={showTooltips ? "Port used to connect to the source database." : undefined}
+      />
+      <DraftInput
+        label="Database Username"
+        value={config["database.user"] ?? ""}
+        onChange={(value) => onChange("database.user", value)}
+        placeholder="cdc_user"
+        tooltip={showTooltips ? "Username used by the connector to read source changes. A dedicated CDC user is useful." : undefined}
+      />
+      <DraftInput
+        label="Database Password"
+        type="password"
+        value={config["database.password"] ?? ""}
+        onChange={(value) => onChange("database.password", value)}
+        placeholder="<CDC_PASSWORD>"
+        tooltip={showTooltips ? "Password for the CDC database user." : undefined}
+      />
+      <DraftInput
+        label="Database Include List"
+        value={config["database.include.list"] ?? ""}
+        onChange={(value) => onChange("database.include.list", value)}
+        placeholder={databasePlaceholder}
+        tooltip={showTooltips ? databaseIncludeTooltip : undefined}
+      />
+    </div>
+  );
+}
+
+function SqlServerConnectionStep({
+  config,
+  onChange,
+}: {
+  config: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+}) {
+  const [showExtraFields, setShowExtraFields] = useState(false);
+
+  return (
+    <div className="space-y-4">
+      <DraftInput
+        label="Database Hostname"
+        value={config["database.hostname"] ?? ""}
+        onChange={(value) => onChange("database.hostname", value)}
+        placeholder="<SOURCE_DB_HOST>"
+        tooltip="Host or IP address of the source database that can be accessed by CDC/Kafka Connect."
+      />
+      <DraftInput
+        label="Database Port"
+        type="number"
+        value={config["database.port"] ?? ""}
+        onChange={(value) => onChange("database.port", value)}
+        placeholder="1433"
+        tooltip="Port used to connect to the source database."
+      />
+      <DraftInput
+        label="Database Username"
+        value={config["database.user"] ?? ""}
+        onChange={(value) => onChange("database.user", value)}
+        placeholder="cdc_user"
+        tooltip="Username used by the connector to read source changes. A dedicated CDC user is useful."
+      />
+      <DraftInput
+        label="Database Password"
+        type="password"
+        value={config["database.password"] ?? ""}
+        onChange={(value) => onChange("database.password", value)}
+        placeholder="<CDC_PASSWORD>"
+        tooltip="Password for the CDC database user."
+      />
+      <DraftInput
+        label="Database Names"
+        value={config["database.names"] ?? ""}
+        onChange={(value) => onChange("database.names", value)}
+        placeholder="SalesDB"
+        tooltip="SQL Server database name(s) that contain CDC-enabled tables."
+      />
+      <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
+        <DraftField label="Database Encrypt" optional tooltip="Controls whether the SQL Server connection uses encryption. Use the default unless TLS is required by the environment.">
+          <SelectDropdown
+            value={config["database.encrypt"] ?? ""}
+            onChange={(value) => onChange("database.encrypt", value)}
+            placeholder="Select value"
+            options={[
+              { value: "false", label: "False" },
+              { value: "true", label: "True" },
+            ]}
+          />
+        </DraftField>
+      </ExtraFieldsSection>
+    </div>
+  );
+}
+
+function OracleConnectionStep({
+  config,
+  onChange,
+  readOnly = false,
+}: {
+  config: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+  readOnly?: boolean;
+}) {
+  return (
+    <div className="space-y-4">
+      <DraftInput
+        label="Database Hostname"
+        value={config["database.hostname"] ?? ""}
+        onChange={(value) => onChange("database.hostname", value)}
+        placeholder="<SOURCE_DB_HOST>"
+        tooltip="Host or IP address of the source database that can be accessed by CDC/Kafka Connect."
+      />
+      <DraftInput
+        label="Database Port"
+        type="number"
+        value={config["database.port"] ?? ""}
+        onChange={(value) => onChange("database.port", value)}
+        placeholder="1521"
+        tooltip="Port used to connect to the source database."
+      />
+      <DraftInput
+        label="Database Username"
+        value={config["database.user"] ?? ""}
+        onChange={(value) => onChange("database.user", value)}
+        placeholder="cdc_user"
+        tooltip="Username used by the connector to read source changes. A dedicated CDC user is useful."
+      />
+      <DraftInput
+        label="Database Password"
+        type="password"
+        value={config["database.password"] ?? ""}
+        onChange={(value) => onChange("database.password", value)}
+        placeholder="<CDC_PASSWORD>"
+        tooltip="Password for the CDC database user."
+      />
+      <DraftInput
+        label="CDB / Database Name"
+        value={config["database.dbname"] ?? ""}
+        onChange={(value) => onChange("database.dbname", value)}
+        readOnly={readOnly}
+        placeholder="XE"
+        tooltip="Oracle CDB/database name used by the connector. For PDB environments, also fill PDB Name."
+      />
+      <DraftInput
+        label="PDB Name"
+        value={config["database.pdb.name"] ?? ""}
+        onChange={(value) => onChange("database.pdb.name", value)}
+        readOnly={readOnly}
+        placeholder="XEPDB1"
+        tooltip="Oracle pluggable database name used by the source connector."
+      />
+    </div>
+  );
+}
+
+function PostgreSqlScopeStep({
+  config,
+  onChange,
+}: {
+  config: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+}) {
+  const [showExtraFields, setShowExtraFields] = useState(false);
+
+  return (
+    <div className="space-y-4">
+      <DraftInput
+        label="Schema Include List"
+        value={config["schema.include.list"] ?? ""}
+        onChange={(value) => onChange("schema.include.list", value)}
+        placeholder="public"
+        tooltip="Schema or owner scope included in CDC, if the database supports schemas."
+      />
+      <DraftInput
+        label="Table Include List"
+        value={config["table.include.list"] ?? ""}
+        onChange={(value) => onChange("table.include.list", value)}
+        placeholder="public.orders"
+        tooltip="List of source tables whose changes will be captured by CDC. One or multiple tables can be provided using the database-specific format."
+      />
+      <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
+        <DraftInput
+          label="Snapshot Include Collection List"
+          optional
+          value={config["snapshot.include.collection.list"] ?? ""}
+          onChange={(value) => onChange("snapshot.include.collection.list", value)}
+          placeholder="public.orders"
+          tooltip="Tables included in the initial snapshot. Usually follows Table Include List; use only when initial data loading needs to be restricted."
+        />
+      </ExtraFieldsSection>
+    </div>
+  );
+}
+
+function PostgreSqlSnapshotStep({
+  config,
+  onChange,
+  readOnly = false,
+}: {
+  config: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+  readOnly?: boolean;
+}) {
+  const [showExtraFields, setShowExtraFields] = useState(false);
+
+  return (
+    <div className="space-y-4">
+      <DraftField label="Snapshot Mode" required tooltip="Controls how the connector loads existing data when first created. Initial loads existing data then streams changes; Initial Only loads existing data only; Never/No Data skips existing data and reads new changes only.">
+        <SelectDropdown
+          value={config["snapshot.mode"] ?? ""}
+          onChange={(value) => onChange("snapshot.mode", value)}
+          placeholder="Select snapshot mode"
+          options={[
+            { value: "initial", label: "Initial" },
+            { value: "initial_only", label: "Initial Only" },
+            { value: "never", label: "Never / No Data" },
+          ]}
+        />
+      </DraftField>
+      <DraftInput
+        label="Publication Name"
+        value={config["publication.name"] ?? ""}
+        onChange={(value) => onChange("publication.name", value)}
+        readOnly={readOnly}
+        placeholder="dbz_publication"
+        tooltip="Publication name that contains the list of tables allowed for CDC. Only applies to PostgreSQL/Citus."
+      />
+      <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
+        <DraftInput
+          label="Slot Name"
+          optional
+          value={config["slot.name"] ?? ""}
+          onChange={(value) => onChange("slot.name", value)}
+          readOnly={readOnly}
+          placeholder="Auto-generated (e.g. cdc_slot_orders)"
+          tooltip="Replication slot name used to store CDC read position. Only applies to PostgreSQL/Citus."
+        />
+        <DraftField label="Plugin Name" optional tooltip="PostgreSQL logical decoding plugin used to read database changes. Usually pgoutput.">
+          <SelectDropdown
+            value={config["plugin.name"] ?? ""}
+            onChange={(value) => onChange("plugin.name", value)}
+            triggerProps={{ disabled: readOnly }}
+            placeholder="Select plugin"
+            options={[{ value: "pgoutput", label: "pgoutput" }]}
+          />
+        </DraftField>
+        <DraftField label="Tombstones On Delete" optional tooltip="Controls whether delete events are followed by an extra null/tombstone message in Kafka. Use true mainly for compacted topics or downstream systems that need tombstones.">
+          <SelectDropdown
+            value={config["tombstones.on.delete"] ?? ""}
+            onChange={(value) => onChange("tombstones.on.delete", value)}
+            placeholder="Select value"
+            options={[
+              { value: "false", label: "False" },
+              { value: "true", label: "True" },
+            ]}
+          />
+        </DraftField>
+      </ExtraFieldsSection>
+    </div>
+  );
+}
+
+function MySqlScopeStep({
+  config,
+  onChange,
+  databaseType,
+}: {
+  config: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+  databaseType: "MYSQL" | "MARIADB";
+}) {
+  const [showExtraFields, setShowExtraFields] = useState(false);
+  const tablePlaceholder = databaseType === "MARIADB" ? "mariadb_cdc.orders" : "inventory.orders";
+  const showTooltips = databaseType === "MYSQL" || databaseType === "MARIADB";
+
+  return (
+    <div className="space-y-4">
+      <DraftInput
+        label="Table Include List"
+        value={config["table.include.list"] ?? ""}
+        onChange={(value) => onChange("table.include.list", value)}
+        placeholder={tablePlaceholder}
+        tooltip={showTooltips ? "List of source tables whose changes will be captured by CDC. One or multiple tables can be provided using the database-specific format." : undefined}
+      />
+      <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
+        <DraftInput
+          label="Snapshot Include Collection List"
+          optional
+          value={config["snapshot.include.collection.list"] ?? ""}
+          onChange={(value) => onChange("snapshot.include.collection.list", value)}
+          placeholder={tablePlaceholder}
+          tooltip={showTooltips ? "Tables included in the initial snapshot. Usually follows Table Include List; use only when initial data loading needs to be restricted." : undefined}
+        />
+      </ExtraFieldsSection>
+    </div>
+  );
+}
+
+function SqlServerScopeStep({
+  config,
+  onChange,
+}: {
+  config: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+}) {
+  const [showExtraFields, setShowExtraFields] = useState(false);
+
+  return (
+    <div className="space-y-4">
+      <DraftInput
+        label="Schema Include List"
+        value={config["schema.include.list"] ?? ""}
+        onChange={(value) => onChange("schema.include.list", value)}
+        placeholder="dbo"
+        tooltip="Schema or owner scope included in CDC, if the database supports schemas."
+      />
+      <DraftInput
+        label="Table Include List"
+        value={config["table.include.list"] ?? ""}
+        onChange={(value) => onChange("table.include.list", value)}
+        placeholder="SalesDB.dbo.orders"
+        tooltip="List of source tables whose changes will be captured by CDC. One or multiple tables can be provided using the database-specific format."
+      />
+      <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
+        <DraftInput
+          label="Snapshot Include Collection List"
+          optional
+          value={config["snapshot.include.collection.list"] ?? ""}
+          onChange={(value) => onChange("snapshot.include.collection.list", value)}
+          placeholder="SalesDB.dbo.orders"
+          tooltip="Tables included in the initial snapshot. Usually follows Table Include List; use only when initial data loading needs to be restricted."
+        />
+      </ExtraFieldsSection>
+    </div>
+  );
+}
+
+function OracleScopeStep({
+  config,
+  onChange,
+}: {
+  config: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+}) {
+  const [showExtraFields, setShowExtraFields] = useState(false);
+
+  return (
+    <div className="space-y-4">
+      <DraftInput
+        label="Schema Include List"
+        value={config["schema.include.list"] ?? ""}
+        onChange={(value) => onChange("schema.include.list", value)}
+        placeholder="SOURCE_CDC"
+        tooltip="Schema or owner scope included in CDC, if the database supports schemas."
+      />
+      <DraftInput
+        label="Table Include List"
+        value={config["table.include.list"] ?? ""}
+        onChange={(value) => onChange("table.include.list", value)}
+        placeholder="SOURCE_CDC.ORDERS"
+        tooltip="List of source tables whose changes will be captured by CDC. One or multiple tables can be provided using the database-specific format."
+      />
+      <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
+        <DraftInput
+          label="Snapshot Include Collection List"
+          optional
+          value={config["snapshot.include.collection.list"] ?? ""}
+          onChange={(value) => onChange("snapshot.include.collection.list", value)}
+          placeholder="SOURCE_CDC.ORDERS"
+          tooltip="Tables included in the initial snapshot. Usually follows Table Include List; use only when initial data loading needs to be restricted."
+        />
+      </ExtraFieldsSection>
+    </div>
+  );
+}
+
+function MySqlSnapshotStep({
+  config,
+  onChange,
+  databaseType,
+}: {
+  config: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+  databaseType: "MYSQL" | "MARIADB" | "SQLSERVER";
+}) {
+  const [showExtraFields, setShowExtraFields] = useState(false);
+  const showTooltips = databaseType === "MYSQL" || databaseType === "MARIADB" || databaseType === "SQLSERVER";
+
+  return (
+    <div className="space-y-4">
+      <DraftField label="Snapshot Mode" required tooltip={showTooltips ? "Controls how the connector loads existing data when first created. Initial loads existing data then streams changes; Initial Only loads existing data only; Never/No Data skips existing data and reads new changes only." : undefined}>
+        <SelectDropdown
+          value={config["snapshot.mode"] ?? ""}
+          onChange={(value) => onChange("snapshot.mode", value)}
+          placeholder="Select snapshot mode"
+          options={[
+            { value: "initial", label: "Initial" },
+            { value: "initial_only", label: "Initial Only" },
+            { value: "never", label: "Never / No Data" },
+          ]}
+        />
+      </DraftField>
+      <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
+        <DraftField label="Tombstones On Delete" optional tooltip={showTooltips ? "Controls whether delete events are followed by an extra null/tombstone message in Kafka. Use true mainly for compacted topics or downstream systems that need tombstones." : undefined}>
+          <SelectDropdown
+            value={config["tombstones.on.delete"] ?? ""}
+            onChange={(value) => onChange("tombstones.on.delete", value)}
+            placeholder="Select value"
+            options={[
+              { value: "false", label: "False" },
+              { value: "true", label: "True" },
+            ]}
+          />
+        </DraftField>
+      </ExtraFieldsSection>
+    </div>
+  );
+}
+
+function OracleSnapshotStep({
+  config,
+  onChange,
+}: {
+  config: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+}) {
+  const [showExtraFields, setShowExtraFields] = useState(false);
+
+  return (
+    <div className="space-y-4">
+      <DraftField label="Snapshot Mode" required tooltip="Controls how the connector loads existing data when first created. Initial loads existing data then streams changes; Initial Only loads existing data only; Never/No Data skips existing data and reads new changes only.">
+        <SelectDropdown
+          value={config["snapshot.mode"] ?? ""}
+          onChange={(value) => onChange("snapshot.mode", value)}
+          placeholder="Select snapshot mode"
+          options={[
+            { value: "initial", label: "Initial" },
+            { value: "initial_only", label: "Initial Only" },
+            { value: "never", label: "Never / No Data" },
+          ]}
+        />
+      </DraftField>
+      <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
+        <DraftField label="Tombstones On Delete" optional tooltip="Controls whether delete events are followed by an extra null/tombstone message in Kafka. Use true mainly for compacted topics or downstream systems that need tombstones.">
+          <SelectDropdown
+            value={config["tombstones.on.delete"] ?? ""}
+            onChange={(value) => onChange("tombstones.on.delete", value)}
+            placeholder="Select value"
+            options={[
+              { value: "false", label: "False" },
+              { value: "true", label: "True" },
+            ]}
+          />
+        </DraftField>
+        <DraftField label="Decimal Handling Mode" optional tooltip="Controls how Oracle NUMBER/decimal values are represented in Kafka.">
+          <SelectDropdown
+            value={config["decimal.handling.mode"] ?? ""}
+            onChange={(value) => onChange("decimal.handling.mode", value)}
+            placeholder="Select handling mode"
+            options={[
+              { value: "precise", label: "Precise" },
+              { value: "double", label: "Double" },
+              { value: "string", label: "String" },
+            ]}
+          />
+        </DraftField>
+      </ExtraFieldsSection>
+    </div>
+  );
+}
+
+function SourceDraftPreview({
+  databaseType,
+  config,
+}: {
+  databaseType: SourceDatabaseType | "";
+  config: Record<string, string>;
+}) {
+  const previewItems = [
+    ["Database Type", DATABASE_PROFILES[databaseType as SourceDatabaseType]?.label ?? "-"],
+    ["Connector Name", config.name],
+    ["Connector Class", config["connector.class"]],
+    ["Task Max", config["tasks.max"]],
+    ["Database Hostname", config["database.hostname"]],
+    ["Database Port", config["database.port"]],
+    ["Database Username", config["database.user"]],
+    ["Database Password", config["database.password"] ? "••••••••••••" : ""],
+    ["Database Name", config["database.dbname"]],
+    ["Schema Include List", config["schema.include.list"]],
+    ["Table Include List", config["table.include.list"]],
+    ["Snapshot Mode", config["snapshot.mode"]],
+    ["Publication Name", config["publication.name"]],
+  ] as const;
+
+  return (
+    <div className="divide-border max-h-[62vh] divide-y overflow-y-auto py-2">
+      <section className="space-y-3 py-5 first:pt-2">
+        <h3 className="text-foreground text-sm font-semibold">Source Connector Configuration</h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {previewItems.map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <p className="text-muted-foreground text-xs">{label}</p>
+              <p className="text-foreground truncate pt-1 text-sm font-medium">{value || "-"}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function DatabaseConnectionStatusBanner({
+  status,
+  canRunTest,
+  onRunTest,
+}: {
+  status: TDatabaseConnectionStatus;
+  canRunTest: boolean;
+  onRunTest: () => void;
+}) {
+  if (status === "connected") {
+    return (
+      <div className="flex items-center gap-4 rounded-lg border border-teal-400 bg-teal-50/70 px-4 py-4">
+        <CircleCheck className="h-6 w-6 shrink-0 text-teal-500" />
+        <div>
+          <p className="text-foreground text-sm font-semibold">Database Connected</p>
+          <p className="text-muted-foreground text-sm">
+            The database connection is active and responding normally
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (status === "failed") {
+    return (
+      <div className="flex items-center justify-between rounded-lg border border-red-400 bg-red-50/70 px-4 py-3">
+        <div className="flex items-center gap-3">
+          <AlertTriangle className="h-5 w-5 shrink-0 text-red-500" />
+          <div>
+            <p className="text-foreground text-sm font-semibold">Database Connection Failed</p>
+            <p className="text-muted-foreground text-xs">
+              Check the host, port, database, username, and password, then run the test again
+            </p>
+          </div>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="shrink-0 text-xs"
+          disabled={!canRunTest}
+          onClick={onRunTest}
+        >
+          Run Test
+        </Button>
+      </div>
+    );
+  }
+
+  const isTesting = status === "testing";
+
+  return (
+    <div className="flex items-center justify-between rounded-lg border border-blue-400 bg-blue-50/60 px-4 py-3">
+      <div className="flex items-center gap-3">
+        <Link2 className="h-5 w-5 shrink-0 text-blue-500" />
+        <div>
+          <p className="text-foreground text-sm font-semibold">Database Connection Test</p>
+          <p className="text-muted-foreground text-xs">
+            Run a connection test to ensure the database is reachable
+          </p>
+        </div>
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        className="shrink-0 text-xs"
+        disabled={!canRunTest || isTesting}
+        onClick={onRunTest}
+      >
+        {isTesting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+        {isTesting ? "Testing..." : "Run Test"}
+      </Button>
+    </div>
+  );
+}
+
+function ExtraFieldsSection({
+  open,
+  onOpenChange,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-lg border p-4">
+      <button
+        type="button"
+        className="flex w-full items-center justify-between text-left text-sm font-medium"
+        onClick={() => onOpenChange(!open)}
+      >
+        Additional fields
+        {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+      </button>
+      {open && <div className="mt-4 space-y-4 border-t pt-4">{children}</div>}
+    </section>
+  );
+}
+
+
+function DynamicFields({
+  fields,
+  config,
+  onChange,
+}: {
+  fields: SourceField[];
+  config: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+}) {
+  return (
+    <div className="space-y-4">
+      {fields.map((field) => (
+        <DraftInput
+          key={field.key}
+          label={field.label}
+          type={field.type}
+          value={config[field.key] ?? ""}
+          onChange={(value) => onChange(field.key, value)}
+          placeholder={field.placeholder}
+        />
+      ))}
+    </div>
+  );
+}
+
+function DraftInput({
+  label,
+  value,
+  onChange,
+  placeholder,
+  type = "text",
+  optional = false,
+  tooltip,
+  readOnly = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  type?: SourceField["type"];
+  optional?: boolean;
+  tooltip?: string;
+  readOnly?: boolean;
+}) {
+  const isPassword = type === "password";
+  const [showPassword, setShowPassword] = useState(false);
+
+  return (
+    <DraftField label={label} required={!optional} optional={optional} tooltip={tooltip}>
+      <div className="relative">
+        <Input
+          type={isPassword && showPassword ? "text" : type}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          readOnly={readOnly}
+          className={cn(
+            isPassword && "pr-10",
+            readOnly && "cursor-not-allowed bg-muted/50 text-muted-foreground"
+          )}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
+            onClick={() => setShowPassword((isVisible) => !isVisible)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        )}
+      </div>
+    </DraftField>
+  );
+}
+
+function DraftField({
+  label,
+  required,
+  optional,
+  tooltip,
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  optional?: boolean;
+  tooltip?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="block space-y-2">
+      <span className="flex items-center gap-1.5 text-sm font-medium">
+        {label} {required && <span className="text-red-500">*</span>}
+        {optional && <span className="text-muted-foreground ml-1 text-xs">(Optional)</span>}
+        {tooltip && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  className="text-muted-foreground hover:text-foreground inline-flex"
+                  aria-label={`More information about ${label}`}
+                >
+                  <Info className="size-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="bg-general-background">{tooltip}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+
+function SourceStepper({
+  steps,
+  currentStep,
+  completedSteps,
+  onStepChange,
+}: {
+  steps: SourceStep[];
+  currentStep: number;
+  completedSteps: boolean[];
+  onStepChange: (step: number) => void;
+}) {
+  const progressWidth = `${((currentStep - 1) / Math.max(steps.length - 1, 1)) * 80}%`;
+
+  return (
+    <div className="relative mt-2 mb-6 flex items-start overflow-hidden py-2">
+      <div className="bg-muted absolute top-5 left-[10%] h-0.5 w-[80%]" />
+      <div
+        className="absolute top-5 left-[10%] h-0.5 bg-red-500 transition-all duration-300"
+        style={{ width: progressWidth }}
+      />
+      {steps.map((step, index) => {
+        const stepNumber = index + 1;
+        const completed = completedSteps[index] && completedSteps.slice(0, index).every(Boolean);
+        const tooltip = SOURCE_STEPPER_TOOLTIPS[step.key];
+        const content = (
+          <button
+            type="button"
+            disabled={!completed}
+            onClick={() => onStepChange(stepNumber)}
+            className="flex w-full min-w-0 cursor-pointer flex-col items-center gap-2 rounded-md text-center outline-none transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:opacity-100 focus-visible:ring-2 focus-visible:ring-red-500"
+            aria-current={stepNumber === currentStep ? "step" : undefined}
+          >
+            <span
+              className={cn(
+                "flex h-6 w-6 items-center justify-center rounded-full transition-colors",
+                completed
+                  ? "border-2 border-red-500 bg-background text-red-500"
+                  : stepNumber === currentStep
+                    ? "border-2 border-red-500 bg-background"
+                    : "bg-muted"
+              )}
+            >
+              {completed && <Check className="h-3.5 w-3.5" />}
+            </span>
+            <span
+              className={cn(
+                "text-[10px] leading-[1.15] whitespace-pre-wrap",
+                stepNumber === currentStep ? "font-semibold text-foreground" : "text-muted-foreground/60"
+              )}
+            >
+              {step.label}
+            </span>
+          </button>
+        );
+
+        return (
+          <div key={step.key} className="relative z-10 flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
+            {tooltip ? (
+              <TooltipProvider delayDuration={150}>
+                <Tooltip>
+                  <TooltipTrigger asChild>{content}</TooltipTrigger>
+                  <TooltipContent side="right" className="bg-general-background max-w-3xl text-sm leading-relaxed">
+                    {tooltip}
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            ) : (
+              content
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

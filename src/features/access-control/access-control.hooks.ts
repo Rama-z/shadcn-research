@@ -32,6 +32,20 @@ export const accessControlKeys = {
   profile: () => [...accessControlKeys.all, "profile"] as const,
 };
 
+function getErrorMessage(error: unknown, fallback: string) {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    typeof error.message === "string" &&
+    error.message.trim()
+  ) {
+    return error.message;
+  }
+
+  return fallback;
+}
+
 export function useGroupedFeatures() {
   return useQuery({
     queryKey: accessControlKeys.features(),
@@ -90,6 +104,9 @@ export function useRoleMutations() {
       toast.success("Role deleted");
       invalidate();
     },
+    onError: (error) => {
+      toast.error(getErrorMessage(error, "Failed to delete role"));
+    },
   });
 
   const toggleStatus = useMutation({
@@ -97,6 +114,9 @@ export function useRoleMutations() {
     onSuccess: () => {
       toast.success("Role status updated");
       invalidate();
+    },
+    onError: (error) => {
+      toast.error(getErrorMessage(error, "Failed to update role status"));
     },
   });
 

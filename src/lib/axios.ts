@@ -177,7 +177,10 @@ export function createAxios(baseURL: string): AxiosInstance {
       const customError = {
         ...error,
         message:
-          error.response?.data?.message || error.message || "An unexpected error occurred",
+          error.response?.data?.error?.message ||
+          error.response?.data?.message ||
+          error.message ||
+          "An unexpected error occurred",
         statusCode: error.response?.status || error.statusCode || 500,
         errors: error.response?.data?.errors,
       };

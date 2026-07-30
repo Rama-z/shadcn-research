@@ -1,5 +1,18 @@
 import { useEffect, useState } from "react";
-import { ListFilter, Search, Settings, CircleX, SearchX, Folder, Loader2 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import {
+  ListFilter,
+  Search,
+  Settings,
+  CircleX,
+  SearchX,
+  Folder,
+  Loader2,
+  MoreHorizontal,
+  Pause,
+  Play,
+  RefreshCw,
+} from "lucide-react";
 
 import { cn } from "@/lib";
 import { Badge } from "@/components/ui/badge";
@@ -116,10 +129,66 @@ export function EstablishedTable<D>({
   function renderCellValue(row: D, col: TTableColumn<D>) {
     const value = row[col.key as keyof D];
 
+    if (col.render) {
+      return col.render(row);
+    }
+
     if (col.cellVariant === "completionBar") {
       const numericValue = Number(value);
 
       return Number.isFinite(numericValue) ? <CompletionBar value={numericValue} /> : "-";
+    }
+
+    if (col.cellVariant === "connectorLink") {
+      const connectorName = String(value ?? "-");
+      const detailPath =
+        col.key === "sourceConnectorName" ? "/cdc-connector/source" : "/cdc-connector/destination";
+
+      if (connectorName === "-") {
+        return connectorName;
+      }
+
+      return detailPath === "/cdc-connector/source" ? (
+        <Link
+          to="/cdc-connector/source"
+          search={{ connector: connectorName }}
+          className="text-blue-500 hover:text-blue-600 hover:underline"
+        >
+          {connectorName}
+        </Link>
+      ) : (
+        <Link
+          to="/cdc-connector/destination"
+          search={{ connector: connectorName }}
+          className="text-blue-500 hover:text-blue-600 hover:underline"
+        >
+          {connectorName}
+        </Link>
+      );
+    }
+
+    if (col.cellVariant === "connectorStatus") {
+      const status = String(value ?? "");
+      const isRunning = status.toLowerCase() === "running";
+      const isPaused = status.toLowerCase() === "paused";
+
+      return (
+        <span
+          className={cn(
+            "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-white",
+            isRunning && "bg-teal-600",
+            isPaused && "bg-red-500",
+            !isRunning && !isPaused && "bg-muted-foreground"
+          )}
+        >
+          {isRunning ? <Play className="h-3 w-3 fill-current" /> : <Pause className="h-3 w-3" />}
+          {status || "-"}
+        </span>
+      );
+    }
+
+    if (col.cellVariant === "connectorAction") {
+      return <MoreHorizontal className="text-muted-foreground h-5 w-5" />;
     }
 
     if (col.format === "date") {
@@ -157,6 +226,18 @@ export function EstablishedTable<D>({
           <Search className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2" />
         </div>
         <div className="flex items-center gap-2">
+          {props.onRefresh && (
+            <Components.Button
+              variant="outline"
+              size="icon"
+              onClick={props.onRefresh}
+              disabled={props.isRefreshing}
+              aria-label="Refresh table data"
+              title="Refresh data"
+            >
+              <RefreshCw className={cn("h-4 w-4", { "animate-spin": props.isRefreshing })} />
+            </Components.Button>
+          )}
           <Components.Button
             variant="outline"
             size="default"
@@ -243,7 +324,11 @@ export function EstablishedTable<D>({
           <Components.TableBody>
             {isLoading ? (
               <Components.TableRow>
-                <Components.TableCell colSpan={visibleColumns?.length} className="h-80 text-center">
+                <Components.TableCell
+                  colSpan={visibleColumns?.length}
+                  className="text-center"
+                  style={{ height: `${props.rowsPerPage * 48.05}px` }}
+                >
                   <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-3 px-6 text-sm">
                     <Loader2 className="text-general-foreground h-6 w-6 animate-spin" />
                     <span>Loading data...</span>

@@ -1,5 +1,5 @@
 import {
-  ACCESS_CONTROL_SUPERUSER_USERNAMES,
+  ACCESS_CONTROL_SUPERUSER_ROLES,
   findLocalProjectFeature,
   getLocalReadFeaturesByPath,
   normalizeFeatureKey,
@@ -315,7 +315,7 @@ export const getSidebarMenuGroups = (): SidebarMenuGroup[] => getStoredUser()?.f
 export const getAuthToken = (): string | null => getStoredAuth()?.token ?? null;
 
 export const isAccessControlSuperuser = (user?: AuthUser | null) =>
-  Boolean(user?.username && ACCESS_CONTROL_SUPERUSER_USERNAMES.includes(user.username));
+  Boolean(user?.role && ACCESS_CONTROL_SUPERUSER_ROLES.includes(user.role));
 
 export const hasFeature = (featureKey: string, user: AuthUser | null = getStoredUser()) => {
   if (isAccessControlSuperuser(user)) {

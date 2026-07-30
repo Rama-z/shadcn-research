@@ -1,6 +1,6 @@
 import type { LocalFeature } from "./access-control.types";
 
-export const ACCESS_CONTROL_SUPERUSER_USERNAMES = ["zanuar.bagus"];
+export const ACCESS_CONTROL_SUPERUSER_ROLES = ["Key User"];
 
 export const LOCAL_PROJECT_FEATURES: LocalFeature[] = [
   {
@@ -238,8 +238,10 @@ export const normalizeFeatureIdentifier = (value?: string | null) =>
     .trim()
     .toLowerCase()
     .replace(/_/g, " ")
-    .replace(/^(create|read|update|delete)\s+/i, "")
     .replace(/\s+/g, " ");
+
+const normalizeFeatureSubject = (value?: string | null) =>
+  normalizeFeatureIdentifier(value).replace(/^(create|read|update|delete)\s+/i, "");
 
 export const normalizeFeatureKey = (value?: string | null) =>
   (value ?? "")
@@ -256,18 +258,33 @@ export const findLocalProjectFeature = (feature: {
   const candidateKeys = [feature.featureKey, feature.name].filter(Boolean);
   const candidateNames = [feature.featureName, feature.name].filter(Boolean);
 
-  return LOCAL_PROJECT_FEATURES.find((localFeature) => {
-    const keyMatches = candidateKeys.some(
-      (candidate) => normalizeFeatureKey(candidate) === localFeature.featureKey
-    );
-    const nameMatches = candidateNames.some(
-      (candidate) =>
-        normalizeFeatureIdentifier(candidate) ===
-        normalizeFeatureIdentifier(localFeature.featureName)
-    );
+  const keyMatch = LOCAL_PROJECT_FEATURES.find((localFeature) =>
+    candidateKeys.some((candidate) => normalizeFeatureKey(candidate) === localFeature.featureKey)
+  );
 
-    return keyMatches || nameMatches;
-  });
+  if (keyMatch) {
+    return keyMatch;
+  }
+
+  const exactNameMatch = LOCAL_PROJECT_FEATURES.find((localFeature) =>
+    candidateNames.some(
+      (candidate) =>
+        normalizeFeatureIdentifier(candidate) === normalizeFeatureIdentifier(localFeature.featureName)
+    )
+  );
+
+  if (exactNameMatch) {
+    return exactNameMatch;
+  }
+
+  const subjectMatches = LOCAL_PROJECT_FEATURES.filter((localFeature) =>
+    candidateNames.some(
+      (candidate) =>
+        normalizeFeatureSubject(candidate) === normalizeFeatureSubject(localFeature.featureName)
+    )
+  );
+
+  return subjectMatches.length === 1 ? subjectMatches[0] : undefined;
 };
 
 export const getLocalReadFeaturesByPath = (path: string) => {

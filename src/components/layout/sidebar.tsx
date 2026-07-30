@@ -12,7 +12,6 @@ import {
   Shield,
   User,
   LayoutDashboard,
-  CircleDot,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getStoredAuth, hasFeature, setStoredAuth } from "@/lib/auth";
@@ -61,18 +60,6 @@ const menuSections = [
         href: "/cdc-connector",
         icon: Database,
         requiredFeatures: ["READ_CDC_CONNECTOR"],
-      },
-      {
-        name: "Source",
-        href: "/cdc-connector/source",
-        icon: CircleDot,
-        requiredFeatures: ["READ_CDC_SOURCE"],
-      },
-      {
-        name: "Destination",
-        href: "/cdc-connector/destination",
-        icon: CircleDot,
-        requiredFeatures: ["READ_CDC_DESTINATION"],
       },
       {
         name: "Guidelines",

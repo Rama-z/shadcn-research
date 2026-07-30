@@ -22,9 +22,11 @@ export type TTimelinessData = {
   vendor: string;
   category: string;
   neType: string;
+  createdTime: number;
   startTime: number;
   endTime: number;
   processingTime: number;
+  endToEndTime: number;
 };
 
 export type TValidityData = {
@@ -97,6 +99,17 @@ export type TCmZteData = {
   gbtsSiteManager: string;
   gbssFunction: string;
   ggsmCell: string;
+};
+
+export type TCdcConnectorData = {
+  id: number;
+  source: string;
+  sourceConnectorName: string;
+  destinationType: string;
+  destinationConnectorName: string;
+  topicKafka: string;
+  status: string;
+  action: string;
 };
 
 export type TDashboardData = Record<string, unknown>;

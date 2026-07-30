@@ -57,7 +57,11 @@ export function ConfigurationManagement() {
     emptyFilter: Shared.EMPTY_CONFIGURATION_MANAGEMENT_FILTERS,
   });
 
-  const { data: cmZteData, isFetching } = useCmZteFetcher({
+  const {
+    data: cmZteData,
+    isFetching,
+    refetch,
+  } = useCmZteFetcher({
     params: tableProps?.queryParams,
   });
 
@@ -68,6 +72,8 @@ export function ConfigurationManagement() {
       {...tableProps}
       data={fullData as TCmZteData[]}
       isLoading={isFetching}
+      onRefresh={() => void refetch()}
+      isRefreshing={isFetching}
       totalPages={cmZteData?.data?.totalPages as number}
       totalData={cmZteData?.data?.totalElements as number}
       columns={Shared.ReferenceCmZteColumns}

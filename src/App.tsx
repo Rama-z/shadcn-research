@@ -99,7 +99,12 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthGate />
-      <Toaster theme={currentTheme} position="bottom-right" richColors />
+      <Toaster
+        theme={currentTheme}
+        position="bottom-right"
+        richColors
+        className="pointer-events-auto z-[1000000000]"
+      />
     </QueryClientProvider>
   );
 }

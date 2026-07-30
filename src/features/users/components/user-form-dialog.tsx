@@ -95,18 +95,24 @@ export function UserFormDialog({ open, user, onOpenChange }: UserFormDialogProps
 
   const isPending = mutations.create.isPending || mutations.update.isPending;
   const roleNumber = Number(selectedRoleId);
+  const isLocalLogin = loginMethod === "LOCAL";
+  const passwordValue = password.trim();
+  const isPasswordValid = passwordErrors.length === 0;
+  const canSubmitPassword =
+    !isLocalLogin ||
+    (isEdit ? !passwordValue || isPasswordValid : Boolean(passwordValue) && isPasswordValid);
   const canSubmit =
     fullName.trim() &&
     username.trim() &&
     Number.isFinite(roleNumber) &&
     roleNumber > 0 &&
-    (isEdit || loginMethod === "LDAP" || (password.trim() && passwordErrors.length === 0));
+    canSubmitPassword;
 
   const handleSubmit = async () => {
     const payload: UserRequest = {
       fullName: fullName.trim(),
       username: username.trim(),
-      password: password.trim() || undefined,
+      password: isLocalLogin && passwordValue ? passwordValue : undefined,
       role: roleNumber,
       email: email.trim() || undefined,
       phone: phone.trim() || undefined,
@@ -187,15 +193,16 @@ export function UserFormDialog({ open, user, onOpenChange }: UserFormDialogProps
               disabled={isEdit}
             />
           </div>
-          {!isEdit && loginMethod === "LOCAL" && (
+          {isLocalLogin && (
             <div className="grid gap-2 md:col-span-2">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password">Password{isEdit ? " (optional)" : ""}</Label>
               <div className="relative max-w-md">
                 <Input
                   id="password"
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
+                  placeholder={isEdit ? "Leave blank to keep current password" : undefined}
                   className="pr-10"
                 />
                 <button
@@ -208,17 +215,24 @@ export function UserFormDialog({ open, user, onOpenChange }: UserFormDialogProps
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
-              <div className="text-muted-foreground grid gap-1 text-xs">
-                {PASSWORD_RULES.map((rule) => {
-                  const isValid = rule.test(password);
+              {isEdit && !passwordValue && (
+                <p className="text-muted-foreground text-xs">
+                  Leave blank if you do not want to change this user's password.
+                </p>
+              )}
+              {(!isEdit || passwordValue) && (
+                <div className="text-muted-foreground grid gap-1 text-xs">
+                  {PASSWORD_RULES.map((rule) => {
+                    const isValid = rule.test(password);
 
-                  return (
-                    <p key={rule.label} className={isValid ? "text-emerald-600" : undefined}>
-                      {isValid ? "✓" : "•"} {rule.label}
-                    </p>
-                  );
-                })}
-              </div>
+                    return (
+                      <p key={rule.label} className={isValid ? "text-emerald-600" : undefined}>
+                        {isValid ? "✓" : "•"} {rule.label}
+                      </p>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
           <div className="grid gap-2">

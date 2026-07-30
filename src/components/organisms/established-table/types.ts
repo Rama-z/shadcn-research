@@ -29,6 +29,8 @@ export type TEstablishedTableProps<D> = {
   showTableOptions?: boolean;
   data: D[];
   isLoading?: boolean;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
   handleSort: (key: string) => void;
   sort?: { key: string; dir: "asc" | "desc" | null };
   searchQuery?: string;

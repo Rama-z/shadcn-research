@@ -3,6 +3,7 @@ import {
   T4GData,
   T5GData,
   TCmZteData,
+  TCdcConnectorData,
   TCompletenessData,
   TTimelinessData,
   TValidityData,
@@ -71,9 +72,11 @@ export const DataQualityTimelinessColumn: TTableColumn<TTimelinessData>[] = [
   { key: "vendor", label: "Vendor" },
   { key: "category", label: "Category" },
   { key: "neType", label: "NE Type" },
+  { key: "createdTime", label: "Created Time", format: "date" },
   { key: "startTime", label: "Start Time", format: "date" },
   { key: "endTime", label: "End Time", format: "date" },
   { key: "processingTime", label: "Processing Time", format: "duration" },
+  { key: "endToEndTime", label: "End-to-End Time", format: "duration" },
 ];
 
 export const DataQualityValidityColumn: TTableColumn<TValidityData>[] = [
@@ -101,4 +104,18 @@ export const DataQualityCompletenessColumn: TTableColumn<TCompletenessData>[] = 
   { key: "count", label: "Count" },
   { key: "expectedCount", label: "Expected Count" },
   { key: "result", label: "Completeness(%)", cellVariant: "completionBar" },
+];
+
+export const CdcConnectorColumn: TTableColumn<TCdcConnectorData>[] = [
+  { key: "source", label: "Source" },
+  { key: "sourceConnectorName", label: "Connector Source Name", cellVariant: "connectorLink" },
+  { key: "destinationType", label: "Destination Type" },
+  {
+    key: "destinationConnectorName",
+    label: "Connector Destination Name",
+    cellVariant: "connectorLink",
+  },
+  { key: "topicKafka", label: "Topic Kafka", className: "min-w-[280px]" },
+  { key: "status", label: "Connector Status", cellVariant: "connectorStatus" },
+  { key: "action", label: "Action", cellVariant: "connectorAction", sortable: false },
 ];

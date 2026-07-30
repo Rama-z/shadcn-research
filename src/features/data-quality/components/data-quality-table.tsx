@@ -1,4 +1,6 @@
+import { Info } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { TCompletenessData, TTimelinessData, TValidityData } from "@/types";
 
 import { useDataQualityHooks } from "../data-quality.hooks";
@@ -17,6 +19,12 @@ import {
 
 import { RangePickers } from "@/components/composite/range-picker";
 
+const tabTooltips = {
+  completeness: "Measures whether all expected data has been successfully received.",
+  timeliness: "Measures whether data is delivered within the expected time window.",
+  validity: "Measures whether data complies with predefined validation and business rules.",
+} as const;
+
 // ─── Main component ─────────────────────────────────
 export function DataQualityTable() {
   const {
@@ -29,6 +37,7 @@ export function DataQualityTable() {
     setDateRange,
     dataQualityData,
     isFetchingDataQuality,
+    refetchDataQuality,
     region,
   } = useDataQualityHooks();
 
@@ -40,6 +49,8 @@ export function DataQualityTable() {
             {...tableProps}
             data={fullData as TCompletenessData[]}
             isLoading={isFetchingDataQuality}
+            onRefresh={() => void refetchDataQuality()}
+            isRefreshing={isFetchingDataQuality}
             totalPages={dataQualityData?.data?.totalPages as number}
             totalData={dataQualityData?.data?.totalElements as number}
             columns={DataQualityCompletenessColumn}
@@ -63,6 +74,8 @@ export function DataQualityTable() {
             {...tableProps}
             data={fullData as TTimelinessData[]}
             isLoading={isFetchingDataQuality}
+            onRefresh={() => void refetchDataQuality()}
+            isRefreshing={isFetchingDataQuality}
             columns={DataQualityTimelinessColumn}
             totalPages={dataQualityData?.data?.totalPages as number}
             totalData={dataQualityData?.data?.totalElements as number}
@@ -86,6 +99,8 @@ export function DataQualityTable() {
             {...tableProps}
             data={fullData as TValidityData[]}
             isLoading={isFetchingDataQuality}
+            onRefresh={() => void refetchDataQuality()}
+            isRefreshing={isFetchingDataQuality}
             totalPages={dataQualityData?.data?.totalPages as number}
             totalData={dataQualityData?.data?.totalElements as number}
             columns={DataQualityValidityColumn}
@@ -109,6 +124,8 @@ export function DataQualityTable() {
             {...tableProps}
             data={[]}
             isLoading={isFetchingDataQuality}
+            onRefresh={() => void refetchDataQuality()}
+            isRefreshing={isFetchingDataQuality}
             totalPages={dataQualityData?.data?.totalPages as number}
             columns={DataQualityCompletenessColumn}
             totalData={dataQualityData?.data?.totalElements as number}
@@ -136,26 +153,33 @@ export function DataQualityTable() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="text-general-foreground text-xl font-semibold">Data Quality</h2>
           {/* Tabs */}
-          <div className="border-border bg-muted/40 inline-flex items-center rounded-lg border p-1">
-            {tabs.map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => {
-                  if (activeTab === tab.key) return;
+          <TooltipProvider>
+            <div className="border-border bg-muted/40 inline-flex items-center rounded-lg border p-1">
+              {tabs.map((tab) => (
+                <Tooltip key={tab.key}>
+                  <TooltipTrigger asChild>
+                    <button
+                      onClick={() => {
+                        if (activeTab === tab.key) return;
 
-                  tableProps?.resetSearchAndSort();
-                  setActiveTab(tab.key);
-                }}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-all ${
-                  activeTab === tab.key
-                    ? "bg-card text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+                        tableProps?.resetSearchAndSort();
+                        setActiveTab(tab.key);
+                      }}
+                      className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-all ${
+                        activeTab === tab.key
+                          ? "bg-card text-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {tab.label}
+                      <Info className="size-4" aria-hidden="true" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>{tabTooltips[tab.key]}</TooltipContent>
+                </Tooltip>
+              ))}
+            </div>
+          </TooltipProvider>
 
           <RangePickers
             value={{

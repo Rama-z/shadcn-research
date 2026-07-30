@@ -26,6 +26,36 @@ export const EMPTY_METADATA_FILTERS: TFilters<typeof METADATA_FILTER_OPTIONS> = 
   technology: [],
 };
 
+export const CDC_CONNECTOR_FILTER_OPTIONS = {
+  sourceConnectorName: {
+    label: "Connector Source",
+    options: [],
+    variant: "dropdown",
+    multiple: true,
+    showBadge: true,
+  },
+  destinationConnectorName: {
+    label: "Connector Destination",
+    options: [],
+    variant: "dropdown",
+    multiple: true,
+    showBadge: true,
+  },
+  status: {
+    label: "Status",
+    options: ["Running", "Paused", "Failed"],
+    variant: "checkbox",
+    multiple: true,
+    showBadge: true,
+  },
+} as const satisfies TFilterOptions;
+
+export const EMPTY_CDC_CONNECTOR_FILTERS: TFilters<typeof CDC_CONNECTOR_FILTER_OPTIONS> = {
+  sourceConnectorName: [],
+  destinationConnectorName: [],
+  status: [],
+};
+
 // const DATA_QUALITY_FILTER_OPTIONS = {
 //   neName: {
 //     label: "NE Name",

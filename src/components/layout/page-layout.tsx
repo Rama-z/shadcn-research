@@ -14,6 +14,7 @@ const PageLayout = ({
   activeTab,
   setActiveTab,
   tableProps,
+  showDateRange = true,
 }: {
   id: string;
   children: React.ReactNode;
@@ -24,6 +25,7 @@ const PageLayout = ({
   activeTab?: string;
   setActiveTab?: (activeTab: string) => void;
   tableProps: ReturnType<typeof useTable>;
+  showDateRange?: boolean;
 }) => {
   return (
     <>
@@ -52,18 +54,20 @@ const PageLayout = ({
               ))}
             </div>
 
-            <RangePickers
-              value={{
-                from: new Date(dateRange.from),
-                to: new Date(dateRange.to),
-              }}
-              onChange={(range) => {
-                setDateRange({
-                  from: range.from.getTime(),
-                  to: range.to.getTime(),
-                });
-              }}
-            />
+            {showDateRange && (
+              <RangePickers
+                value={{
+                  from: new Date(dateRange.from),
+                  to: new Date(dateRange.to),
+                }}
+                onChange={(range) => {
+                  setDateRange({
+                    from: range.from.getTime(),
+                    to: range.to.getTime(),
+                  });
+                }}
+              />
+            )}
           </div>
         </div>
 

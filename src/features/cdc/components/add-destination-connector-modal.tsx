@@ -16,230 +16,63 @@ import {
   EyeOff,
   Info,
   Link2,
+  Loader2,
   Minus,
   Plus,
   RotateCcw,
   Wifi,
 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { toast } from "sonner";
+
+import { useAddDestinationConnectorModal } from "../cdc.hooks";
+import { getCdcCreationErrorDetails } from "../cdc-error";
+import type {
+  AddDestinationConnectorModalProps,
+  DestinationFormState,
+  DestinationType,
+  TDatabaseConnectionStatus,
+} from "../cdc.types";
 import OptionsIcon from "./option-icon";
-
-type DestinationType = "database" | "kafka";
-type DatabaseConnectionStatus = "idle" | "failed" | "connected";
-
-type DestinationFormState = {
-  sourceName: string;
-  destinationType: DestinationType;
-  databaseType: string;
-  destinationConnectorName: string;
-  taskMax: string;
-  destinationDatabaseHost: string;
-  destinationDatabasePort: string;
-  destinationDatabaseName: string;
-  destinationDatabaseUsername: string;
-  destinationDatabasePassword: string;
-  destinationDatabaseSchema: string;
-  databaseTargetTableName: string;
-  databasePrimaryKeyFields: string;
-  databaseInsertMode: string;
-  databaseSchemaEvolution: string;
-  databasePrimaryKeyMode: string;
-  databaseDeleteEnabled: string;
-  databaseBatchSize: string;
-  databaseDestinationTransformMode: string;
-  databaseDeleteTombstoneHandling: string;
-  databaseKeyConverter: string;
-  databaseConverter: string;
-  sourceConnectorName: string;
-  sourceDbType: string;
-  sourceTableCollection: string;
-  sourceTopic: string;
-  kafkaDestinationTargetName: string;
-  kafkaConnectorName: string;
-  kafkaTargetClusterAlias: string;
-  kafkaBootstrapServers: string;
-  kafkaConnectHost: string;
-  kafkaConnectPort: string;
-  kafkaTaskMax: string;
-  kafkaReplicationPolicyClass: string;
-  kafkaEmitHeartbeatsEnabled: string;
-  kafkaRefreshTopicEnabled: string;
-  kafkaRefreshTopicsInterval: string;
-  kafkaSyncTopicConfigsEnabled: string;
-  kafkaSyncTopicAclsEnabled: string;
-  kafkaErrorLogEnable: string;
-  kafkaErrorTolerance: string;
-  kafkaRawAdvancedConfig: string;
-  kafkaOutputFormat: string;
-  kafkaKeyConverter: string;
-  kafkaValueConverter: string;
-  kafkaValueConverterSchemaEnable: string;
-  kafkaSecurityMode: string;
-  kafkaSaslMechanism: string;
-  kafkaSaslUsername: string;
-  kafkaSaslPassword: string;
-  kafkaSaslJaasConfig: string;
-  kafkaSslTruststoreLocation: string;
-  kafkaSslTruststoreType: string;
-  kafkaUseClientCertificate: string;
-  kafkaSslKeystoreLocation: string;
-  kafkaSslKeystorePassword: string;
-  kafkaSslKeyPassword: string;
-  kafkaSslEndpointIdentificationAlgorithm: string;
-};
-
-type AddDestinationConnectorModalProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-};
-
-const DATABASE_STEPS = [
-  "Connector\nIdentity",
-  "Database\nConnection",
-  "Target Table &\nWrite Behaviour",
-  "Source / Kafka\nInherited",
-];
-
-const KAFKA_STEPS = [
-  "Source\nContext",
-  "Kafka\nConnection",
-  "Output Format\n& Transform",
-  "Kafka Destination\nSecurity",
-];
-
-const INITIAL_DESTINATION_FORM: DestinationFormState = {
-  sourceName: "pg-local-source",
-  destinationType: "database",
-  databaseType: "postgres",
-  destinationConnectorName: "postgres-destination-orders",
-  taskMax: "1",
-  destinationDatabaseHost: "Destination-DB-Host",
-  destinationDatabasePort: "5432",
-  destinationDatabaseName: "postgres",
-  destinationDatabaseUsername: "destination_user",
-  destinationDatabasePassword: "destination_password",
-  destinationDatabaseSchema: "public / destination_schema",
-  databaseTargetTableName: "employees_destination",
-  databasePrimaryKeyFields: "id / employee_ID",
-  databaseInsertMode: "insert",
-  databaseSchemaEvolution: "basic",
-  databasePrimaryKeyMode: "",
-  databaseDeleteEnabled: "true",
-  databaseBatchSize: "300",
-  databaseDestinationTransformMode: "ExtractNewRecordState",
-  databaseDeleteTombstoneHandling: "",
-  databaseKeyConverter: "org.apache.kafka.connect.json.JsonConverter",
-  databaseConverter: "org.apache.kafka.connect.json.JsonConverter",
-  sourceConnectorName: "mysql-source-orders",
-  sourceDbType: "MySQL",
-  sourceTableCollection: "inventory.employees",
-  sourceTopic: "mysql.inventory.employees",
-  kafkaDestinationTargetName: "kafka-target-analytics",
-  kafkaConnectorName: "mirror-mysql-orders-to-kafka-x",
-  kafkaTargetClusterAlias: "destination",
-  kafkaBootstrapServers: "10.1.11:9092,10.1.12:9092,10.1.13:9092",
-  kafkaConnectHost: "<CONNECT_HOST>",
-  kafkaConnectPort: "8083",
-  kafkaTaskMax: "1",
-  kafkaReplicationPolicyClass: "IdentityReplicationPolicy",
-  kafkaEmitHeartbeatsEnabled: "true",
-  kafkaRefreshTopicEnabled: "true",
-  kafkaRefreshTopicsInterval: "30",
-  kafkaSyncTopicConfigsEnabled: "true",
-  kafkaSyncTopicAclsEnabled: "true",
-  kafkaErrorLogEnable: "true",
-  kafkaErrorTolerance: "",
-  kafkaRawAdvancedConfig: '{"target.cluster.client.dns.lookup":"use_all_dns_ips"}',
-  kafkaOutputFormat: "json",
-  kafkaKeyConverter: "org.apache.kafka.connect.converters.ByteArrayConverter",
-  kafkaValueConverter: "true",
-  kafkaValueConverterSchemaEnable: "org.apache.kafka.connect.converters.ByteArrayConverter",
-  kafkaSecurityMode: "sasl_ssl",
-  kafkaSaslMechanism: "plain",
-  kafkaSaslUsername: "SASL Username",
-  kafkaSaslPassword: "target_kafka_password",
-  kafkaSaslJaasConfig:
-    'org.apache.kafka.common.security.plain.PlainLoginModule required username="" password="";',
-  kafkaSslTruststoreLocation: "/etc/kafka/secrets/kafka.client.truststore.jks",
-  kafkaSslTruststoreType: "",
-  kafkaUseClientCertificate: "true",
-  kafkaSslKeystoreLocation: "/etc/kafka/secrets/kafka.client.keystore.jks",
-  kafkaSslKeystorePassword: "keystore_password",
-  kafkaSslKeyPassword: "key_password",
-  kafkaSslEndpointIdentificationAlgorithm: "http",
-};
+import { ResetFormPopover } from "./reset-form-popover";
 
 export function AddDestinationConnectorModal({
   open,
   onOpenChange,
 }: AddDestinationConnectorModalProps) {
-  const [step, setStep] = useState(1);
-  const [showPreview, setShowPreview] = useState(false);
-  const [confirmationOpen, setConfirmationOpen] = useState(false);
-  const [databaseConnectionStatus, setDatabaseConnectionStatus] =
-    useState<DatabaseConnectionStatus>("idle");
-  const [kafkaConnectionStatus, setKafkaConnectionStatus] =
-    useState<DatabaseConnectionStatus>("idle");
-  const [form, setForm] = useState<DestinationFormState>(INITIAL_DESTINATION_FORM);
-
-  const steps = useMemo(
-    () => (form.destinationType === "database" ? DATABASE_STEPS : KAFKA_STEPS),
-    [form.destinationType]
-  );
-  const databaseConnectionFieldsFilled = isDatabaseConnectionFormFilled(form);
-  const kafkaConnectionFieldsFilled = isKafkaConnectionFormFilled(form);
-  const nextDisabled =
-    (step === 2 &&
-      form.destinationType === "database" &&
-      (!databaseConnectionFieldsFilled || databaseConnectionStatus !== "connected")) ||
-    (step === 2 &&
-      form.destinationType === "kafka" &&
-      (!kafkaConnectionFieldsFilled || kafkaConnectionStatus !== "connected"));
-
-  const updateField = <Field extends keyof DestinationFormState>(
-    field: Field,
-    value: DestinationFormState[Field]
-  ) => {
-    setForm((previousForm) => ({
-      ...previousForm,
-      [field]: value,
-    }));
-  };
-
-  const handleDestinationTypeChange = (value: DestinationType) => {
-    setStep(1);
-    updateField("destinationType", value);
-  };
-
-  const handleOpenChange = (isOpen: boolean) => {
-    if (!isOpen) {
-      setTimeout(() => {
-        setStep(1);
-        setShowPreview(false);
-        setConfirmationOpen(false);
-        setDatabaseConnectionStatus("idle");
-        setKafkaConnectionStatus("idle");
-      }, 300);
-    }
-
-    onOpenChange(isOpen);
-  };
-
-  const handleNext = () => {
-    if (step === steps.length) {
-      setShowPreview(true);
-      return;
-    }
-
-    setStep((previousStep) => Math.min(steps.length, previousStep + 1));
-  };
-
-  const handleBack = () => {
-    setStep((previousStep) => Math.max(1, previousStep - 1));
-  };
-
-  const primaryButtonLabel = "Next";
+  const {
+    step,
+    showPreview,
+    setShowPreview,
+    confirmationOpen,
+    setConfirmationOpen,
+    databaseConnectionStatus,
+    setDatabaseConnectionStatus,
+    kafkaConnectionStatus,
+    setKafkaConnectionStatus,
+    form,
+    sinkConnectorMutation,
+    kafkaConnectorMutation,
+    steps,
+    sourceOptions,
+    sourceTableOptions,
+    sourceTopicOptions,
+    isLoadingSourceDetails,
+    databaseConnectionFieldsFilled,
+    kafkaConnectionFieldsFilled,
+    nextDisabled,
+    updateField,
+    handleSourceNameChange,
+    handleDestinationTypeChange,
+    resetForm,
+    handleOpenChange,
+    handleNext,
+    handleBack,
+    handleRunDatabaseConnectionTest,
+    handleCreateNow,
+    primaryButtonLabel,
+  } = useAddDestinationConnectorModal({ open, onOpenChange }, showCdcCreationError);
 
   return (
     <>
@@ -249,6 +82,9 @@ export function AddDestinationConnectorModal({
             "max-h-[92vh] overflow-y-auto",
             confirmationOpen ? "sm:max-w-[560px]" : "sm:max-w-[700px]"
           )}
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          onInteractOutside={(event) => event.preventDefault()}
+          onEscapeKeyDown={(event) => event.preventDefault()}
         >
           {confirmationOpen ? (
             <>
@@ -265,12 +101,12 @@ export function AddDestinationConnectorModal({
                 </Button>
                 <Button
                   className="bg-general-primary text-primary-foreground"
-                  onClick={() => {
-                    setConfirmationOpen(false);
-                    handleOpenChange(false);
-                  }}
+                  disabled={sinkConnectorMutation.isPending || kafkaConnectorMutation.isPending}
+                  onClick={() => void handleCreateNow()}
                 >
-                  Yes, Create Now
+                  {sinkConnectorMutation.isPending || kafkaConnectorMutation.isPending
+                    ? "Creating..."
+                    : "Yes, Create Now"}
                 </Button>
               </DialogFooter>
             </>
@@ -305,17 +141,21 @@ export function AddDestinationConnectorModal({
 
                   <div className="grid min-h-[160px] gap-4 py-4">
                     {step === 1 ? (
-                      form.destinationType === "database" ? (
+                      form.destinationType !== "kafka" ? (
                         <DatabaseIdentityStep
                           form={form}
                           updateField={updateField}
                           onDestinationTypeChange={handleDestinationTypeChange}
+                          onSourceNameChange={handleSourceNameChange}
+                          sourceOptions={sourceOptions}
                         />
                       ) : (
                         <KafkaSourceContextStep
                           form={form}
                           updateField={updateField}
                           onDestinationTypeChange={handleDestinationTypeChange}
+                          onSourceNameChange={handleSourceNameChange}
+                          sourceOptions={sourceOptions}
                         />
                       )
                     ) : step === 2 && form.destinationType === "kafka" ? (
@@ -332,6 +172,7 @@ export function AddDestinationConnectorModal({
                         updateField={updateField}
                         status={databaseConnectionStatus}
                         onStatusChange={setDatabaseConnectionStatus}
+                        onRunTest={handleRunDatabaseConnectionTest}
                         canRunTest={databaseConnectionFieldsFilled}
                       />
                     ) : step === 3 && form.destinationType === "kafka" ? (
@@ -341,7 +182,13 @@ export function AddDestinationConnectorModal({
                     ) : step === 4 && form.destinationType === "kafka" ? (
                       <KafkaDestinationSecurityStep form={form} updateField={updateField} />
                     ) : step === 4 && form.destinationType === "database" ? (
-                      <DatabaseSourceInheritedStep form={form} updateField={updateField} />
+                      <DatabaseSourceInheritedStep
+                        form={form}
+                        updateField={updateField}
+                        isLoadingSourceDetails={isLoadingSourceDetails}
+                        sourceTableOptions={sourceTableOptions}
+                        sourceTopicOptions={sourceTopicOptions}
+                      />
                     ) : (
                       <div className="text-muted-foreground flex min-h-[160px] items-center justify-center rounded-md border border-dashed text-sm">
                         {steps[step - 1].replace("\n", " ")} form will be added next.
@@ -355,13 +202,16 @@ export function AddDestinationConnectorModal({
                         Back
                       </Button>
                     )}
-                    <Button
-                      className="bg-general-primary text-primary-foreground ml-auto min-w-24"
-                      disabled={nextDisabled}
-                      onClick={handleNext}
-                    >
-                      {primaryButtonLabel}
-                    </Button>
+                    <div className="ml-auto flex items-center gap-2">
+                      <ResetFormPopover onReset={resetForm} />
+                      <Button
+                        className="bg-general-primary text-primary-foreground min-w-24"
+                        disabled={nextDisabled}
+                        onClick={handleNext}
+                      >
+                        {primaryButtonLabel}
+                      </Button>
+                    </div>
                   </DialogFooter>
                 </>
               )}
@@ -371,6 +221,26 @@ export function AddDestinationConnectorModal({
       </Dialog>
     </>
   );
+}
+
+function showCdcCreationError(
+  error: unknown,
+  fallback: string,
+  stepByConfigKey: Record<string, string>
+) {
+  const { title, issues } = getCdcCreationErrorDetails(error, fallback, stepByConfigKey);
+
+  toast.error(title, {
+    className: "!max-w-xl",
+    duration: 12_000,
+    description: (
+      <ul className="pointer-events-auto touch-pan-y mt-2 max-h-44 list-disc space-y-1 overflow-y-auto pl-4 text-sm leading-5">
+        {issues.map((issue) => (
+          <li key={issue}>{issue}</li>
+        ))}
+      </ul>
+    ),
+  });
 }
 
 function DestinationStepper({ steps, currentStep }: { steps: string[]; currentStep: number }) {
@@ -392,7 +262,9 @@ function DestinationStepper({ steps, currentStep }: { steps: string[]; currentSt
                   ? "Specify the target table, primary key columns, and how the connector writes data. For CDC, upsert mode is usually safest since new data is inserted and old data updated based on the primary key."
                   : label === "Source / Kafka\nInherited"
                     ? "This section shows information from the selected source connector. Fields are read-only so users don't need to re-enter the topic, source table, or source connector name."
-                    : undefined;
+                    : label === "Source\nContext"
+                      ? "Select the source connector, then check the topics and tables/collections that appear. This information will be used as the data source sent to the target Kafka."
+                      : undefined;
           const stepMarker = (
             <div
               className={cn(
@@ -669,9 +541,9 @@ function formatOptionLabel(value: string) {
   if (!value) return "-";
 
   const labels: Record<string, string> = {
-    postgres: "PostgreSQL - Citus",
-    mysql: "MySQL",
-    oracle: "Oracle",
+    POSTGRESQL: "PostgreSQL - Citus",
+    MYSQL: "MySQL",
+    MARIADB: "MariaDB",
     insert: "Insert",
     upsert: "Upsert",
     update: "Update",
@@ -696,36 +568,13 @@ function formatOptionLabel(value: string) {
   return labels[value] ?? value;
 }
 
-function hasValue(value: string) {
-  return value.trim().length > 0;
-}
-
-function isDatabaseConnectionFormFilled(form: DestinationFormState) {
-  return [
-    form.destinationDatabaseHost,
-    form.destinationDatabasePort,
-    form.destinationDatabaseName,
-    form.destinationDatabaseUsername,
-    form.destinationDatabasePassword,
-    form.destinationDatabaseSchema,
-  ].every(hasValue);
-}
-
-function isKafkaConnectionFormFilled(form: DestinationFormState) {
-  return [
-    form.kafkaDestinationTargetName,
-    form.kafkaConnectorName,
-    form.kafkaConnectHost,
-    form.kafkaConnectPort,
-    form.kafkaTargetClusterAlias,
-    form.kafkaBootstrapServers,
-  ].every(hasValue);
-}
 
 function DatabaseIdentityStep({
   form,
   updateField,
   onDestinationTypeChange,
+  onSourceNameChange,
+  sourceOptions,
 }: {
   form: DestinationFormState;
   updateField: <Field extends keyof DestinationFormState>(
@@ -733,6 +582,8 @@ function DatabaseIdentityStep({
     value: DestinationFormState[Field]
   ) => void;
   onDestinationTypeChange: (value: DestinationType) => void;
+  onSourceNameChange: (value: string) => void;
+  sourceOptions: { value: string; label: string }[];
 }) {
   return (
     <div className="animate-in fade-in slide-in-from-left-4 space-y-4 duration-300">
@@ -743,13 +594,9 @@ function DatabaseIdentityStep({
       >
         <SelectDropdown
           value={form.sourceName}
-          onChange={(value) => updateField("sourceName", value)}
+          onChange={onSourceNameChange}
           placeholder="Choose source name"
-          options={[
-            { value: "pg-local-source", label: "pg-local-source" },
-            { value: "orders-source", label: "orders-source" },
-            { value: "mysql-source-orders", label: "mysql-source-orders" },
-          ]}
+          options={sourceOptions}
         />
       </FormField>
 
@@ -770,19 +617,19 @@ function DatabaseIdentityStep({
           placeholder="Choose database type"
           options={[
             {
-              value: "postgres",
+              value: "POSTGRESQL",
               label: "PostgreSQL-Citus",
               icon: <OptionsIcon value="PG" color="#172554" />,
             },
             {
-              value: "mysql",
+              value: "MYSQL",
               label: "MySQL",
               icon: <OptionsIcon value="MS" color="#0D9488" />,
             },
             {
-              value: "oracle",
-              label: "Oracle",
-              icon: <OptionsIcon value="OR" color="#B91C1C" />,
+              value: "MARIADB",
+              label: "MariaDB",
+              icon: <OptionsIcon value="MA" color="#2563EB" />,
             },
           ]}
         />
@@ -830,6 +677,8 @@ function KafkaSourceContextStep({
   form,
   updateField,
   onDestinationTypeChange,
+  onSourceNameChange,
+  sourceOptions,
 }: {
   form: DestinationFormState;
   updateField: <Field extends keyof DestinationFormState>(
@@ -837,19 +686,17 @@ function KafkaSourceContextStep({
     value: DestinationFormState[Field]
   ) => void;
   onDestinationTypeChange: (value: DestinationType) => void;
+  onSourceNameChange: (value: string) => void;
+  sourceOptions: { value: string; label: string }[];
 }) {
   return (
     <div className="animate-in fade-in slide-in-from-left-4 space-y-4 duration-300">
       <FormField label="Choose Source Name" required>
         <SelectDropdown
           value={form.sourceName}
-          onChange={(value) => updateField("sourceName", value)}
+          onChange={onSourceNameChange}
           placeholder="Choose source name"
-          options={[
-            { value: "pg-local-source", label: "pg-local-source" },
-            { value: "orders-source", label: "orders-source" },
-            { value: "mysql-source-orders", label: "mysql-source-orders" },
-          ]}
+          options={sourceOptions}
         />
       </FormField>
 
@@ -887,6 +734,7 @@ function DatabaseConnectionStep({
   updateField,
   status,
   onStatusChange,
+  onRunTest,
   canRunTest,
 }: {
   form: DestinationFormState;
@@ -894,8 +742,9 @@ function DatabaseConnectionStep({
     field: Field,
     value: DestinationFormState[Field]
   ) => void;
-  status: DatabaseConnectionStatus;
-  onStatusChange: (status: DatabaseConnectionStatus) => void;
+  status: TDatabaseConnectionStatus;
+  onStatusChange: (status: TDatabaseConnectionStatus) => void;
+  onRunTest: () => void;
   canRunTest: boolean;
 }) {
   const [showPassword, setShowPassword] = useState(false);
@@ -914,7 +763,7 @@ function DatabaseConnectionStep({
     <div className="animate-in fade-in slide-in-from-right-4 space-y-4 duration-300">
       <DatabaseConnectionStatusBanner
         status={status}
-        onStatusChange={onStatusChange}
+        onRunTest={onRunTest}
         canRunTest={canRunTest}
       />
 
@@ -1015,11 +864,11 @@ function DatabaseConnectionStep({
 
 function DatabaseConnectionStatusBanner({
   status,
-  onStatusChange,
+  onRunTest,
   canRunTest,
 }: {
-  status: DatabaseConnectionStatus;
-  onStatusChange: (status: DatabaseConnectionStatus) => void;
+  status: TDatabaseConnectionStatus;
+  onRunTest: () => void;
   canRunTest: boolean;
 }) {
   if (status === "failed") {
@@ -1039,7 +888,7 @@ function DatabaseConnectionStatusBanner({
           size="sm"
           className="shrink-0 text-xs"
           disabled={!canRunTest}
-          onClick={() => onStatusChange("connected")}
+          onClick={onRunTest}
         >
           <RotateCcw className="mr-2 h-3.5 w-3.5" />
           Retry Test
@@ -1062,6 +911,8 @@ function DatabaseConnectionStatusBanner({
     );
   }
 
+  const isTesting = status === "testing";
+
   return (
     <div className="flex items-center justify-between rounded-lg border border-blue-400 bg-blue-50/60 px-4 py-3">
       <div className="flex items-center gap-3">
@@ -1077,10 +928,11 @@ function DatabaseConnectionStatusBanner({
         variant="outline"
         size="sm"
         className="shrink-0 text-xs"
-        disabled={!canRunTest}
-        onClick={() => onStatusChange("failed")}
+        disabled={!canRunTest || isTesting}
+        onClick={onRunTest}
       >
-        Run Test
+        {isTesting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+        {isTesting ? "Testing..." : "Run Test"}
       </Button>
     </div>
   );
@@ -1153,7 +1005,6 @@ function DatabaseTargetTableStep({
           options={[
             { value: "none", label: "None" },
             { value: "basic", label: "Basic" },
-            { value: "auto", label: "Auto" },
           ]}
         />
       </FormField>
@@ -1232,7 +1083,10 @@ function DatabaseTargetTableStep({
                 onChange={(value) => updateField("databaseDestinationTransformMode", value)}
                 placeholder="Choose transform mode"
                 options={[
-                  { value: "ExtractNewRecordState", label: "ExtractNewRecordState" },
+                  {
+                    value: "io.debezium.transforms.ExtractNewRecordState",
+                    label: "ExtractNewRecordState",
+                  },
                   { value: "HoistField", label: "HoistField" },
                   { value: "Flatten", label: "Flatten" },
                 ]}
@@ -1289,21 +1143,32 @@ function DatabaseTargetTableStep({
 function DatabaseSourceInheritedStep({
   form,
   updateField,
+  isLoadingSourceDetails,
+  sourceTableOptions,
+  sourceTopicOptions,
 }: {
   form: DestinationFormState;
   updateField: <Field extends keyof DestinationFormState>(
     field: Field,
     value: DestinationFormState[Field]
   ) => void;
+  isLoadingSourceDetails: boolean;
+  sourceTableOptions: { value: string; label: string }[];
+  sourceTopicOptions: { value: string; label: string }[];
 }) {
   return (
     <div className="animate-in fade-in slide-in-from-right-4 space-y-4 duration-300">
       <FormField
         label="Source Connector Name"
         required
-        tooltip="Name of the original source connector selected in Step 1. This field is for information only and does not need to be filled again."
+        tooltip="Name of the source connector that provides the CDC data for this destination."
       >
-        <Input value={form.sourceConnectorName} readOnly className="bg-zinc-50" />
+        <Input
+          value={form.sourceName}
+          readOnly
+          className="bg-muted/50 text-muted-foreground cursor-not-allowed"
+          placeholder="Choose a source connector in Step 1"
+        />
       </FormField>
 
       <FormField
@@ -1311,7 +1176,17 @@ function DatabaseSourceInheritedStep({
         required
         tooltip="Name of the source table or collection that is the origin of the CDC data."
       >
-        <Input value={form.sourceTableCollection} readOnly className="bg-zinc-50" />
+        <SelectDropdown
+          value={form.sourceTableCollection}
+          onChange={(value) => updateField("sourceTableCollection", value)}
+          placeholder={
+            isLoadingSourceDetails
+              ? "Loading source tables..."
+              : "Choose source table / collection"
+          }
+          options={sourceTableOptions}
+          triggerProps={{ disabled: !form.sourceName || isLoadingSourceDetails }}
+        />
       </FormField>
 
       <FormField
@@ -1322,16 +1197,15 @@ function DatabaseSourceInheritedStep({
         <SelectDropdown
           value={form.sourceTopic}
           onChange={(value) => updateField("sourceTopic", value)}
-          placeholder="mysql.inventory.employees"
-          options={[
-            { value: "mysql.inventory.employees", label: "mysql.inventory.employees" },
-            { value: "mysql.inventory.orders", label: "mysql.inventory.orders" },
-          ]}
+          placeholder={isLoadingSourceDetails ? "Loading source topics..." : "Choose source topic"}
+          options={sourceTopicOptions}
+          triggerProps={{ disabled: !form.sourceName || isLoadingSourceDetails }}
         />
       </FormField>
     </div>
   );
 }
+
 
 function KafkaConnectionStep({
   form,
@@ -1345,8 +1219,8 @@ function KafkaConnectionStep({
     field: Field,
     value: DestinationFormState[Field]
   ) => void;
-  status: DatabaseConnectionStatus;
-  onStatusChange: (status: DatabaseConnectionStatus) => void;
+  status: TDatabaseConnectionStatus;
+  onStatusChange: (status: TDatabaseConnectionStatus) => void;
   canRunTest: boolean;
 }) {
   const [additionalRequirementOpen, setAdditionalRequirementOpen] = useState(true);
@@ -1541,8 +1415,8 @@ function KafkaConnectionStatusBanner({
   onStatusChange,
   canRunTest,
 }: {
-  status: DatabaseConnectionStatus;
-  onStatusChange: (status: DatabaseConnectionStatus) => void;
+  status: TDatabaseConnectionStatus;
+  onStatusChange: (status: TDatabaseConnectionStatus) => void;
   canRunTest: boolean;
 }) {
   if (status === "failed") {

@@ -287,7 +287,7 @@ export function RoleTable() {
               <SelectTrigger className="w-20">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="bg-general-background">
                 {[10, 20, 50].map((size) => (
                   <SelectItem key={size} value={String(size)}>
                     {size}
@@ -350,11 +350,12 @@ export function RoleTable() {
             <Button
               variant="destructive"
               disabled={!roleToDelete || mutations.remove.isPending}
-              onClick={async () => {
+              onClick={() => {
                 if (!roleToDelete) return;
 
-                await mutations.remove.mutateAsync(roleToDelete.id);
-                setRoleToDelete(null);
+                mutations.remove.mutate(roleToDelete.id, {
+                  onSuccess: () => setRoleToDelete(null),
+                });
               }}
             >
               {mutations.remove.isPending ? (

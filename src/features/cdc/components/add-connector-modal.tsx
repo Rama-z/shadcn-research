@@ -8,149 +8,114 @@ import {
 } from "@/components/atoms/dialog";
 import SelectDropdown from "@/components/composite/select-dropdown";
 import { cn } from "@/lib/utils";
-import { Check, CircleCheck, Eye, EyeOff, Info, Link2, Minus, Plus } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  CircleCheck,
+  Eye,
+  EyeOff,
+  Info,
+  Link2,
+  Loader2,
+  Minus,
+  Plus,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { toast } from "sonner";
+
+import { ADD_CONNECTOR_STEPS as STEPS } from "../cdc.constant";
+import { useAddConnectorModal } from "../cdc.hooks";
+import type {
+  TAddConnectorModalProps,
+  TConnectorFormState,
+  TDatabaseConnectionStatus,
+} from "../cdc.types";
+import { getCdcCreationErrorDetails } from "../cdc-error";
 import OptionsIcon from "./option-icon";
+import { ResetFormPopover } from "./reset-form-popover";
 
-const STEPS = [
-  "Connector\nIdentity",
-  "Database\nConnection",
-  "Source Object\nScope",
-  "CDC/\nSnapshot",
-  "Kafka",
-];
-
-type ConnectorFormState = {
-  step1: {
-    databaseType: string;
-    connectorName: string;
-    taskMax: string;
-  };
-  step2: {
-    databaseHostname: string;
-    databasePort: string;
-    databaseUsername: string;
-    databasePassword: string;
-    databaseName: string;
-    taskMax: string;
-  };
-  step3: {
-    schemaIncludeList: string;
-    tableIncludeList: string;
-    snapshotIncludeCollectionList: string;
-  };
-  step4: {
-    snapshotMode: string;
-    slotName: string;
-    publicationName: string;
-    pluginName: string;
-    tombstonesOnDelete: string;
-  };
-  step5: {
-    topicPrefix: string;
-    topicPreview: string;
-  };
-};
-
-const INITIAL_CONNECTOR_FORM: ConnectorFormState = {
-  step1: {
-    databaseType: "postgres",
-    connectorName: "postgresql-source-orders",
-    taskMax: "1",
-  },
-  step2: {
-    databaseHostname: "172.16.2.10",
-    databasePort: "5432",
-    databaseUsername: "cdc",
-    databasePassword: "source_database_password",
-    databaseName: "postgres",
-    taskMax: "",
-  },
-  step3: {
-    schemaIncludeList: "public",
-    tableIncludeList: "public_orders",
-    snapshotIncludeCollectionList: "public.orders",
-  },
-  step4: {
-    snapshotMode: "",
-    slotName: "orders_slot",
-    publicationName: "publication",
-    pluginName: "",
-    tombstonesOnDelete: "true",
-  },
-  step5: {
-    topicPrefix: "pg_orders",
-    topicPreview: "pg_orders.public.orders",
-  },
-};
-
-type AddConnectorModalProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-};
-
-type DatabaseConnectionStatus = "idle" | "connected";
-
-export function AddConnectorModal({ open, onOpenChange }: AddConnectorModalProps) {
-  const [step, setStep] = useState(1);
-  const [databaseConnectionStatus, setDatabaseConnectionStatus] =
-    useState<DatabaseConnectionStatus>("idle");
-  const [showDatabasePassword, setShowDatabasePassword] = useState(false);
-  const [connectorForm, setConnectorForm] = useState<ConnectorFormState>(INITIAL_CONNECTOR_FORM);
-  const databaseConnectionFieldsFilled = [
-    connectorForm.step2.databaseHostname,
-    connectorForm.step2.databasePort,
-    connectorForm.step2.databaseUsername,
-    connectorForm.step2.databasePassword,
-    connectorForm.step2.databaseName,
-  ].every((value) => value.trim().length > 0);
-  const nextDisabled = step === 2 && databaseConnectionStatus !== "connected";
-
-  const updateStepField = <Step extends keyof ConnectorFormState>(
-    stepKey: Step,
-    field: keyof ConnectorFormState[Step],
-    value: string
-  ) => {
-    if (stepKey === "step2" && databaseConnectionStatus !== "idle") {
-      setDatabaseConnectionStatus("idle");
-    }
-
-    setConnectorForm((previousForm) => ({
-      ...previousForm,
-      [stepKey]: {
-        ...previousForm[stepKey],
-        [field]: value,
-      },
-    }));
-  };
-
-  // Reset step when modal opens/closes
-  const handleOpenChange = (isOpen: boolean) => {
-    if (!isOpen) {
-      setTimeout(() => {
-        setStep(1);
-        setDatabaseConnectionStatus("idle");
-        setShowDatabasePassword(false);
-      }, 300); // reset after animation
-    }
-    onOpenChange(isOpen);
-  };
-
-  const handleNext = () => setStep((p) => Math.min(5, p + 1));
-  const handleBack = () => setStep((p) => Math.max(1, p - 1));
+export function AddConnectorModal({ open, onOpenChange }: TAddConnectorModalProps) {
+  const {
+    step,
+    showPreview,
+    setShowPreview,
+    confirmationOpen,
+    setConfirmationOpen,
+    databaseConnectionStatus,
+    showDatabasePassword,
+    setShowDatabasePassword,
+    connectorForm,
+    sourceConnectorMutation,
+    databaseConnectionFieldsFilled,
+    nextDisabled,
+    updateStepField,
+    resetForm,
+    handleOpenChange,
+    handleNext,
+    handleBack,
+    handleRunConnectionTest,
+    handleCreateNow,
+  } = useAddConnectorModal({ open, onOpenChange }, showCdcCreationError);
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-[700px]">
-        <DialogHeader>
-          <DialogTitle>Create New Source</DialogTitle>
-        </DialogHeader>
+      <DialogContent
+        className="max-h-[92vh] overflow-y-auto sm:max-w-[700px]"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => event.preventDefault()}
+      >
+        {confirmationOpen ? (
+          <>
+            <DialogHeader>
+              <DialogTitle className="text-2xl">Ready to Create?</DialogTitle>
+            </DialogHeader>
+            <p className="text-muted-foreground text-base">
+              This action will create a new source connector based on the information you&apos;ve
+              provided.
+            </p>
+            <DialogFooter className="mt-6">
+              <Button variant="outline" onClick={() => setConfirmationOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                className="bg-general-primary text-primary-foreground"
+                disabled={sourceConnectorMutation.isPending}
+                onClick={() => void handleCreateNow()}
+              >
+                {sourceConnectorMutation.isPending ? "Creating..." : "Yes, Create Now"}
+              </Button>
+            </DialogFooter>
+          </>
+        ) : showPreview ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>Preview</DialogTitle>
+            </DialogHeader>
+            <SourceConnectorPreview form={connectorForm} />
+            <DialogFooter className="mt-4 flex w-full justify-between sm:justify-between">
+              <Button variant="outline" onClick={() => setShowPreview(false)}>
+                Back
+              </Button>
+              <Button
+                className="bg-general-primary text-primary-foreground ml-auto min-w-24"
+                onClick={() => setConfirmationOpen(true)}
+              >
+                Create Now
+              </Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>Create New Source</DialogTitle>
+            </DialogHeader>
 
-        <SourceStepper steps={STEPS} currentStep={step} />
+            <SourceStepper steps={STEPS} currentStep={step} />
 
-        <div className="grid min-h-[160px] gap-4 py-4">
+            <div className="grid min-h-[160px] gap-4 py-4">
           {step === 1 && (
             <div className="animate-in fade-in slide-in-from-left-4 space-y-4 duration-300">
               <FormField
@@ -161,29 +126,19 @@ export function AddConnectorModal({ open, onOpenChange }: AddConnectorModalProps
                 <SelectDropdown
                   options={[
                     {
-                      value: "postgres",
+                      value: "POSTGRESQL",
                       label: "PostgreSQL - Citus",
                       icon: <OptionsIcon value="PG" color="#172554" />,
                     },
                     {
-                      value: "mysql",
+                      value: "MYSQL",
                       label: "MySQL",
                       icon: <OptionsIcon value="MS" color="#0D9488" />,
                     },
                     {
-                      value: "mariadb",
+                      value: "MARIADB",
                       label: "MariaDB",
                       icon: <OptionsIcon value="MA" color="#2563EB" />,
-                    },
-                    {
-                      value: "sqlserver",
-                      label: "SQL Server",
-                      icon: <OptionsIcon value="SS" color="#F54A00" />,
-                    },
-                    {
-                      value: "oracle",
-                      label: "Oracle",
-                      icon: <OptionsIcon value="OR" color="#B91C1C" />,
                     },
                   ]}
                   value={connectorForm.step1.databaseType}
@@ -232,7 +187,7 @@ export function AddConnectorModal({ open, onOpenChange }: AddConnectorModalProps
               <SourceDatabaseConnectionStatusBanner
                 status={databaseConnectionStatus}
                 canRunTest={databaseConnectionFieldsFilled}
-                onStatusChange={setDatabaseConnectionStatus}
+                onRunTest={handleRunConnectionTest}
               />
 
               <FormField
@@ -261,6 +216,19 @@ export function AddConnectorModal({ open, onOpenChange }: AddConnectorModalProps
                   onChange={(event) => updateStepField("step2", "databasePort", event.target.value)}
                   placeholder="e.g 5432"
                   type="number"
+                />
+              </FormField>
+
+              <FormField
+                label="Database Name"
+                required
+                tooltip="The name of the database or database service to be used as the CDC source."
+              >
+                <Input
+                  id="db-name"
+                  value={connectorForm.step2.databaseName}
+                  onChange={(event) => updateStepField("step2", "databaseName", event.target.value)}
+                  placeholder="e.g postgres"
                 />
               </FormField>
 
@@ -308,19 +276,6 @@ export function AddConnectorModal({ open, onOpenChange }: AddConnectorModalProps
                     )}
                   </button>
                 </div>
-              </FormField>
-
-              <FormField
-                label="Database Name"
-                required
-                tooltip="The name of the database or database service to be used as the CDC source."
-              >
-                <Input
-                  id="db-name"
-                  value={connectorForm.step2.databaseName}
-                  onChange={(event) => updateStepField("step2", "databaseName", event.target.value)}
-                  placeholder="e.g postgres"
-                />
               </FormField>
             </div>
           )}
@@ -490,67 +445,113 @@ export function AddConnectorModal({ open, onOpenChange }: AddConnectorModalProps
             </div>
           )}
 
-          {step === 5 && (
-            <div className="animate-in fade-in slide-in-from-right-4 space-y-4 duration-300">
-              <FormField
-                label="Topic Prefix"
-                required
-                tooltip="Kafka topic name prefix that will be created by Debezium. This prefix will be combined with the schema/database and table names to form a topic for each table."
-              >
-                <SelectDropdown
-                  value={connectorForm.step5.topicPrefix}
-                  onChange={(value) => updateStepField("step5", "topicPrefix", value)}
-                  placeholder="Choose topic prefix"
-                  options={[
-                    { value: "pg_orders", label: "pg_orders" },
-                    { value: "cdc", label: "cdc" },
-                    { value: "debezium", label: "debezium" },
-                    { value: "custom", label: "custom" },
-                  ]}
-                />
-              </FormField>
-
-              <AdditionalRequirement>
-                <FormField
-                  label="Generated Topic Preview"
-                  optional
-                  tooltip="Preview of the Kafka topic name that will be formed based on the Topic Prefix, schema/database, and table. Use this to ensure the topic name is clear and unique."
-                >
-                  <Input
-                    id="topic-preview"
-                    value={connectorForm.step5.topicPreview}
-                    readOnly
-                    className="bg-muted/50 text-muted-foreground cursor-not-allowed"
-                    placeholder="e.g pg_orders.public.orders"
-                  />
-                </FormField>
-              </AdditionalRequirement>
             </div>
-          )}
-        </div>
 
-        <DialogFooter className="mt-4 flex w-full justify-between sm:justify-between">
-          {step > 1 && (
-            <Button variant="outline" onClick={handleBack}>
-              Back
-            </Button>
-          )}
-          <Button
-            className="bg-general-primary text-primary-foreground ml-auto min-w-24"
-            type="submit"
-            disabled={nextDisabled}
-            onClick={() => {
-              if (step < 5) handleNext();
-              else handleOpenChange(false);
-            }}
-          >
-            {step < 5 ? "Next" : "Create Connector"}
-          </Button>
-        </DialogFooter>
+            <DialogFooter className="mt-4 flex w-full justify-between sm:justify-between">
+              {step > 1 && (
+                <Button variant="outline" onClick={handleBack}>
+                  Back
+                </Button>
+              )}
+              <div className="ml-auto flex items-center gap-2">
+                <ResetFormPopover onReset={resetForm} />
+                <Button
+                  className="bg-general-primary text-primary-foreground min-w-24"
+                  type="button"
+                  disabled={nextDisabled}
+                  onClick={handleNext}
+                >
+                  {step < STEPS.length ? "Next" : "Create Now"}
+                </Button>
+              </div>
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
 }
+
+function showCdcCreationError(
+  error: unknown,
+  fallback: string,
+  stepByConfigKey: Record<string, string>
+) {
+  const { title, issues } = getCdcCreationErrorDetails(error, fallback, stepByConfigKey);
+
+  toast.error(title, {
+    className: "!max-w-xl",
+    duration: 12_000,
+    description: (
+      <ul className="pointer-events-auto touch-pan-y mt-2 max-h-44 list-disc space-y-1 overflow-y-auto pl-4 text-sm leading-5">
+        {issues.map((issue) => (
+          <li key={issue}>{issue}</li>
+        ))}
+      </ul>
+    ),
+  });
+}
+
+function SourceConnectorPreview({ form }: { form: TConnectorFormState }) {
+  return (
+    <div className="divide-border max-h-[62vh] divide-y overflow-y-auto py-2">
+      <SourcePreviewSection title="Connector Identity">
+        <SourcePreviewItem label="Database Type" value={formatSourceDatabaseType(form.step1.databaseType)} />
+        <SourcePreviewItem label="Connector Name" value={form.step1.connectorName} />
+        <SourcePreviewItem label="Task Max" value={form.step1.taskMax} />
+      </SourcePreviewSection>
+      <SourcePreviewSection title="Database Connection">
+        <SourcePreviewItem label="Database Hostname" value={form.step2.databaseHostname} />
+        <SourcePreviewItem label="Database Port" value={form.step2.databasePort} />
+        <SourcePreviewItem label="Database Username" value={form.step2.databaseUsername} />
+        <SourcePreviewItem label="Database Password" value={form.step2.databasePassword ? "••••••••••••" : "-"} />
+        <SourcePreviewItem label="Database Name" value={form.step2.databaseName} />
+      </SourcePreviewSection>
+      <SourcePreviewSection title="Source Object Scope">
+        <SourcePreviewItem label="Schema Include List" value={form.step3.schemaIncludeList} />
+        <SourcePreviewItem label="Table Include List" value={form.step3.tableIncludeList} />
+        <SourcePreviewItem
+          label="Snapshot Include Collection List"
+          value={form.step3.snapshotIncludeCollectionList}
+        />
+      </SourcePreviewSection>
+      <SourcePreviewSection title="CDC / Snapshot">
+        <SourcePreviewItem label="Snapshot Mode" value={form.step4.snapshotMode} />
+        <SourcePreviewItem label="Slot Name" value={form.step4.slotName} />
+        <SourcePreviewItem label="Publication Name" value={form.step4.publicationName} />
+        <SourcePreviewItem label="Plugin Name" value={form.step4.pluginName} />
+        <SourcePreviewItem label="Tombstones On Delete" value={form.step4.tombstonesOnDelete} />
+      </SourcePreviewSection>
+    </div>
+  );
+}
+
+function SourcePreviewSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-3 py-5 first:pt-2">
+      <h3 className="text-foreground text-sm font-semibold">{title}</h3>
+      <div className="grid gap-3 sm:grid-cols-2">{children}</div>
+    </section>
+  );
+}
+
+function SourcePreviewItem({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-muted-foreground text-xs">{label}</p>
+      <p className="text-foreground truncate pt-1 text-sm font-medium">{value || "-"}</p>
+    </div>
+  );
+}
+
+function formatSourceDatabaseType(value: string) {
+  if (value === "POSTGRESQL") return "PostgreSQL - Citus";
+  if (value === "MYSQL") return "MySQL";
+  if (value === "MARIADB") return "MariaDB";
+
+  return value;
+}
+
 
 function SourceStepper({ steps, currentStep }: { steps: string[]; currentStep: number }) {
   const progressWidth = `${Math.max(0, ((currentStep - 1) / (steps.length - 1)) * 80)}%`;
@@ -577,9 +578,7 @@ function SourceStepper({ steps, currentStep }: { steps: string[]; currentStep: n
                   ? "This step determines which data will be monitored by the CDC. Select the schema/database and the table you want to replicate. If you choose more than one table, Debezium typically creates a separate Kafka topic for each table."
                   : stepNumber === 4
                     ? "This step defines how the source connector captures the first dataset and how PostgreSQL/Citus tracks CDC changes. Use the defaults unless there are database-specific replication instructions."
-                    : stepNumber === 5
-                      ? "This step sets the Kafka topic namespace that Debezium will create. The Topic Prefix combines with the database/schema and table information to form the topic name. Use the Generated Topic Preview to ensure the topic name is clear and doesn't conflict with other topics."
-                      : undefined;
+                  : undefined;
 
           const marker = (
             <div
@@ -624,11 +623,11 @@ function SourceStepper({ steps, currentStep }: { steps: string[]; currentStep: n
 function SourceDatabaseConnectionStatusBanner({
   status,
   canRunTest,
-  onStatusChange,
+  onRunTest,
 }: {
-  status: DatabaseConnectionStatus;
+  status: TDatabaseConnectionStatus;
   canRunTest: boolean;
-  onStatusChange: (status: DatabaseConnectionStatus) => void;
+  onRunTest: () => void;
 }) {
   if (status === "connected") {
     return (
@@ -643,6 +642,33 @@ function SourceDatabaseConnectionStatusBanner({
       </div>
     );
   }
+
+  if (status === "failed") {
+    return (
+      <div className="flex items-center justify-between rounded-lg border border-red-400 bg-red-50/70 px-4 py-3">
+        <div className="flex items-center gap-3">
+          <AlertTriangle className="h-5 w-5 shrink-0 text-red-500" />
+          <div>
+            <p className="text-foreground text-sm font-semibold">Database Connection Failed</p>
+            <p className="text-muted-foreground text-xs">
+              Check the host, port, database, username, and password, then run the test again
+            </p>
+          </div>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="shrink-0 text-xs"
+          disabled={!canRunTest}
+          onClick={onRunTest}
+        >
+          Run Test
+        </Button>
+      </div>
+    );
+  }
+
+  const isTesting = status === "testing";
 
   return (
     <div className="flex items-center justify-between rounded-lg border border-blue-400 bg-blue-50/60 px-4 py-3">
@@ -659,10 +685,11 @@ function SourceDatabaseConnectionStatusBanner({
         variant="outline"
         size="sm"
         className="shrink-0 text-xs"
-        disabled={!canRunTest}
-        onClick={() => onStatusChange("connected")}
+        disabled={!canRunTest || isTesting}
+        onClick={onRunTest}
       >
-        Run Test
+        {isTesting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+        {isTesting ? "Testing..." : "Run Test"}
       </Button>
     </div>
   );
@@ -742,7 +769,7 @@ function TooltipBubble({
         createPortal(
           <span
             className={cn(
-              "pointer-events-none fixed z-[9999] rounded-md bg-black px-3 py-2 text-left text-sm leading-snug font-normal text-white shadow-lg",
+              "pointer-events-none fixed z-9999 rounded-md bg-black px-3 py-2 text-left text-sm leading-snug font-normal text-white shadow-lg",
               placement === "right"
                 ? "w-[560px] before:absolute before:top-11 before:-left-1 before:h-2 before:w-2 before:rotate-45 before:bg-black"
                 : "w-80 before:absolute before:-top-1 before:left-5 before:h-2 before:w-2 before:rotate-45 before:bg-black"

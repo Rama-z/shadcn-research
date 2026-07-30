@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { cn } from "@/lib";
@@ -11,20 +11,17 @@ const DashboardCard: React.FC<{
   icon: string;
   isLoading?: boolean;
 }> = ({ title, value, percentage, icon, isLoading }) => {
-  const arrowColor = () => {
-    if (percentage < 2) {
-      return "text-red-300";
-    }
-    if (percentage < 5) {
-      return "text-yellow-300";
-    }
-    return "text-green-300";
-  };
+  const trendIcon =
+    percentage > 0 ? (
+      <ArrowUpRight className="mr-0.5 h-3 w-3 text-red-500" />
+    ) : percentage < 0 ? (
+      <ArrowDownRight className="mr-0.5 h-3 w-3 text-green-500" />
+    ) : null;
 
   if (isLoading) {
     return (
       <div>
-        <div className="flex items-center gap-4 rounded-xl border border-general-border bg-card-card p-4 shadow-xs">
+        <div className="border-general-border bg-card-card flex items-center gap-4 rounded-xl border p-4 shadow-xs">
           <Skeleton className="h-12 w-12 rounded-lg" />
           <div className="mt-1 flex flex-1 flex-col gap-2">
             <Skeleton className="h-4 w-32" />
@@ -42,7 +39,7 @@ const DashboardCard: React.FC<{
     <div>
       <div
         className={cn(
-          "flex items-center gap-4 rounded-xl border border-general-border bg-card-card p-4 text-slate-900 shadow-xs"
+          "border-general-border bg-card-card flex items-center gap-4 rounded-xl border p-4 text-slate-900 shadow-xs"
         )}
       >
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-pink-100">
@@ -51,13 +48,13 @@ const DashboardCard: React.FC<{
         </div>
 
         <div className="flex flex-1 flex-col">
-          <span className="text-sm font-medium text-general-foreground">{title}</span>
+          <span className="text-general-foreground text-sm font-medium">{title}</span>
 
           <div className="mt-1 flex items-center justify-between">
-            <span className={cn("text-2xl font-bold text-general-destructive")}>{value}%</span>
-            <div className={cn("flex items-center text-xs text-general-muted-foreground")}>
-              <ArrowUpRight className={"mr-0.5 h-3 w-3 " + arrowColor()} />
-              <span>+{percentage}% from yesterday</span>
+            <span className={cn("text-general-destructive text-2xl font-bold")}>{value}%</span>
+            <div className={cn("text-general-muted-foreground flex items-center text-xs")}>
+              {trendIcon}
+              <span>{percentage}% from yesterday</span>
             </div>
           </div>
         </div>

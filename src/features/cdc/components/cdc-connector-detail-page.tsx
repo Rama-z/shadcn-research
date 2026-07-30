@@ -1,6 +1,5 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
-  addEdge,
   Background,
   Controls,
   Handle,
@@ -11,19 +10,65 @@ import {
   ReactFlow,
   useEdgesState,
   useNodesState,
-  type Connection,
+  useReactFlow,
   type Edge,
   type Node,
   type NodeProps,
 } from "@xyflow/react";
-import { ChevronDown, ChevronLeft, Maximize2, MoreHorizontal, Play, RotateCcw } from "lucide-react";
-import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  Loader2,
+  MoreHorizontal,
+  Pause,
+  Pencil,
+  Play,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import "@xyflow/react/dist/style.css";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/atoms/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  useCdcConnectorDetails,
+  useDeleteCdcConnectorMutation,
+  usePauseCdcConnectorMutation,
+  useRestartCdcConnectorMutation,
+  useResumeCdcConnectorMutation,
+} from "@/features/cdc/cdc.hooks";
+import type {
+  TCdcConnectorDetails,
+  TCdcLineageEdge,
+  TCdcLineageNode,
+} from "@/features/cdc/cdc.types";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 import OptionsIcon from "./option-icon";
+import { DatabaseAwareDestinationConnectorModal } from "./add-destination-connector-modal-database-aware";
+import { DatabaseAwareSourceConnectorModal } from "./add-connector-modal-database-aware";
 
 type ConnectorDetailKind = "source" | "destination";
 
@@ -38,149 +83,111 @@ type ConnectorCardData = {
   schemaLabel?: string;
   schemaItems?: string[];
   tableItems: string[];
+  topicItems: string[];
 };
 
-type CDCConnectorDetailPageProps = {
-  kind: ConnectorDetailKind;
-};
-
-type SelectedFlowItem = {
-  title: string;
-  detail: string;
-};
-
+type SelectedFlowItem = { title: string; detail: string };
 type ConnectorFlowNodeData = {
   connector: ConnectorCardData;
   collapsed: boolean;
+  showTargetHandle: boolean;
+  showSourceHandle: boolean;
   onToggle: (nodeId: string) => void;
   onInspect: (item: SelectedFlowItem) => void;
 } & Record<string, unknown>;
-
+type ConnectorFlowNode = Node<ConnectorFlowNodeData, "connectorNode">;
 type TopicFlowNodeData = {
   topicName: string;
-  onInspect: (item: SelectedFlowItem) => void;
+  showTargetHandle: boolean;
+  showSourceHandle: boolean;
 } & Record<string, unknown>;
-
-type ConnectorFlowNode = Node<ConnectorFlowNodeData, "connectorNode">;
 type TopicFlowNode = Node<TopicFlowNodeData, "topicNode">;
-type SourceFlowNode = ConnectorFlowNode | TopicFlowNode;
+type LineageFlowNode = ConnectorFlowNode | TopicFlowNode;
 
-const sourceConnector: ConnectorCardData = {
-  typeLabel: "SOURCE TYPE",
-  connectorLabel: "Source Connector Name",
-  name: "mysql-source-prod-v1",
-  databaseType: "MySQL",
-  iconValue: "MS",
-  iconColor: "#0D9488",
-  ip: "172.16.2.10:5432",
-  schemaLabel: "Database Include List",
-  schemaItems: ["subscriber_security", "session_state"],
-  tableItems: ["hlr_auth_tokens", "device_handover_matrix", "roaming_session_events"],
+const connectorDetailsParams: Record<
+  ConnectorDetailKind,
+  { connector: string; connectUrl: string }
+> = {
+  source: { connector: "pg-source-connector-1", connectUrl: "" },
+  destination: { connector: "clickhouse-sink-debezium", connectUrl: "" },
 };
 
-const destinationConnectors: ConnectorCardData[] = [
-  {
-    typeLabel: "DESTINATION TYPE",
-    connectorLabel: "Destination Connector Name",
-    name: "mariaDB-destination-v1",
-    databaseType: "MariaDB",
-    iconValue: "MA",
-    iconColor: "#2563EB",
-    ip: "172.16.20.112:9000",
-    schemaLabel: "Schema Include List",
-    schemaItems: ["perimeter_firewall_rules"],
-    tableItems: ["perimeter_anomaly_alert", "external_api_gateway_access"],
-  },
-  {
-    typeLabel: "DESTINATION TYPE",
-    connectorLabel: "Destination Connector Name",
-    name: "oracle-destination-v1",
-    databaseType: "Oracle",
-    iconValue: "OR",
-    iconColor: "#B91C1C",
-    ip: "172.16.30.8:1521",
-    schemaLabel: "Schema Include List",
-    schemaItems: ["perimeter_firewall_rules"],
-    tableItems: ["perimeter_anomaly_alert", "external_api_gateway_access"],
-  },
-];
-
-const topicName = "mysql_flat_v2.cdc_test.mysql_mariadb_oracle_sample";
-
-const sourceInitialEdges: Edge[] = [
-  {
-    id: "source-topic",
-    source: "source-mysql",
-    target: "topic-main",
-    sourceHandle: "out",
-    targetHandle: "in",
-    type: "smoothstep",
-    animated: true,
-    markerEnd: { type: MarkerType.ArrowClosed, color: "#2563EB" },
-    style: { stroke: "#2563EB", strokeWidth: 3 },
-  },
-  {
-    id: "topic-mariadb",
-    source: "topic-main",
-    target: "destination-mariadb",
-    sourceHandle: "out",
-    targetHandle: "in",
-    type: "smoothstep",
-    animated: true,
-    markerEnd: { type: MarkerType.ArrowClosed, color: "#2563EB" },
-    style: { stroke: "#2563EB", strokeWidth: 3 },
-  },
-  {
-    id: "topic-oracle",
-    source: "topic-main",
-    target: "destination-oracle",
-    sourceHandle: "out",
-    targetHandle: "in",
-    type: "smoothstep",
-    animated: true,
-    markerEnd: { type: MarkerType.ArrowClosed, color: "#2563EB" },
-    style: { stroke: "#84A33C", strokeWidth: 3 },
-  },
-];
-
-const destinationInitialEdges: Edge[] = [
-  {
-    id: "source-topic",
-    source: "source-mysql",
-    target: "topic-main",
-    sourceHandle: "out",
-    targetHandle: "in",
-    type: "smoothstep",
-    animated: true,
-    markerEnd: { type: MarkerType.ArrowClosed, color: "#2563EB" },
-    style: { stroke: "#2563EB", strokeWidth: 3 },
-  },
-  {
-    id: "topic-oracle",
-    source: "topic-main",
-    target: "destination-oracle",
-    sourceHandle: "out",
-    targetHandle: "in",
-    type: "smoothstep",
-    animated: true,
-    markerEnd: { type: MarkerType.ArrowClosed, color: "#2563EB" },
-    style: { stroke: "#84A33C", strokeWidth: 3 },
-  },
-];
-
-const sourceNodeTypes = {
+const nodeTypes = {
   connectorNode: ConnectorFlowNodeComponent,
   topicNode: TopicFlowNodeComponent,
 };
 
-export default function CDCConnectorDetailPage({ kind }: CDCConnectorDetailPageProps) {
-  const focusedDestination = destinationConnectors[1];
-  const title =
-    kind === "source"
-      ? `Source: ${sourceConnector.name}`
-      : `Destination: ${focusedDestination.name}`;
-  const databaseType =
-    kind === "source" ? sourceConnector.databaseType : focusedDestination.databaseType;
+export default function CDCConnectorDetailPage({ kind }: { kind: ConnectorDetailKind }) {
+  const navigate = useNavigate();
+  const search = useSearch({ strict: false }) as { connector?: string };
+  const connector = search.connector?.trim() || connectorDetailsParams[kind].connector;
+  const { data, isError, isLoading, refetch } = useCdcConnectorDetails({
+    ...connectorDetailsParams[kind],
+    connector,
+  });
+  const [statusOverride, setStatusOverride] = useState<{ connector: string; value: string } | null>(
+    null
+  );
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const optionsTriggerRef = useRef<HTMLButtonElement>(null);
+  const pauseMutation = usePauseCdcConnectorMutation();
+  const resumeMutation = useResumeCdcConnectorMutation();
+  const restartMutation = useRestartCdcConnectorMutation();
+  const deleteMutation = useDeleteCdcConnectorMutation();
+  const lineage = data?.data;
+  const selectedNode = lineage?.nodes.find((node) => node.id === connector);
+  const sourceConnectorName = lineage?.nodes.find((node) => node.type.toUpperCase() === "SOURCE")?.id;
+  const status =
+    statusOverride?.connector === connector
+      ? statusOverride.value
+      : formatLabel(lineage?.status ?? selectedNode?.status ?? "Unknown");
+  const isPaused = status.toLowerCase() === "paused";
+  const databaseType = formatLabel(selectedNode?.dbType ?? "-");
+  const isUpdatingConnector =
+    pauseMutation.isPending ||
+    resumeMutation.isPending ||
+    restartMutation.isPending ||
+    deleteMutation.isPending;
+
+  const handlePauseResume = async () => {
+    const action = isPaused ? "resume" : "pause";
+
+    try {
+      if (isPaused) {
+        await resumeMutation.mutateAsync({ name: connector, connectUrl: "" });
+      } else {
+        await pauseMutation.mutateAsync({ name: connector, connectUrl: "" });
+      }
+
+      setStatusOverride({ connector, value: action === "pause" ? "Paused" : "Running" });
+      toast.success(`Connector ${action}d successfully`);
+      void refetch();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : `Failed to ${action} connector`);
+    }
+  };
+
+  const handleRestart = async () => {
+    try {
+      await restartMutation.mutateAsync({ name: connector, connectUrl: "" });
+      toast.success("Connector restart requested successfully");
+      void refetch();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to restart connector");
+    }
+  };
+
+  const handleDelete = async () => {
+    try {
+      await deleteMutation.mutateAsync({ name: connector, connectUrl: "" });
+      toast.success("Connector deleted successfully");
+      void navigate({ to: "/cdc-connector" });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to delete connector");
+    }
+  };
 
   return (
     <section className="bg-card rounded-xl" id={`cdc-connector-${kind}-detail`}>
@@ -193,13 +200,19 @@ export default function CDCConnectorDetailPage({ kind }: CDCConnectorDetailPageP
             >
               <ChevronLeft className="h-4 w-4" />
             </Link>
-
             <div className="min-w-0">
-              <h1 className="text-general-foreground truncate text-xl font-semibold">{title}</h1>
+              <h1 className="text-general-foreground truncate text-xl font-semibold">
+                {formatLabel(kind)}: {lineage?.connectorName ?? connector}
+              </h1>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex h-5 items-center gap-1 rounded-full bg-teal-600 px-2 text-xs font-semibold text-white">
+                <span
+                  className={cn(
+                    "inline-flex h-5 items-center gap-1 rounded-full px-2 text-xs font-semibold text-white",
+                    status.toLowerCase() === "running" ? "bg-teal-600" : "bg-muted-foreground"
+                  )}
+                >
                   <Play className="h-3 w-3 fill-current" />
-                  Running
+                  {status}
                 </span>
                 <span className="border-border bg-background text-foreground inline-flex h-5 items-center rounded-full border px-2 text-xs">
                   {databaseType}
@@ -207,147 +220,183 @@ export default function CDCConnectorDetailPage({ kind }: CDCConnectorDetailPageP
               </div>
             </div>
           </div>
-
-          <Button className="bg-[#172554] text-white hover:bg-[#172554]/95">
-            <MoreHorizontal className="mr-2 h-4 w-4" />
-            Options
-          </Button>
+          <DropdownMenu open={optionsOpen} onOpenChange={setOptionsOpen}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                ref={optionsTriggerRef}
+                className="bg-[#172554] text-white hover:bg-[#172554]/95"
+              >
+                <MoreHorizontal className="mr-2 h-4 w-4" />
+                Options
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              className="bg-general-background w-48 rounded-xl p-2 shadow-lg"
+            >
+              <DropdownMenuItem
+                className="gap-3 px-3 py-2.5"
+                disabled={isUpdatingConnector}
+                onSelect={() => void handlePauseResume()}
+              >
+                {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+                {isUpdatingConnector ? "Updating..." : isPaused ? "Resume" : "Pause"}
+              </DropdownMenuItem>
+              <DropdownMenuItem className="gap-3 px-3 py-2.5" onSelect={() => { setOptionsOpen(false); setEditModalOpen(true); }}>
+                <Pencil className="h-4 w-4" />
+                Edit
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="gap-3 px-3 py-2.5"
+                disabled={isUpdatingConnector}
+                onSelect={() => void handleRestart()}
+              >
+                <RotateCcw className="h-4 w-4" />
+                {restartMutation.isPending ? "Restarting..." : "Restart"}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="gap-3 px-3 py-2.5 text-red-500 focus:bg-red-50 focus:text-red-600"
+                disabled={isUpdatingConnector}
+                onSelect={() => {
+                  setOptionsOpen(false);
+                  requestAnimationFrame(() => setDeleteConfirmationOpen(true));
+                }}
+              >
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
       <div className="border-border border-t px-5 py-5">
-        <ConnectorFlowCanvas kind={kind} />
+        <ConnectorFlowCanvas lineage={lineage} isError={isError} isLoading={isLoading} />
       </div>
+      {kind === "source" ? (
+        <DatabaseAwareSourceConnectorModal
+          open={editModalOpen}
+          onOpenChange={setEditModalOpen}
+          editConnectorName={connector}
+        />
+      ) : (
+        <DatabaseAwareDestinationConnectorModal
+          open={editModalOpen}
+          onOpenChange={setEditModalOpen}
+          editConnectorName={connector}
+          editSourceName={sourceConnectorName}
+        />
+      )}
+      <Dialog open={deleteConfirmationOpen} onOpenChange={setDeleteConfirmationOpen}>
+        <DialogContent
+          className="sm:max-w-md"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            optionsTriggerRef.current?.focus();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Delete connector?</DialogTitle>
+          </DialogHeader>
+          <p className="text-muted-foreground text-sm leading-6">
+            This permanently removes <span className="text-foreground font-semibold">{connector}</span>{" "}
+            and all of its tasks. This action cannot be undone.
+          </p>
+          <DialogFooter className="mt-4">
+            <Button variant="outline" disabled={deleteMutation.isPending} onClick={() => setDeleteConfirmationOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" disabled={deleteMutation.isPending} onClick={() => void handleDelete()}>
+              {deleteMutation.isPending ? "Deleting..." : "Delete connector"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
 
-function ConnectorFlowCanvas({ kind }: { kind: ConnectorDetailKind }) {
-  if (kind === "source") {
-    return <SourceFlowDiagram />;
+function ConnectorFlowCanvas({
+  lineage,
+  isError,
+  isLoading,
+}: {
+  lineage?: TCdcConnectorDetails;
+  isError: boolean;
+  isLoading: boolean;
+}) {
+  if (isLoading) {
+    return (
+      <div className="border-border text-muted-foreground flex h-[620px] items-center justify-center gap-2 rounded-lg border text-sm">
+        <Loader2 className="h-5 w-5 animate-spin" /> Loading connector lineage...
+      </div>
+    );
   }
 
-  return <DestinationFlowDiagram />;
+  if (isError || !lineage || lineage.nodes.length === 0) {
+    return (
+      <div className="border-border text-muted-foreground flex h-[620px] items-center justify-center rounded-lg border text-sm">
+        {isError ? "Unable to load connector lineage." : "No connector lineage is available."}
+      </div>
+    );
+  }
+
+  return <ConnectorReactFlowDiagram lineage={lineage} />;
 }
 
-function SourceFlowDiagram() {
-  return (
-    <ConnectorReactFlowDiagram
-      createNodes={createSourceFlowNodes}
-      initialEdges={sourceInitialEdges}
-    />
-  );
-}
-
-function DestinationFlowDiagram() {
-  return (
-    <ConnectorReactFlowDiagram
-      createNodes={createDestinationFlowNodes}
-      initialEdges={destinationInitialEdges}
-    />
-  );
-}
-
-function ConnectorReactFlowDiagram({
-  createNodes,
-  initialEdges,
-}: {
-  createNodes: (
-    onToggle: (nodeId: string) => void,
-    onInspect: (item: SelectedFlowItem) => void
-  ) => SourceFlowNode[];
-  initialEdges: Edge[];
-}) {
+function ConnectorReactFlowDiagram({ lineage }: { lineage: TCdcConnectorDetails }) {
   const [selectedItem, setSelectedItem] = useState<SelectedFlowItem | null>(null);
-  const [nodes, setNodes, onNodesChange] = useNodesState<SourceFlowNode>([]);
+  const [previewConnector, setPreviewConnector] = useState<ConnectorCardData | null>(null);
+  const [nodes, setNodes, onNodesChange] = useNodesState<LineageFlowNode>([]);
+  const initialEdges = useMemo(() => createLineageEdges(lineage.edges), [lineage.edges]);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
-
-  const inspectItem = useCallback((item: SelectedFlowItem) => {
-    setSelectedItem(item);
-  }, []);
-
+  const inspectItem = useCallback((item: SelectedFlowItem) => setSelectedItem(item), []);
   const toggleNode = useCallback(
     (nodeId: string) => {
       setNodes((currentNodes) =>
         currentNodes.map((node) => {
-          if (node.id !== nodeId || node.type !== "connectorNode") {
-            return node;
-          }
+          if (node.id !== nodeId || node.type !== "connectorNode") return node;
 
           return {
             ...node,
-            data: {
-              ...node.data,
-              collapsed: !node.data.collapsed,
-            },
-          };
+            data: { ...node.data, collapsed: !node.data.collapsed },
+          } as ConnectorFlowNode;
         })
       );
     },
     [setNodes]
   );
-
-  const resetLayout = useCallback(() => {
-    setNodes(createNodes(toggleNode, inspectItem));
-    setEdges(initialEdges);
-    setSelectedItem(null);
-  }, [createNodes, initialEdges, inspectItem, setEdges, setNodes, toggleNode]);
-
-  const onConnect = useCallback(
-    (connection: Connection) => {
-      setEdges((currentEdges) =>
-        addEdge(
-          {
-            ...connection,
-            type: "smoothstep",
-            animated: true,
-            markerEnd: { type: MarkerType.ArrowClosed, color: "#2563EB" },
-            style: { stroke: "#2563EB", strokeWidth: 3 },
-          },
-          currentEdges
-        )
-      );
-    },
-    [setEdges]
+  const createNodes = useCallback(
+    () => createLineageNodes(lineage.nodes, lineage.edges, toggleNode, inspectItem),
+    [inspectItem, lineage.edges, lineage.nodes, toggleNode]
   );
 
-  const onNodeClick = useCallback((_: MouseEvent, node: SourceFlowNode) => {
-    if (node.type === "connectorNode") {
-      setSelectedItem({
-        title: node.data.connector.name,
-        detail: node.data.connector.typeLabel.replace(" TYPE", ""),
-      });
-      return;
-    }
-
-    setSelectedItem({
-      title: node.data.topicName,
-      detail: "Kafka Topic",
-    });
-  }, []);
-
-  const onEdgeClick = useCallback((_: MouseEvent, edge: Edge) => {
-    setSelectedItem({
-      title: edge.id,
-      detail: `${edge.source} -> ${edge.target}`,
-    });
-  }, []);
-
   useEffect(() => {
-    setNodes(createNodes(toggleNode, inspectItem));
-  }, [createNodes, inspectItem, setNodes, toggleNode]);
+    setNodes(createNodes());
+    setEdges(initialEdges);
+  }, [createNodes, initialEdges, setEdges, setNodes]);
 
   return (
     <div className="border-border bg-card relative h-[620px] overflow-hidden rounded-lg border">
       <ReactFlow
         nodes={nodes}
         edges={edges}
-        nodeTypes={sourceNodeTypes}
+        nodeTypes={nodeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
-        onNodeClick={onNodeClick}
-        onEdgeClick={onEdgeClick}
+        onNodeClick={(_, node) => {
+          if (node.type === "topicNode") {
+            setSelectedItem(null);
+            return;
+          }
+
+          setPreviewConnector(node.data.connector);
+        }}
+        onEdgeClick={(_, edge) =>
+          setSelectedItem({ title: String(edge.label ?? edge.id), detail: "Kafka Topic" })
+        }
+        nodesConnectable={false}
+        edgesReconnectable={false}
         fitView
         fitViewOptions={{ padding: 0.18 }}
         minZoom={0.45}
@@ -356,35 +405,21 @@ function ConnectorReactFlowDiagram({
         className="bg-card"
       >
         <Background color="#d4d4d4" gap={18} size={1} />
-        <Controls showInteractive={false} />
+        <Controls showFitView={false} showInteractive={false} />
         <MiniMap
           pannable
           zoomable
-          className="!bg-card !border-border !rounded-md !border"
-          nodeColor={(node) => {
-            if (node.type === "topicNode") return "#172554";
-            return node.id.includes("source") ? "#0D9488" : "#2563EB";
-          }}
+          className="bg-card! border-border! rounded-md! border!"
+          nodeColor={(node) =>
+            node.type === "topicNode"
+              ? "#172554"
+              : (node.data as ConnectorFlowNodeData).connector.typeLabel === "SOURCE TYPE"
+                ? "#0D9488"
+                : "#2563EB"
+          }
         />
-        <Panel position="top-left" className="m-3 flex gap-2">
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            className="border-border bg-card border shadow-xs"
-            onClick={resetLayout}
-            title="Reset layout"
-          >
-            <RotateCcw className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            className="border-border bg-card border shadow-xs"
-            onClick={() => setSelectedItem(null)}
-            title="Clear selection"
-          >
-            <Maximize2 className="h-4 w-4" />
-          </Button>
+        <Panel position="top-left" className="m-3">
+          <FitViewActionButton />
         </Panel>
         {selectedItem && (
           <Panel position="top-right" className="m-3">
@@ -397,97 +432,153 @@ function ConnectorReactFlowDiagram({
           </Panel>
         )}
       </ReactFlow>
+      <ConnectorPreviewDialog
+        connector={previewConnector}
+        onOpenChange={(open) => {
+          if (!open) setPreviewConnector(null);
+        }}
+      />
     </div>
   );
 }
 
-function createSourceFlowNodes(
-  onToggle: (nodeId: string) => void,
-  onInspect: (item: SelectedFlowItem) => void
-): SourceFlowNode[] {
-  return [
-    {
-      id: "source-mysql",
-      type: "connectorNode",
-      position: { x: 90, y: 270 },
-      data: {
-        connector: sourceConnector,
-        collapsed: false,
-        onToggle,
-        onInspect,
-      },
-    },
-    {
-      id: "topic-main",
-      type: "topicNode",
-      position: { x: 435, y: 300 },
-      data: {
-        topicName,
-        onInspect,
-      },
-    },
-    {
-      id: "destination-mariadb",
-      type: "connectorNode",
-      position: { x: 845, y: 30 },
-      data: {
-        connector: destinationConnectors[0],
-        collapsed: false,
-        onToggle,
-        onInspect,
-      },
-    },
-    {
-      id: "destination-oracle",
-      type: "connectorNode",
-      position: { x: 845, y: 365 },
-      data: {
-        connector: destinationConnectors[1],
-        collapsed: false,
-        onToggle,
-        onInspect,
-      },
-    },
-  ];
+function FitViewActionButton() {
+  const { fitView } = useReactFlow();
+
+  return (
+    <Button
+      variant="secondary"
+      size="icon-sm"
+      className="border-border bg-card border shadow-xs"
+      onClick={() => void fitView()}
+      title="Fit view"
+    >
+      <RotateCcw className="h-4 w-4" />
+    </Button>
+  );
 }
 
-function createDestinationFlowNodes(
+function createLineageNodes(
+  lineageNodes: TCdcLineageNode[],
+  lineageEdges: TCdcLineageEdge[],
   onToggle: (nodeId: string) => void,
   onInspect: (item: SelectedFlowItem) => void
-): SourceFlowNode[] {
-  return [
-    {
-      id: "source-mysql",
+): LineageFlowNode[] {
+  const sources = lineageNodes.filter(isSourceNode);
+  const destinations = lineageNodes.filter((node) => !isSourceNode(node));
+
+  const connectorNodes: ConnectorFlowNode[] = [...sources, ...destinations].map((node) => {
+    const source = isSourceNode(node);
+    const index = (source ? sources : destinations).indexOf(node);
+
+    return {
+      id: node.id,
       type: "connectorNode",
-      position: { x: 110, y: 245 },
+      position: { x: source ? 80 : 850, y: 80 + index * 285 },
       data: {
-        connector: sourceConnector,
+        connector: mapLineageNodeToCard(node),
         collapsed: false,
+        showTargetHandle: lineageEdges.some((edge) => edge.target === node.id),
+        showSourceHandle: lineageEdges.some((edge) => edge.source === node.id),
         onToggle,
         onInspect,
       },
+    };
+  });
+
+  const topics = Array.from(
+    new Set(lineageEdges.map((edge) => edge.label).filter((topic) => Boolean(topic)))
+  );
+  const topicNodes: TopicFlowNode[] = topics.map((topicName, index) => ({
+    id: topicNodeId(topicName),
+    type: "topicNode",
+    position: { x: 440, y: 135 + index * 190 },
+    data: {
+      topicName,
+      showTargetHandle: lineageEdges.some((edge) => edge.label === topicName),
+      showSourceHandle: lineageEdges.some((edge) => edge.label === topicName),
     },
-    {
-      id: "topic-main",
-      type: "topicNode",
-      position: { x: 470, y: 295 },
-      data: {
-        topicName,
-        onInspect,
-      },
-    },
-    {
-      id: "destination-oracle",
-      type: "connectorNode",
-      position: { x: 875, y: 245 },
-      data: {
-        connector: destinationConnectors[1],
-        collapsed: false,
-        onToggle,
-        onInspect,
-      },
-    },
-  ];
+  }));
+
+  return [...connectorNodes, ...topicNodes];
+}
+
+function createLineageEdges(lineageEdges: TCdcLineageEdge[]): Edge[] {
+  const sourceToTopic = new Map<string, Edge>();
+  const topicToDestination = new Map<string, Edge>();
+
+  lineageEdges.forEach((edge) => {
+    const topicId = topicNodeId(edge.label);
+    const sourceEdgeId = `${edge.source}->${topicId}`;
+
+    sourceToTopic.set(sourceEdgeId, {
+      id: sourceEdgeId,
+      source: edge.source,
+      target: topicId,
+      sourceHandle: "out",
+      targetHandle: "in",
+      type: "smoothstep",
+      animated: true,
+      markerEnd: { type: MarkerType.ArrowClosed, color: "#2563EB" },
+      style: { stroke: "#2563EB", strokeWidth: 3 },
+    });
+
+    topicToDestination.set(edge.id, {
+      id: edge.id,
+      source: topicId,
+      target: edge.target,
+      sourceHandle: "out",
+      targetHandle: "in",
+      type: "smoothstep",
+      animated: true,
+      markerEnd: { type: MarkerType.ArrowClosed, color: "#2563EB" },
+      style: { stroke: "#2563EB", strokeWidth: 3 },
+    });
+  });
+
+  return [...sourceToTopic.values(), ...topicToDestination.values()];
+}
+
+function topicNodeId(topic: string) {
+  return `topic:${topic}`;
+}
+
+function mapLineageNodeToCard(node: TCdcLineageNode): ConnectorCardData {
+  const databaseItems = node.databaseIncludeList.filter(Boolean);
+  const schemaItems = node.schemaIncludeList.filter(Boolean);
+  const isSource = isSourceNode(node);
+
+  return {
+    typeLabel: isSource ? "SOURCE TYPE" : "DESTINATION TYPE",
+    connectorLabel: isSource ? "Source Connector Name" : "Destination Connector Name",
+    name: node.label || node.id,
+    databaseType: formatLabel(node.dbType),
+    iconValue: (node.dbType || node.type).slice(0, 2).toUpperCase(),
+    iconColor: isSource ? "#0D9488" : "#2563EB",
+    ip: node.ip || "-",
+    schemaLabel: databaseItems.length
+      ? "Database Include List"
+      : schemaItems.length
+        ? "Schema Include List"
+        : undefined,
+    schemaItems: databaseItems.length ? databaseItems : schemaItems,
+    tableItems: node.tableIncludeList.filter(Boolean),
+    topicItems: node.topics.filter(Boolean),
+  };
+}
+
+function isSourceNode(node: TCdcLineageNode) {
+  return node.type.toUpperCase() === "SOURCE" || node.layer.toLowerCase() === "source";
+}
+
+function formatLabel(value: string) {
+  if (!value || value === "-") return "-";
+
+  return value
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ");
 }
 
 function ConnectorFlowNodeComponent({ id, data, selected }: NodeProps<ConnectorFlowNode>) {
@@ -500,12 +591,14 @@ function ConnectorFlowNodeComponent({ id, data, selected }: NodeProps<ConnectorF
         })
       }
     >
-      <Handle
-        type="target"
-        id="in"
-        position={Position.Left}
-        className="!bg-card !h-3 !w-3 !border-2 !border-blue-400"
-      />
+      {data.showTargetHandle && (
+        <Handle
+          type="target"
+          id="in"
+          position={Position.Left}
+          className="bg-card! h-3! w-3! border-2! border-blue-400!"
+        />
+      )}
       <ConnectorCard
         connector={data.connector}
         collapsed={data.collapsed}
@@ -515,12 +608,14 @@ function ConnectorFlowNodeComponent({ id, data, selected }: NodeProps<ConnectorF
           data.onToggle(id);
         }}
       />
-      <Handle
-        type="source"
-        id="out"
-        position={Position.Right}
-        className="!bg-card !h-3 !w-3 !border-2 !border-blue-400"
-      />
+      {data.showSourceHandle && (
+        <Handle
+          type="source"
+          id="out"
+          position={Position.Right}
+          className="bg-card! h-3! w-3! border-2! border-blue-400!"
+        />
+      )}
     </div>
   );
 }
@@ -529,25 +624,28 @@ function TopicFlowNodeComponent({ data, selected }: NodeProps<TopicFlowNode>) {
   return (
     <div
       className={cn(
-        "border-border bg-card w-[360px] rounded-lg border px-4 py-3 shadow-xs transition-shadow",
+        "border-border bg-card w-[360px] rounded-[22px] border px-6 py-3 shadow-xs transition-shadow",
         selected && "ring-2 ring-blue-400"
       )}
-      onDoubleClick={() => data.onInspect({ title: data.topicName, detail: "Kafka Topic" })}
     >
-      <Handle
-        type="target"
-        id="in"
-        position={Position.Left}
-        className="!bg-card !h-3 !w-3 !border-2 !border-blue-400"
-      />
-      <p className="text-muted-foreground text-xs font-medium">KAFKA TOPICS</p>
-      <p className="text-foreground mt-1 truncate text-sm font-semibold">{data.topicName}</p>
-      <Handle
-        type="source"
-        id="out"
-        position={Position.Right}
-        className="!bg-card !h-3 !w-3 !border-2 !border-blue-400"
-      />
+      {data.showTargetHandle && (
+        <Handle
+          type="target"
+          id="in"
+          position={Position.Left}
+          className="bg-card! h-3! w-3! border-2! border-blue-400!"
+        />
+      )}
+      <p className="text-muted-foreground text-xs font-bold tracking-wide">KAFKA TOPICS</p>
+      <p className="text-foreground mt-2 text-sm font-semibold">{data.topicName}</p>
+      {data.showSourceHandle && (
+        <Handle
+          type="source"
+          id="out"
+          position={Position.Right}
+          className="bg-card! h-3! w-3! border-2! border-blue-400!"
+        />
+      )}
     </div>
   );
 }
@@ -587,7 +685,6 @@ function ConnectorCard({
           />
         </Button>
       </header>
-
       {!collapsed && (
         <div className="border-border space-y-4 border-t px-4 py-4">
           <DetailField label={connector.connectorLabel} value={connector.name} />
@@ -602,6 +699,84 @@ function ConnectorCard({
   );
 }
 
+function ConnectorPreviewDialog({
+  connector,
+  onOpenChange,
+}: {
+  connector: ConnectorCardData | null;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const isSource = connector?.typeLabel === "SOURCE TYPE";
+
+  return (
+    <Dialog open={Boolean(connector)} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[88vh] max-w-[calc(100%-2rem)] overflow-y-auto p-0 sm:max-w-2xl" showCloseButton>
+        <DialogHeader className="border-b px-6 py-5">
+          <DialogTitle>Preview</DialogTitle>
+        </DialogHeader>
+        {connector && (
+          <div className="divide-y px-6 pb-6">
+            <PreviewSection index={1} title="Connector Type">
+              <PreviewItem
+                label={isSource ? "Source DB Type" : "Destination DB Type"}
+                value={connector.databaseType}
+              />
+              <PreviewItem label="Connector Name" value={connector.name} />
+            </PreviewSection>
+            <PreviewSection index={2} title="Database Connection">
+              <PreviewItem label="Database Hostname / IP" value={connector.ip} />
+            </PreviewSection>
+            <PreviewSection index={3} title={isSource ? "Source Object Scope" : "Destination Object Scope"}>
+              {connector.schemaLabel && (
+                <PreviewList label={connector.schemaLabel} values={connector.schemaItems ?? []} />
+              )}
+              <PreviewList label="Table Include List" values={connector.tableItems} />
+            </PreviewSection>
+            <PreviewSection index={4} title="Kafka">
+              <PreviewList label="Topics" values={connector.topicItems} />
+            </PreviewSection>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PreviewSection({
+  index,
+  title,
+  children,
+}: {
+  index: number;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="py-6">
+      <div className="mb-5 flex items-center gap-2">
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[10px] font-semibold text-white">
+          {index}
+        </span>
+        <h3 className="text-sm font-semibold">{title}</h3>
+      </div>
+      <div className="grid gap-4">{children}</div>
+    </section>
+  );
+}
+
+function PreviewItem({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="grid gap-1">
+      <p className="text-muted-foreground text-xs">{label}</p>
+      <p className="text-sm font-semibold break-all">{value || "-"}</p>
+    </div>
+  );
+}
+
+function PreviewList({ label, values }: { label: string; values: string[] }) {
+  return <PreviewItem label={label} value={values.length ? values.join(", ") : "-"} />;
+}
+
 function DetailField({ label, value }: { label: string; value: string }) {
   return (
     <div>
@@ -612,6 +787,8 @@ function DetailField({ label, value }: { label: string; value: string }) {
 }
 
 function DetailTags({ label, values }: { label: string; values: string[] }) {
+  if (values.length === 0) return null;
+
   return (
     <div>
       <p className="text-muted-foreground text-sm">{label}</p>

@@ -1,8 +1,11 @@
+import type { ReactNode } from "react";
+
 export type TTableColumn<C> = {
   key: keyof C;
   label: string;
   className?: string;
-  cellVariant?: "completionBar";
+  render?: (row: C) => ReactNode;
+  cellVariant?: "completionBar" | "connectorLink" | "connectorStatus" | "connectorAction";
   format?: "date" | "date-utc" | "duration";
   /** Set to `false` to disable sorting on this column. Defaults to `true`. */
   sortable?: boolean;

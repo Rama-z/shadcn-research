@@ -147,7 +147,11 @@ export function IntegratedCam() {
     // dateRange
   });
 
-  const { data: iCamData, isFetching } = useICamFetcher({
+  const {
+    data: iCamData,
+    isFetching,
+    refetch,
+  } = useICamFetcher({
     type: activeTab,
     params: tableProps?.queryParams,
   });
@@ -186,6 +190,8 @@ export function IntegratedCam() {
             {...tableProps}
             data={fullData as T2GData[]}
             isLoading={isFetching}
+            onRefresh={() => void refetch()}
+            isRefreshing={isFetching}
             totalData={iCamData?.data?.totalElements as number}
             totalPages={iCamData?.data?.totalPages as number}
             columns={Shared.Reference2GNetworkColumns}
@@ -202,6 +208,8 @@ export function IntegratedCam() {
             {...tableProps}
             data={fullData as T4GData[]}
             isLoading={isFetching}
+            onRefresh={() => void refetch()}
+            isRefreshing={isFetching}
             totalData={iCamData?.data?.totalElements as number}
             totalPages={iCamData?.data?.totalPages as number}
             columns={Shared.Reference4GNetworkColumns}
@@ -218,6 +226,8 @@ export function IntegratedCam() {
             {...tableProps}
             data={fullData as T5GData[]}
             isLoading={isFetching}
+            onRefresh={() => void refetch()}
+            isRefreshing={isFetching}
             totalData={iCamData?.data?.totalElements as number}
             totalPages={iCamData?.data?.totalPages as number}
             columns={Shared.Reference5GNetworkColumns}
