@@ -1,16 +1,17 @@
-import React from "react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { cn } from "@/lib";
+import type { TDashboardCardProps } from "../dashboard.types";
 
-const DashboardCard: React.FC<{
-  title: string;
-  value: number;
-  percentage: number;
-  icon: string;
-  isLoading?: boolean;
-}> = ({ title, value, percentage, icon, isLoading }) => {
+const DashboardCard = ({
+  title,
+  value,
+  percentage,
+  icon,
+  iconAlt = title,
+  isLoading,
+}: TDashboardCardProps) => {
   const trendIcon =
     percentage > 0 ? (
       <ArrowUpRight className="mr-0.5 h-3 w-3 text-red-500" />
@@ -44,7 +45,7 @@ const DashboardCard: React.FC<{
       >
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-pink-100">
           {/* {icon} */}
-          <img src={icon} alt="validity icon" className="h-12 w-12 object-contain" />
+          <img src={icon} alt={iconAlt} className="h-12 w-12 object-contain" />
         </div>
 
         <div className="flex flex-1 flex-col">

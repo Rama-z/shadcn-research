@@ -66,7 +66,6 @@ export function DatabaseAwareDestinationConnectorModal({
     kafkaConnectionStatus,
     config,
     initialConfig,
-    profile,
     isKafkaDestination,
     steps,
     activeStep,
@@ -159,7 +158,10 @@ export function DatabaseAwareDestinationConnectorModal({
             <Button variant="outline" onClick={clearAndCloseForm}>
               {editConnectorName ? "Discard Changes" : "Clear Form"}
             </Button>
-            <Button className="bg-general-primary text-primary-foreground" onClick={closeAndKeepForm}>
+            <Button
+              className="bg-general-primary text-primary-foreground"
+              onClick={closeAndKeepForm}
+            >
               {editConnectorName ? "Keep Editing" : "Keep Form"}
             </Button>
           </DialogFooter>
@@ -193,12 +195,25 @@ export function DatabaseAwareDestinationConnectorModal({
             </Button>
             <Button
               className="bg-general-primary text-primary-foreground"
-              disabled={!isFormComplete || sinkConnectorMutation.isPending || kafkaConnectorMutation.isPending || updateSinkConnectorMutation.isPending || updateKafkaConnectorMutation.isPending}
+              disabled={
+                !isFormComplete ||
+                sinkConnectorMutation.isPending ||
+                kafkaConnectorMutation.isPending ||
+                updateSinkConnectorMutation.isPending ||
+                updateKafkaConnectorMutation.isPending
+              }
               onClick={() => void handleCreate()}
             >
-              {sinkConnectorMutation.isPending || kafkaConnectorMutation.isPending || updateSinkConnectorMutation.isPending || updateKafkaConnectorMutation.isPending
-                ? editConnectorName ? "Saving..." : "Creating..."
-                : editConnectorName ? "Save" : "Yes, Create Now"}
+              {sinkConnectorMutation.isPending ||
+              kafkaConnectorMutation.isPending ||
+              updateSinkConnectorMutation.isPending ||
+              updateKafkaConnectorMutation.isPending
+                ? editConnectorName
+                  ? "Saving..."
+                  : "Creating..."
+                : editConnectorName
+                  ? "Save"
+                  : "Yes, Create Now"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -245,7 +260,9 @@ export function DatabaseAwareDestinationConnectorModal({
         onEscapeKeyDown={(event) => event.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle>{editConnectorName ? "Edit Destination" : "Create New Destination"}</DialogTitle>
+          <DialogTitle>
+            {editConnectorName ? "Edit Destination" : "Create New Destination"}
+          </DialogTitle>
         </DialogHeader>
 
         <DestinationStepper
@@ -265,74 +282,91 @@ export function DatabaseAwareDestinationConnectorModal({
               sourceOptions={sourceOptions}
               sourceNode={sourceNode}
               sourceTables={sourceTables}
-              sourceTopics={sourceTopics}
               isLoading={isLoadingSourceDetails}
               isEditMode={isKafkaEditMode}
             />
-          ) : activeStep?.key === "identity" && (
-            <div className="space-y-4">
-              <DestinationField label="Choose Source Name" required tooltip="Select the source connector that will feed this destination. Source topic and metadata are taken from this selection.">
-                <SelectDropdown
-                  value={config["source.connector.name"] ?? ""}
-                  onChange={(value) => updateConfig("source.connector.name", value)}
-                  placeholder="Select source connector"
-                  options={sourceOptions}
-                  triggerProps={{ disabled: isPostgresOrMysqlEditMode }}
-                />
-              </DestinationField>
-              <DestinationField label="Destination Type" required tooltip="Choose whether data will be sent to a database or Kafka. For this form, choose Database.">
-                <SelectDropdown
-                  value={config["destination.type"] ?? "database"}
-                  onChange={selectDestinationType}
-                  options={[
-                    { value: "database", label: "Database" },
-                    { value: "kafka", label: "Kafka" },
-                  ]}
-                  triggerProps={{ disabled: isPostgresOrMysqlEditMode }}
-                />
-              </DestinationField>
-              <DestinationField label="Database Type" required tooltip="Select the destination database type that will receive CDC data.">
-                <SelectDropdown
-                  value={databaseType}
-                  onChange={selectDatabase}
-                  placeholder="Select destination database type"
-                  options={destinationDatabaseOptions.map(({ icon, iconColor, ...option }) => ({
-                    ...option,
-                    icon: <OptionsIcon value={icon} color={iconColor} />,
-                  }))}
-                  triggerProps={{ disabled: isPostgresOrMysqlEditMode }}
-                />
-              </DestinationField>
-              <DestinationInput
-                label="Destination Connector Name"
-                value={config.name ?? ""}
-                onChange={(value) => updateConfig("name", value)}
-                placeholder="postgres-citus-dest-orders"
-                readOnly={isPostgresOrMysqlEditMode}
-                tooltip="Unique name for the destination connector used in monitoring and connector actions."
-              />
-              <ExtraFields>
-                <DestinationInput
-                  label="Task Max"
-                  type="number"
-                  optional
-                  value={config["tasks.max"] ?? ""}
-                  onChange={(value) => updateConfig("tasks.max", value)}
-                  placeholder="1"
-                  tooltip="Number of parallel tasks used by the destination connector. Start with 1 for easier monitoring."
-                />
-                {(databaseType === "MARIADB" || databaseType === "MYSQL") && (
-                  <DestinationInput
-                    label="JDBC URL Options"
-                    optional
-                    value={config["jdbc.options"] ?? ""}
-                    onChange={(value) => updateConfig("jdbc.options", value)}
-                    placeholder="useSSL=false&allowPublicKeyRetrieval=true"
-                    tooltip={databaseType === "MYSQL" || databaseType === "MARIADB" ? "Additional JDBC URL parameters for the destination database connection." : undefined}
+          ) : (
+            activeStep?.key === "identity" && (
+              <div className="space-y-4">
+                <DestinationField
+                  label="Choose Source Name"
+                  required
+                  tooltip="Select the source connector that will feed this destination. Source topic and metadata are taken from this selection."
+                >
+                  <SelectDropdown
+                    value={config["source.connector.name"] ?? ""}
+                    onChange={(value) => updateConfig("source.connector.name", value)}
+                    placeholder="Select source connector"
+                    options={sourceOptions}
+                    triggerProps={{ disabled: isPostgresOrMysqlEditMode }}
                   />
-                )}
-              </ExtraFields>
-            </div>
+                </DestinationField>
+                <DestinationField
+                  label="Destination Type"
+                  required
+                  tooltip="Choose whether data will be sent to a database or Kafka. For this form, choose Database."
+                >
+                  <SelectDropdown
+                    value={config["destination.type"] ?? "database"}
+                    onChange={selectDestinationType}
+                    options={[
+                      { value: "database", label: "Database" },
+                      { value: "kafka", label: "Kafka" },
+                    ]}
+                    triggerProps={{ disabled: isPostgresOrMysqlEditMode }}
+                  />
+                </DestinationField>
+                <DestinationField
+                  label="Database Type"
+                  required
+                  tooltip="Select the destination database type that will receive CDC data."
+                >
+                  <SelectDropdown
+                    value={databaseType}
+                    onChange={selectDatabase}
+                    placeholder="Select destination database type"
+                    options={destinationDatabaseOptions.map(({ icon, iconColor, ...option }) => ({
+                      ...option,
+                      icon: <OptionsIcon value={icon} color={iconColor} />,
+                    }))}
+                    triggerProps={{ disabled: isPostgresOrMysqlEditMode }}
+                  />
+                </DestinationField>
+                <DestinationInput
+                  label="Destination Connector Name"
+                  value={config.name ?? ""}
+                  onChange={(value) => updateConfig("name", value)}
+                  placeholder="postgres-citus-dest-orders"
+                  readOnly={isPostgresOrMysqlEditMode}
+                  tooltip="Unique name for the destination connector used in monitoring and connector actions."
+                />
+                <ExtraFields>
+                  <DestinationInput
+                    label="Task Max"
+                    type="number"
+                    optional
+                    value={config["tasks.max"] ?? ""}
+                    onChange={(value) => updateConfig("tasks.max", value)}
+                    placeholder="1"
+                    tooltip="Number of parallel tasks used by the destination connector. Start with 1 for easier monitoring."
+                  />
+                  {(databaseType === "MARIADB" || databaseType === "MYSQL") && (
+                    <DestinationInput
+                      label="JDBC URL Options"
+                      optional
+                      value={config["jdbc.options"] ?? ""}
+                      onChange={(value) => updateConfig("jdbc.options", value)}
+                      placeholder="useSSL=false&allowPublicKeyRetrieval=true"
+                      tooltip={
+                        databaseType === "MYSQL" || databaseType === "MARIADB"
+                          ? "Additional JDBC URL parameters for the destination database connection."
+                          : undefined
+                      }
+                    />
+                  )}
+                </ExtraFields>
+              </div>
+            )
           )}
 
           {isKafkaDestination && activeStep?.key === "connection" && (
@@ -348,45 +382,111 @@ export function DatabaseAwareDestinationConnectorModal({
           {isKafkaDestination && activeStep?.key === "write" && (
             <KafkaOutputFormatStep config={config} />
           )}
-          {!isKafkaDestination && databaseType === "CLICKHOUSE" && activeStep?.key === "connection" && (
-            <div className="space-y-4"><DestinationConnectionTest status={connectionStatus} canRunTest={[config.hostname, config.port, config.database, config.username, config.password].every(Boolean)} onRunTest={() => void runConnectionTest()} /><ClickHouseConnectionStep config={config} onChange={updateConfig} /></div>
-          )}
+          {!isKafkaDestination &&
+            databaseType === "CLICKHOUSE" &&
+            activeStep?.key === "connection" && (
+              <div className="space-y-4">
+                <DestinationConnectionTest
+                  status={connectionStatus}
+                  canRunTest={[
+                    config.hostname,
+                    config.port,
+                    config.database,
+                    config.username,
+                    config.password,
+                  ].every(Boolean)}
+                  onRunTest={() => void runConnectionTest()}
+                />
+                <ClickHouseConnectionStep config={config} onChange={updateConfig} />
+              </div>
+            )}
           {!isKafkaDestination && databaseType === "CLICKHOUSE" && activeStep?.key === "write" && (
             <ClickHouseWriteStep config={config} onChange={updateConfig} />
           )}
-          {!isKafkaDestination && databaseType === "CLICKHOUSE" && activeStep?.key === "inherited" && (
-            <InheritedSourceStep
-              config={config}
-              onChange={updateConfig}
-              sourceTables={sourceTables}
-              sourceTopics={sourceTopics}
-              isLoading={isLoadingSourceDetails}
-              isEditMode={isPostgresOrMysqlEditMode}
-            />
-          )}
+          {!isKafkaDestination &&
+            databaseType === "CLICKHOUSE" &&
+            activeStep?.key === "inherited" && (
+              <InheritedSourceStep
+                config={config}
+                onChange={updateConfig}
+                sourceTables={sourceTables}
+                sourceTopics={sourceTopics}
+                isLoading={isLoadingSourceDetails}
+                isEditMode={isPostgresOrMysqlEditMode}
+              />
+            )}
 
-          {!isKafkaDestination && (databaseType === "POSTGRESQL" || databaseType === "MARIADB" || databaseType === "MYSQL" || databaseType === "SQLSERVER" || databaseType === "ORACLEDB") && activeStep?.key === "connection" && (
-            <div className="space-y-4"><DestinationConnectionTest status={connectionStatus} canRunTest={[config["database.host"], config["database.port"], config["database.name"], config["connection.username"], config["connection.password"]].every(Boolean)} onRunTest={() => void runConnectionTest()} /><DatabaseConnectionStep config={config} onChange={updateConfig} databaseType={databaseType} /></div>
-          )}
-          {!isKafkaDestination && (databaseType === "POSTGRESQL" || databaseType === "MARIADB" || databaseType === "MYSQL" || databaseType === "SQLSERVER" || databaseType === "ORACLEDB") && activeStep?.key === "write" && (
-            <PostgreSqlWriteStep config={config} onChange={updateConfig} showTooltips={databaseType === "POSTGRESQL" || databaseType === "MYSQL" || databaseType === "MARIADB" || databaseType === "SQLSERVER" || databaseType === "ORACLEDB"} />
-          )}
-          {!isKafkaDestination && (databaseType === "POSTGRESQL" || databaseType === "MARIADB" || databaseType === "MYSQL" || databaseType === "SQLSERVER" || databaseType === "ORACLEDB") && activeStep?.key === "inherited" && (
-            <InheritedSourceStep
-              config={config}
-              onChange={updateConfig}
-              sourceTables={sourceTables}
-              sourceTopics={sourceTopics}
-              isLoading={isLoadingSourceDetails}
-              isEditMode={isPostgresOrMysqlEditMode}
-            />
-          )}
+          {!isKafkaDestination &&
+            (databaseType === "POSTGRESQL" ||
+              databaseType === "MARIADB" ||
+              databaseType === "MYSQL" ||
+              databaseType === "SQLSERVER" ||
+              databaseType === "ORACLEDB") &&
+            activeStep?.key === "connection" && (
+              <div className="space-y-4">
+                <DestinationConnectionTest
+                  status={connectionStatus}
+                  canRunTest={[
+                    config["database.host"],
+                    config["database.port"],
+                    config["database.name"],
+                    config["connection.username"],
+                    config["connection.password"],
+                  ].every(Boolean)}
+                  onRunTest={() => void runConnectionTest()}
+                />
+                <DatabaseConnectionStep
+                  config={config}
+                  onChange={updateConfig}
+                  databaseType={databaseType}
+                />
+              </div>
+            )}
+          {!isKafkaDestination &&
+            (databaseType === "POSTGRESQL" ||
+              databaseType === "MARIADB" ||
+              databaseType === "MYSQL" ||
+              databaseType === "SQLSERVER" ||
+              databaseType === "ORACLEDB") &&
+            activeStep?.key === "write" && (
+              <PostgreSqlWriteStep
+                config={config}
+                onChange={updateConfig}
+                showTooltips={
+                  databaseType === "POSTGRESQL" ||
+                  databaseType === "MYSQL" ||
+                  databaseType === "MARIADB" ||
+                  databaseType === "SQLSERVER" ||
+                  databaseType === "ORACLEDB"
+                }
+              />
+            )}
+          {!isKafkaDestination &&
+            (databaseType === "POSTGRESQL" ||
+              databaseType === "MARIADB" ||
+              databaseType === "MYSQL" ||
+              databaseType === "SQLSERVER" ||
+              databaseType === "ORACLEDB") &&
+            activeStep?.key === "inherited" && (
+              <InheritedSourceStep
+                config={config}
+                onChange={updateConfig}
+                sourceTables={sourceTables}
+                sourceTopics={sourceTopics}
+                isLoading={isLoadingSourceDetails}
+                isEditMode={isPostgresOrMysqlEditMode}
+              />
+            )}
         </div>
 
         <DialogFooter className="flex w-full shrink-0 justify-between border-t pt-4 sm:justify-between">
           <ResetFormPopover onReset={reset} />
           <div className="flex gap-2">
-            <Button variant="outline" disabled={step === 1} onClick={() => setStep((value) => value - 1)}>
+            <Button
+              variant="outline"
+              disabled={step === 1}
+              onClick={() => setStep((value) => value - 1)}
+            >
               Back
             </Button>
             <Button
@@ -413,7 +513,6 @@ function KafkaSourceContextStep({
   sourceOptions,
   sourceNode,
   sourceTables,
-  sourceTopics,
   isLoading,
   isEditMode,
 }: {
@@ -423,24 +522,71 @@ function KafkaSourceContextStep({
   sourceOptions: { value: string; label: string }[];
   sourceNode: { dbType: string } | undefined;
   sourceTables: string[];
-  sourceTopics: string[];
   isLoading: boolean;
   isEditMode: boolean;
 }) {
   return (
     <div className="space-y-4">
-      <DestinationField label="Choose Source Name" required tooltip="Select the source connector to send to Kafka target. The system will automatically load its topic and source metadata.">
-        <SelectDropdown value={config["source.connector.name"] ?? ""} onChange={(value) => onChange("source.connector.name", value)} placeholder="Select source connector" options={sourceOptions} triggerProps={{ disabled: isEditMode }} />
+      <DestinationField
+        label="Choose Source Name"
+        required
+        tooltip="Select the source connector to send to Kafka target. The system will automatically load its topic and source metadata."
+      >
+        <SelectDropdown
+          value={config["source.connector.name"] ?? ""}
+          onChange={(value) => onChange("source.connector.name", value)}
+          placeholder="Select source connector"
+          options={sourceOptions}
+          triggerProps={{ disabled: isEditMode }}
+        />
       </DestinationField>
-      <DestinationField label="Destination Type" required tooltip="Choose the destination type. For this form, select Kafka.">
-        <SelectDropdown value="kafka" onChange={onDestinationTypeChange} options={[{ value: "database", label: "Database" }, { value: "kafka", label: "Kafka" }]} triggerProps={{ disabled: isEditMode }} />
+      <DestinationField
+        label="Destination Type"
+        required
+        tooltip="Choose the destination type. For this form, select Kafka."
+      >
+        <SelectDropdown
+          value="kafka"
+          onChange={onDestinationTypeChange}
+          options={[
+            { value: "database", label: "Database" },
+            { value: "kafka", label: "Kafka" },
+          ]}
+          triggerProps={{ disabled: isEditMode }}
+        />
       </DestinationField>
-      <DestinationInput label="Source Connector Name" readOnly value={config["source.connector.name"] ?? ""} onChange={() => undefined} placeholder="Selected source connector" tooltip="Name of the source connector that provides the data. This field is informational and should not be edited." />
-      <DestinationInput label="Source DB Type" readOnly value={sourceNode?.dbType ?? ""} onChange={() => undefined} placeholder={isLoading ? "Loading source details..." : "Source database type"} tooltip="Source database type that produced the CDC event, such as PostgreSQL, MySQL, MariaDB, SQL Server, or Oracle." />
-      <DestinationInput label="Source Collection / Table" readOnly value={sourceTables[0] ?? ""} onChange={() => undefined} placeholder={isLoading ? "Loading source details..." : "Source table or collection"} tooltip="Source table or collection whose data will be sent to the Kafka target." />
-      <DestinationField label="Source Topic" required tooltip="Kafka topic produced by the source connector and consumed by this destination connector.">
-        <SelectDropdown value={config.topics ?? ""} onChange={(value) => onChange("topics", value)} placeholder={isLoading ? "Loading source details..." : "Select source topic"} options={sourceTopics.map((topic) => ({ value: topic, label: topic }))} triggerProps={{ disabled: isEditMode }} />
-      </DestinationField>
+      <DestinationInput
+        label="Source Connector Name"
+        readOnly
+        value={config["source.connector.name"] ?? ""}
+        onChange={() => undefined}
+        placeholder="Selected source connector"
+        tooltip="Name of the source connector that provides the data. This field is informational and should not be edited."
+      />
+      <DestinationInput
+        label="Source DB Type"
+        readOnly
+        value={sourceNode?.dbType ?? ""}
+        onChange={() => undefined}
+        placeholder={isLoading ? "Loading source details..." : "Source database type"}
+        tooltip="Source database type that produced the CDC event, such as PostgreSQL, MySQL, MariaDB, SQL Server, or Oracle."
+      />
+      <DestinationInput
+        label="Source Collection / Table"
+        readOnly
+        value={sourceTables[0] ?? ""}
+        onChange={() => undefined}
+        placeholder={isLoading ? "Loading source details..." : "Source table or collection"}
+        tooltip="Source table or collection whose data will be sent to the Kafka target."
+      />
+      <DestinationInput
+        label="Source Topic"
+        readOnly
+        value={config.topics ?? ""}
+        onChange={() => undefined}
+        placeholder={isLoading ? "Loading source details..." : "No source topic found"}
+        tooltip="Kafka topic loaded automatically from the selected source connector. This field cannot be edited."
+      />
     </div>
   );
 }
@@ -467,9 +613,227 @@ function KafkaTargetDestinationStep({
         canRunTest={canRunTest}
         onRunTest={onRunTest}
       />
-      <DestinationInput label="Connector Name" value={config.name ?? ""} onChange={(value) => onChange("name", value)} placeholder="mirror-orders-to-kafka-analytics" readOnly={isEditMode} tooltip="Unique Kafka-to-Kafka connector name created in Kafka Connect." />
-      <DestinationInput label="Task Max" type="number" min={1} value={config["tasks.max"] ?? ""} onChange={(value) => onChange("tasks.max", value)} placeholder="1" tooltip="Number of parallel tasks used by the Kafka destination connector." />
+      <DestinationInput
+        label="Connector Name"
+        value={config.name ?? ""}
+        onChange={(value) => onChange("name", value)}
+        placeholder="mirror-orders-to-kafka-analytics"
+        readOnly={isEditMode}
+        tooltip="Unique Kafka-to-Kafka connector name created in Kafka Connect."
+      />
+      <DestinationInput
+        label="Target Cluster Bootstrap Servers"
+        value={config["target.cluster.bootstrap.servers"] ?? ""}
+        onChange={(value) => onChange("target.cluster.bootstrap.servers", value)}
+        placeholder="kafka1:9092,kafka2:9092,kafka3:9092"
+        tooltip="Kafka target broker address. You can enter one or multiple brokers separated by commas."
+      />
+      <DestinationInput
+        label="Task Max"
+        type="number"
+        min={1}
+        value={config["tasks.max"] ?? ""}
+        onChange={(value) => onChange("tasks.max", value)}
+        placeholder="1"
+        tooltip="Number of parallel tasks used by the Kafka destination connector."
+      />
+      <KafkaSecurityCertificateFields config={config} onChange={onChange} isEditMode={isEditMode} />
     </div>
+  );
+}
+
+function KafkaSecurityCertificateFields({
+  config,
+  onChange,
+  isEditMode,
+}: {
+  config: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+  isEditMode: boolean;
+}) {
+  const securityProtocol = config["target.cluster.security.protocol"] ?? "PLAINTEXT";
+  const usesSasl = securityProtocol === "SASL_PLAINTEXT" || securityProtocol === "SASL_SSL";
+  const usesSsl = securityProtocol === "SSL" || securityProtocol === "SASL_SSL";
+  const usesMtls = usesSsl && config["ui.use_mtls"] === "true";
+  const secretPlaceholder = isEditMode
+    ? "Leave blank to keep the existing password"
+    : "Enter password";
+
+  return (
+    <section className="space-y-4 rounded-lg border p-4">
+      <div>
+        <h3 className="text-sm font-semibold">Security Certificate</h3>
+        <p className="text-muted-foreground mt-1 text-xs">
+          Configure authentication and certificates for the target Kafka cluster.
+        </p>
+      </div>
+
+      <DestinationField
+        label="Target Kafka Security Mode"
+        required
+        tooltip="Select PLAINTEXT, SSL, SASL_PLAINTEXT, or SASL_SSL for the target Kafka connection."
+      >
+        <SelectDropdown
+          value={securityProtocol}
+          onChange={(value) => onChange("target.cluster.security.protocol", value)}
+          options={[
+            { value: "PLAINTEXT", label: "PLAINTEXT" },
+            { value: "SSL", label: "SSL" },
+            { value: "SASL_PLAINTEXT", label: "SASL_PLAINTEXT" },
+            { value: "SASL_SSL", label: "SASL_SSL" },
+          ]}
+        />
+      </DestinationField>
+
+      {usesSasl && (
+        <>
+          <DestinationField
+            label="Target SASL Mechanism"
+            required
+            tooltip="SASL login mechanism used to authenticate to the target Kafka cluster."
+          >
+            <SelectDropdown
+              value={config["target.cluster.sasl.mechanism"] ?? "PLAIN"}
+              onChange={(value) => onChange("target.cluster.sasl.mechanism", value)}
+              options={[
+                { value: "PLAIN", label: "PLAIN" },
+                { value: "SCRAM-SHA-256", label: "SCRAM-SHA-256" },
+                { value: "SCRAM-SHA-512", label: "SCRAM-SHA-512" },
+              ]}
+            />
+          </DestinationField>
+          <DestinationInput
+            label="Target SASL Username"
+            value={config["target.cluster.sasl.username"] ?? ""}
+            onChange={(value) => onChange("target.cluster.sasl.username", value)}
+            placeholder="cdc_user"
+            tooltip="Username used to authenticate to the target Kafka cluster."
+          />
+          <DestinationInput
+            label="Target SASL Password"
+            type="password"
+            value={config["target.cluster.sasl.password"] ?? ""}
+            onChange={(value) => onChange("target.cluster.sasl.password", value)}
+            placeholder={secretPlaceholder}
+            tooltip="Sensitive password used for SASL authentication. Existing passwords are never displayed."
+          />
+        </>
+      )}
+
+      {usesSsl && (
+        <>
+          <DestinationInput
+            label="Target SSL Truststore Location"
+            optional
+            value={config["target.cluster.ssl.truststore.location"] ?? ""}
+            onChange={(value) => onChange("target.cluster.ssl.truststore.location", value)}
+            placeholder="/etc/kafka/secrets/kafka.client.truststore.jks"
+            tooltip="Path to the truststore file reachable by Kafka Connect."
+          />
+          <DestinationInput
+            label="Target SSL Truststore Password"
+            type="password"
+            optional
+            value={config["target.cluster.ssl.truststore.password"] ?? ""}
+            onChange={(value) => onChange("target.cluster.ssl.truststore.password", value)}
+            placeholder={secretPlaceholder}
+            tooltip="Sensitive password used to open the target Kafka truststore."
+          />
+          <DestinationField
+            label="Target SSL Truststore Type"
+            optional
+            tooltip="Select the type that matches the provided truststore file."
+          >
+            <SelectDropdown
+              value={config["target.cluster.ssl.truststore.type"] ?? "JKS"}
+              onChange={(value) => onChange("target.cluster.ssl.truststore.type", value)}
+              options={[
+                { value: "JKS", label: "JKS" },
+                { value: "PKCS12", label: "PKCS12" },
+              ]}
+            />
+          </DestinationField>
+          <DestinationField
+            label="Use Client Certificate / mTLS"
+            optional
+            tooltip="Enable this when the target Kafka cluster requires Kafka Connect to present a client certificate."
+          >
+            <SelectDropdown
+              value={config["ui.use_mtls"] ?? "false"}
+              onChange={(value) => onChange("ui.use_mtls", value)}
+              options={[
+                { value: "false", label: "False" },
+                { value: "true", label: "True" },
+              ]}
+            />
+          </DestinationField>
+
+          {usesMtls && (
+            <>
+              <DestinationInput
+                label="Target SSL Keystore Location"
+                value={config["target.cluster.ssl.keystore.location"] ?? ""}
+                onChange={(value) => onChange("target.cluster.ssl.keystore.location", value)}
+                placeholder="/etc/kafka/secrets/kafka.client.keystore.jks"
+                tooltip="Path to the client keystore file reachable by Kafka Connect."
+              />
+              <DestinationField
+                label="Target SSL Keystore Type"
+                optional
+                tooltip="Select the type that matches the provided keystore file."
+              >
+                <SelectDropdown
+                  value={config["target.cluster.ssl.keystore.type"] ?? "JKS"}
+                  onChange={(value) => onChange("target.cluster.ssl.keystore.type", value)}
+                  options={[
+                    { value: "JKS", label: "JKS" },
+                    { value: "PKCS12", label: "PKCS12" },
+                  ]}
+                />
+              </DestinationField>
+              <DestinationInput
+                label="Target SSL Keystore Password"
+                type="password"
+                value={config["target.cluster.ssl.keystore.password"] ?? ""}
+                onChange={(value) => onChange("target.cluster.ssl.keystore.password", value)}
+                placeholder={secretPlaceholder}
+                tooltip="Sensitive password used to open the client keystore."
+              />
+              <DestinationInput
+                label="Target SSL Key Password"
+                type="password"
+                value={config["target.cluster.ssl.key.password"] ?? ""}
+                onChange={(value) => onChange("target.cluster.ssl.key.password", value)}
+                placeholder={secretPlaceholder}
+                tooltip="Sensitive password for the private key inside the client keystore."
+              />
+            </>
+          )}
+
+          <ExtraFields label="Additional security fields">
+            <DestinationField
+              label="SSL Endpoint Identification Algorithm"
+              optional
+              tooltip="Use https to verify that broker hostnames match their certificates. Leave blank only when explicitly approved."
+            >
+              <SelectDropdown
+                value={config["target.cluster.ssl.endpoint.identification.algorithm"] || "disabled"}
+                onChange={(value) =>
+                  onChange(
+                    "target.cluster.ssl.endpoint.identification.algorithm",
+                    value === "disabled" ? "" : value
+                  )
+                }
+                options={[
+                  { value: "https", label: "https (recommended)" },
+                  { value: "disabled", label: "Blank (hostname verification disabled)" },
+                ]}
+              />
+            </DestinationField>
+          </ExtraFields>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -486,12 +850,36 @@ function KafkaConnectionTest({
   const failed = status === "failed";
 
   return (
-    <section className={cn("flex items-center justify-between gap-4 rounded-lg border px-4 py-3", connected ? "border-teal-400 bg-teal-50/70" : failed ? "border-red-400 bg-red-50/70" : "border-blue-400 bg-blue-50/60")}>
+    <section
+      className={cn(
+        "flex items-center justify-between gap-4 rounded-lg border px-4 py-3",
+        connected
+          ? "border-teal-400 bg-teal-50/70"
+          : failed
+            ? "border-red-400 bg-red-50/70"
+            : "border-blue-400 bg-blue-50/60"
+      )}
+    >
       <div>
-        <p className="text-sm font-semibold">{connected ? "Kafka Connected" : failed ? "Kafka Connection Failed" : "Kafka Connection Test"}</p>
-        <p className="text-muted-foreground text-xs">{connected ? "The current Step 2 configuration is reachable" : "The test sends all current values from this step, including SSL and additional settings."}</p>
+        <p className="text-sm font-semibold">
+          {connected
+            ? "Kafka Connected"
+            : failed
+              ? "Kafka Connection Failed"
+              : "Kafka Connection Test"}
+        </p>
+        <p className="text-muted-foreground text-xs">
+          {connected
+            ? "The current Step 2 configuration is reachable"
+            : "The test sends all current values from this step, including SSL and additional settings."}
+        </p>
       </div>
-      <Button variant="outline" size="sm" disabled={!canRunTest || status === "testing" || connected} onClick={onRunTest}>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={!canRunTest || status === "testing" || connected}
+        onClick={onRunTest}
+      >
         {status === "testing" ? "Testing..." : failed ? "Retry Test" : "Run Test"}
       </Button>
     </section>
@@ -530,14 +918,57 @@ function ClickHouseConnectionStep({
 }) {
   return (
     <div className="space-y-4">
-      <DestinationInput label="Database Host" value={config.hostname ?? ""} onChange={(value) => onChange("hostname", value)} placeholder="<DESTINATION_DB_HOST>" tooltip="Host or IP address of the destination database that can be reached by Kafka Connect." />
-      <DestinationInput label="Database Port" type="number" value={config.port ?? ""} onChange={(value) => onChange("port", value)} placeholder="8123" tooltip="Destination database port based on the selected database engine." />
-      <DestinationInput label="Database Name" value={config.database ?? ""} onChange={(value) => onChange("database", value)} placeholder="clickhouse_cdc" tooltip="Database or service name where replicated data will be written." />
-      <DestinationInput label="Database Username" value={config.username ?? ""} onChange={(value) => onChange("username", value)} placeholder="sink_user" tooltip="Username used by the connector to write data to the destination database." />
-      <DestinationInput label="Database Password" type="password" value={config.password ?? ""} onChange={(value) => onChange("password", value)} placeholder="<SINK_PASSWORD>" tooltip="Password for the destination database user." />
+      <DestinationInput
+        label="Database Host"
+        value={config.hostname ?? ""}
+        onChange={(value) => onChange("hostname", value)}
+        placeholder="<DESTINATION_DB_HOST>"
+        tooltip="Host or IP address of the destination database that can be reached by Kafka Connect."
+      />
+      <DestinationInput
+        label="Database Port"
+        type="number"
+        value={config.port ?? ""}
+        onChange={(value) => onChange("port", value)}
+        placeholder="8123"
+        tooltip="Destination database port based on the selected database engine."
+      />
+      <DestinationInput
+        label="Database Name"
+        value={config.database ?? ""}
+        onChange={(value) => onChange("database", value)}
+        placeholder="clickhouse_cdc"
+        tooltip="Database or service name where replicated data will be written."
+      />
+      <DestinationInput
+        label="Database Username"
+        value={config.username ?? ""}
+        onChange={(value) => onChange("username", value)}
+        placeholder="sink_user"
+        tooltip="Username used by the connector to write data to the destination database."
+      />
+      <DestinationInput
+        label="Database Password"
+        type="password"
+        value={config.password ?? ""}
+        onChange={(value) => onChange("password", value)}
+        placeholder="<SINK_PASSWORD>"
+        tooltip="Password for the destination database user."
+      />
       <ExtraFields>
-        <DestinationField label="Quote Identifiers" optional tooltip="If enabled, table and column names are quoted so uppercase/lowercase is preserved.">
-          <SelectDropdown value={config["quote.identifiers"] ?? "false"} onChange={(value) => onChange("quote.identifiers", value)} options={[{ value: "false", label: "False" }, { value: "true", label: "True" }]} />
+        <DestinationField
+          label="Quote Identifiers"
+          optional
+          tooltip="If enabled, table and column names are quoted so uppercase/lowercase is preserved."
+        >
+          <SelectDropdown
+            value={config["quote.identifiers"] ?? "false"}
+            onChange={(value) => onChange("quote.identifiers", value)}
+            options={[
+              { value: "false", label: "False" },
+              { value: "true", label: "True" },
+            ]}
+          />
         </DestinationField>
       </ExtraFields>
     </div>
@@ -553,25 +984,111 @@ function ClickHouseWriteStep({
 }) {
   return (
     <div className="space-y-4">
-      <DestinationInput label="Target Table Name" value={config["clickhouse.target.table"] ?? ""} onChange={(value) => onChange("clickhouse.target.table", value)} placeholder="orders_sink" tooltip="Destination table that will receive CDC data from the selected source topic." />
-      <DestinationInput label="Primary Key Fields" value={config["primary.key.fields"] ?? ""} onChange={(value) => onChange("primary.key.fields", value)} placeholder="id" tooltip="Primary key columns used to decide which destination row should be inserted, updated, or deleted." />
-      <DestinationField label="Primary Key Mode" optional tooltip="Defines where the connector reads the primary key from. For Debezium CDC, record_key is usually used.">
-        <SelectDropdown value={config["primary.key.mode"] ?? "record_key"} onChange={(value) => onChange("primary.key.mode", value)} options={[{ value: "record_key", label: "Record Key" }, { value: "record_value", label: "Record Value" }, { value: "kafka", label: "Kafka" }]} />
+      <DestinationInput
+        label="Target Table Name"
+        value={config["clickhouse.target.table"] ?? ""}
+        onChange={(value) => onChange("clickhouse.target.table", value)}
+        placeholder="orders_sink"
+        tooltip="Destination table that will receive CDC data from the selected source topic."
+      />
+      <DestinationInput
+        label="Primary Key Fields"
+        value={config["primary.key.fields"] ?? ""}
+        onChange={(value) => onChange("primary.key.fields", value)}
+        placeholder="id"
+        tooltip="Primary key columns used to decide which destination row should be inserted, updated, or deleted."
+      />
+      <DestinationField
+        label="Primary Key Mode"
+        optional
+        tooltip="Defines where the connector reads the primary key from. For Debezium CDC, record_key is usually used."
+      >
+        <SelectDropdown
+          value={config["primary.key.mode"] ?? "record_key"}
+          onChange={(value) => onChange("primary.key.mode", value)}
+          options={[
+            { value: "record_key", label: "Record Key" },
+            { value: "record_value", label: "Record Value" },
+            { value: "kafka", label: "Kafka" },
+          ]}
+        />
       </DestinationField>
-      <DestinationField label="Insert Mode" required tooltip="Defines how records are written to the destination table. Upsert inserts new rows and updates existing rows based on the primary key.">
-        <SelectDropdown value={config["insert.mode"] ?? "upsert"} onChange={(value) => onChange("insert.mode", value)} options={[{ value: "insert", label: "Insert" }, { value: "upsert", label: "Upsert" }, { value: "update", label: "Update" }]} />
+      <DestinationField
+        label="Insert Mode"
+        required
+        tooltip="Defines how records are written to the destination table. Upsert inserts new rows and updates existing rows based on the primary key."
+      >
+        <SelectDropdown
+          value={config["insert.mode"] ?? "upsert"}
+          onChange={(value) => onChange("insert.mode", value)}
+          options={[
+            { value: "insert", label: "Insert" },
+            { value: "upsert", label: "Upsert" },
+            { value: "update", label: "Update" },
+          ]}
+        />
       </DestinationField>
       <ExtraFields>
-        <DestinationField label="Schema Evolution" optional tooltip="Controls whether the connector may adjust the destination table structure when source columns change.">
-          <SelectDropdown value={config["schema.evolution"] ?? "basic"} onChange={(value) => onChange("schema.evolution", value)} options={[{ value: "basic", label: "Basic" }, { value: "none", label: "None" }]} />
+        <DestinationField
+          label="Schema Evolution"
+          optional
+          tooltip="Controls whether the connector may adjust the destination table structure when source columns change."
+        >
+          <SelectDropdown
+            value={config["schema.evolution"] ?? "basic"}
+            onChange={(value) => onChange("schema.evolution", value)}
+            options={[
+              { value: "basic", label: "Basic" },
+              { value: "none", label: "None" },
+            ]}
+          />
         </DestinationField>
-        <DestinationField label="Delete Enabled" optional tooltip="Controls whether delete operations from the source are also applied to the destination database.">
-          <SelectDropdown value={config["delete.enabled"] ?? "true"} onChange={(value) => onChange("delete.enabled", value)} options={[{ value: "true", label: "True" }, { value: "false", label: "False" }]} />
+        <DestinationField
+          label="Delete Enabled"
+          optional
+          tooltip="Controls whether delete operations from the source are also applied to the destination database."
+        >
+          <SelectDropdown
+            value={config["delete.enabled"] ?? "true"}
+            onChange={(value) => onChange("delete.enabled", value)}
+            options={[
+              { value: "true", label: "True" },
+              { value: "false", label: "False" },
+            ]}
+          />
         </DestinationField>
-        <DestinationInput label="Batch Size" type="number" optional value={config["batch.size"] ?? "3000"} onChange={(value) => onChange("batch.size", value)} placeholder="3000" tooltip="Number of records processed in one write batch to the destination database." />
-        <DestinationInput label="DB Destination Transform Mode" optional readOnly value={config["db.transform.mode"] ?? "Normal Debezium"} onChange={() => undefined} placeholder="Normal Debezium" tooltip="Transform mode for database destination. Flat JSON/unwrap is not used for DB destinations." />
-        <DestinationField label="Delete Tombstone Handling" optional tooltip="Controls how the connector handles tombstone/null messages from Kafka, if any.">
-          <SelectDropdown value={config["transforms.unwrap.delete.handling.mode"] ?? "rewrite"} onChange={(value) => onChange("transforms.unwrap.delete.handling.mode", value)} options={[{ value: "rewrite", label: "Rewrite" }, { value: "drop", label: "Drop" }, { value: "none", label: "None" }]} />
+        <DestinationInput
+          label="Batch Size"
+          type="number"
+          optional
+          value={config["batch.size"] ?? "3000"}
+          onChange={(value) => onChange("batch.size", value)}
+          placeholder="3000"
+          tooltip="Number of records processed in one write batch to the destination database."
+        />
+        <DestinationInput
+          label="DB Destination Transform Mode"
+          optional
+          readOnly
+          value={config["db.transform.mode"] ?? "Normal Debezium"}
+          onChange={() => undefined}
+          placeholder="Normal Debezium"
+          tooltip="Transform mode for database destination. Flat JSON/unwrap is not used for DB destinations."
+        />
+        <DestinationField
+          label="Delete Tombstone Handling"
+          optional
+          tooltip="Controls how the connector handles tombstone/null messages from Kafka, if any."
+        >
+          <SelectDropdown
+            value={config["transforms.unwrap.delete.handling.mode"] ?? "rewrite"}
+            onChange={(value) => onChange("transforms.unwrap.delete.handling.mode", value)}
+            options={[
+              { value: "rewrite", label: "Rewrite" },
+              { value: "drop", label: "Drop" },
+              { value: "none", label: "None" },
+            ]}
+          />
         </DestinationField>
       </ExtraFields>
     </div>
@@ -590,7 +1107,8 @@ function DatabaseConnectionStep({
   const isPostgres = databaseType === "POSTGRESQL";
   const isSqlServer = databaseType === "SQLSERVER";
   const isOracle = databaseType === "ORACLEDB";
-  const showTooltips = isPostgres || databaseType === "MYSQL" || databaseType === "MARIADB" || isSqlServer || isOracle;
+  const showTooltips =
+    isPostgres || databaseType === "MYSQL" || databaseType === "MARIADB" || isSqlServer || isOracle;
   const databasePlaceholder =
     databaseType === "MYSQL"
       ? "cdc_sink"
@@ -602,22 +1120,120 @@ function DatabaseConnectionStep({
 
   return (
     <div className="space-y-4">
-      <DestinationInput label="Database Host" value={config["database.host"] ?? ""} onChange={(value) => onChange("database.host", value)} placeholder="<DESTINATION_DB_HOST>" tooltip={showTooltips ? "Host or IP address of the destination database that can be reached by Kafka Connect." : undefined} />
-      <DestinationInput label="Database Port" type="number" value={config["database.port"] ?? ""} onChange={(value) => onChange("database.port", value)} placeholder={isPostgres ? "5432" : isSqlServer ? "1433" : isOracle ? "1521" : "3306"} tooltip={showTooltips ? "Destination database port based on the selected database engine." : undefined} />
-      <DestinationInput label={isOracle ? "Service Name" : "Database Name"} value={config["database.name"] ?? ""} onChange={(value) => onChange("database.name", value)} placeholder={isPostgres ? "postgres" : databasePlaceholder} tooltip={showTooltips ? "Database or service name where replicated data will be written." : undefined} />
-      <DestinationInput label="Database Username" value={config["connection.username"] ?? ""} onChange={(value) => onChange("connection.username", value)} placeholder="sink_user" tooltip={showTooltips ? "Username used by the connector to write data to the destination database." : undefined} />
-      <DestinationInput label="Database Password" type="password" value={config["connection.password"] ?? ""} onChange={(value) => onChange("connection.password", value)} placeholder="<SINK_PASSWORD>" tooltip={showTooltips ? "Password for the destination database user." : undefined} />
-      {(isPostgres || isSqlServer || isOracle) && <DestinationInput label="Schema" optional={!isSqlServer} value={config["database.schema"] ?? ""} onChange={(value) => onChange("database.schema", value)} placeholder={isPostgres ? "public" : isSqlServer ? "dbo" : "ORACLE_SINK"} tooltip={showTooltips ? "Schema or owner where the destination table exists." : undefined} />}
+      <DestinationInput
+        label="Database Host"
+        value={config["database.host"] ?? ""}
+        onChange={(value) => onChange("database.host", value)}
+        placeholder="<DESTINATION_DB_HOST>"
+        tooltip={
+          showTooltips
+            ? "Host or IP address of the destination database that can be reached by Kafka Connect."
+            : undefined
+        }
+      />
+      <DestinationInput
+        label="Database Port"
+        type="number"
+        value={config["database.port"] ?? ""}
+        onChange={(value) => onChange("database.port", value)}
+        placeholder={isPostgres ? "5432" : isSqlServer ? "1433" : isOracle ? "1521" : "3306"}
+        tooltip={
+          showTooltips
+            ? "Destination database port based on the selected database engine."
+            : undefined
+        }
+      />
+      <DestinationInput
+        label={isOracle ? "Service Name" : "Database Name"}
+        value={config["database.name"] ?? ""}
+        onChange={(value) => onChange("database.name", value)}
+        placeholder={isPostgres ? "postgres" : databasePlaceholder}
+        tooltip={
+          showTooltips
+            ? "Database or service name where replicated data will be written."
+            : undefined
+        }
+      />
+      <DestinationInput
+        label="Database Username"
+        value={config["connection.username"] ?? ""}
+        onChange={(value) => onChange("connection.username", value)}
+        placeholder="sink_user"
+        tooltip={
+          showTooltips
+            ? "Username used by the connector to write data to the destination database."
+            : undefined
+        }
+      />
+      <DestinationInput
+        label="Database Password"
+        type="password"
+        value={config["connection.password"] ?? ""}
+        onChange={(value) => onChange("connection.password", value)}
+        placeholder="<SINK_PASSWORD>"
+        tooltip={showTooltips ? "Password for the destination database user." : undefined}
+      />
+      {(isPostgres || isSqlServer || isOracle) && (
+        <DestinationInput
+          label="Schema"
+          optional={!isSqlServer}
+          value={config["database.schema"] ?? ""}
+          onChange={(value) => onChange("database.schema", value)}
+          placeholder={isPostgres ? "public" : isSqlServer ? "dbo" : "ORACLE_SINK"}
+          tooltip={showTooltips ? "Schema or owner where the destination table exists." : undefined}
+        />
+      )}
       <ExtraFields>
-        <DestinationField label="Quote Identifiers" optional tooltip={showTooltips ? "If enabled, table and column names are quoted so uppercase/lowercase is preserved." : undefined}>
-          <SelectDropdown value={config["quote.identifiers"] ?? ""} onChange={(value) => onChange("quote.identifiers", value)} options={[{ value: "false", label: "False" }, { value: "true", label: "True" }]} />
+        <DestinationField
+          label="Quote Identifiers"
+          optional
+          tooltip={
+            showTooltips
+              ? "If enabled, table and column names are quoted so uppercase/lowercase is preserved."
+              : undefined
+          }
+        >
+          <SelectDropdown
+            value={config["quote.identifiers"] ?? ""}
+            onChange={(value) => onChange("quote.identifiers", value)}
+            options={[
+              { value: "false", label: "False" },
+              { value: "true", label: "True" },
+            ]}
+          />
         </DestinationField>
-        {isSqlServer && <DestinationField label="Encrypt Connection" optional tooltip="Controls whether SQL Server connection encryption is enabled.">
-          <SelectDropdown value={config["database.encrypt"] ?? ""} onChange={(value) => onChange("database.encrypt", value)} options={[{ value: "false", label: "False" }, { value: "true", label: "True" }]} />
-        </DestinationField>}
-        {isSqlServer && <DestinationField label="Trust Server Certificate" optional tooltip="Controls whether the SQL Server certificate is trusted without full validation.">
-          <SelectDropdown value={config["database.trust.server.certificate"] ?? ""} onChange={(value) => onChange("database.trust.server.certificate", value)} options={[{ value: "true", label: "True" }, { value: "false", label: "False" }]} />
-        </DestinationField>}
+        {isSqlServer && (
+          <DestinationField
+            label="Encrypt Connection"
+            optional
+            tooltip="Controls whether SQL Server connection encryption is enabled."
+          >
+            <SelectDropdown
+              value={config["database.encrypt"] ?? ""}
+              onChange={(value) => onChange("database.encrypt", value)}
+              options={[
+                { value: "false", label: "False" },
+                { value: "true", label: "True" },
+              ]}
+            />
+          </DestinationField>
+        )}
+        {isSqlServer && (
+          <DestinationField
+            label="Trust Server Certificate"
+            optional
+            tooltip="Controls whether the SQL Server certificate is trusted without full validation."
+          >
+            <SelectDropdown
+              value={config["database.trust.server.certificate"] ?? ""}
+              onChange={(value) => onChange("database.trust.server.certificate", value)}
+              options={[
+                { value: "true", label: "True" },
+                { value: "false", label: "False" },
+              ]}
+            />
+          </DestinationField>
+        )}
       </ExtraFields>
     </div>
   );
@@ -634,25 +1250,148 @@ function PostgreSqlWriteStep({
 }) {
   return (
     <div className="space-y-4">
-      <DestinationInput label="Target Table Name" value={config["table.name.format"] ?? ""} onChange={(value) => onChange("table.name.format", value)} placeholder="orders_sink" tooltip={showTooltips ? "Destination table that will receive CDC data from the selected source topic." : undefined} />
-      <DestinationInput label="Primary Key Fields" value={config["primary.key.fields"] ?? ""} onChange={(value) => onChange("primary.key.fields", value)} placeholder="id" tooltip={showTooltips ? "Primary key columns used to decide which destination row should be inserted, updated, or deleted." : undefined} />
-      <DestinationField label="Primary Key Mode" optional tooltip={showTooltips ? "Defines where the connector reads the primary key from. For Debezium CDC, record_key is usually used." : undefined}>
-        <SelectDropdown value={config["primary.key.mode"] ?? ""} onChange={(value) => onChange("primary.key.mode", value)} options={[{ value: "record_key", label: "Record Key" }, { value: "record_value", label: "Record Value" }, { value: "kafka", label: "Kafka" }]} />
+      <DestinationInput
+        label="Target Table Name"
+        value={config["table.name.format"] ?? ""}
+        onChange={(value) => onChange("table.name.format", value)}
+        placeholder="orders_sink"
+        tooltip={
+          showTooltips
+            ? "Destination table that will receive CDC data from the selected source topic."
+            : undefined
+        }
+      />
+      <DestinationInput
+        label="Primary Key Fields"
+        value={config["primary.key.fields"] ?? ""}
+        onChange={(value) => onChange("primary.key.fields", value)}
+        placeholder="id"
+        tooltip={
+          showTooltips
+            ? "Primary key columns used to decide which destination row should be inserted, updated, or deleted."
+            : undefined
+        }
+      />
+      <DestinationField
+        label="Primary Key Mode"
+        optional
+        tooltip={
+          showTooltips
+            ? "Defines where the connector reads the primary key from. For Debezium CDC, record_key is usually used."
+            : undefined
+        }
+      >
+        <SelectDropdown
+          value={config["primary.key.mode"] ?? ""}
+          onChange={(value) => onChange("primary.key.mode", value)}
+          options={[
+            { value: "record_key", label: "Record Key" },
+            { value: "record_value", label: "Record Value" },
+            { value: "kafka", label: "Kafka" },
+          ]}
+        />
       </DestinationField>
-      <DestinationField label="Insert Mode" required tooltip={showTooltips ? "Defines how records are written to the destination table. Upsert inserts new rows and updates existing rows based on the primary key." : undefined}>
-        <SelectDropdown value={config["insert.mode"] ?? ""} onChange={(value) => onChange("insert.mode", value)} options={[{ value: "insert", label: "Insert" }, { value: "upsert", label: "Upsert" }, { value: "update", label: "Update" }]} />
+      <DestinationField
+        label="Insert Mode"
+        required
+        tooltip={
+          showTooltips
+            ? "Defines how records are written to the destination table. Upsert inserts new rows and updates existing rows based on the primary key."
+            : undefined
+        }
+      >
+        <SelectDropdown
+          value={config["insert.mode"] ?? ""}
+          onChange={(value) => onChange("insert.mode", value)}
+          options={[
+            { value: "insert", label: "Insert" },
+            { value: "upsert", label: "Upsert" },
+            { value: "update", label: "Update" },
+          ]}
+        />
       </DestinationField>
-      <DestinationField label="Schema Evolution" optional tooltip={showTooltips ? "Controls whether the connector may adjust the destination table structure when source columns change." : undefined}>
-        <SelectDropdown value={config["schema.evolution"] ?? ""} onChange={(value) => onChange("schema.evolution", value)} options={[{ value: "basic", label: "Basic" }, { value: "none", label: "None" }]} />
+      <DestinationField
+        label="Schema Evolution"
+        optional
+        tooltip={
+          showTooltips
+            ? "Controls whether the connector may adjust the destination table structure when source columns change."
+            : undefined
+        }
+      >
+        <SelectDropdown
+          value={config["schema.evolution"] ?? ""}
+          onChange={(value) => onChange("schema.evolution", value)}
+          options={[
+            { value: "basic", label: "Basic" },
+            { value: "none", label: "None" },
+          ]}
+        />
       </DestinationField>
       <ExtraFields>
-        <DestinationField label="Delete Enabled" optional tooltip={showTooltips ? "Controls whether delete operations from the source are also applied to the destination database." : undefined}>
-          <SelectDropdown value={config["delete.enabled"] ?? ""} onChange={(value) => onChange("delete.enabled", value)} options={[{ value: "true", label: "True" }, { value: "false", label: "False" }]} />
+        <DestinationField
+          label="Delete Enabled"
+          optional
+          tooltip={
+            showTooltips
+              ? "Controls whether delete operations from the source are also applied to the destination database."
+              : undefined
+          }
+        >
+          <SelectDropdown
+            value={config["delete.enabled"] ?? ""}
+            onChange={(value) => onChange("delete.enabled", value)}
+            options={[
+              { value: "true", label: "True" },
+              { value: "false", label: "False" },
+            ]}
+          />
         </DestinationField>
-        <DestinationInput label="Batch Size" type="number" optional value={config["batch.size"] ?? ""} onChange={(value) => onChange("batch.size", value)} placeholder="3000" tooltip={showTooltips ? "Number of records processed in one write batch to the destination database." : undefined} />
-        <DestinationInput label="DB Destination Transform Mode" optional readOnly value={config["db.transform.mode"] ?? ""} onChange={() => undefined} placeholder="Normal Debezium" tooltip={showTooltips ? "Transform mode for database destination. Flat JSON/unwrap is not used for DB destinations." : undefined} />
-        <DestinationField label="Delete Tombstone Handling" optional tooltip={showTooltips ? "Controls how the connector handles tombstone/null messages from Kafka, if any." : undefined}>
-          <SelectDropdown value={config["delete.tombstone.handling.mode"] ?? ""} onChange={(value) => onChange("delete.tombstone.handling.mode", value)} placeholder="Default system setting" options={[{ value: "rewrite", label: "Rewrite" }, { value: "drop", label: "Drop" }, { value: "none", label: "None" }]} />
+        <DestinationInput
+          label="Batch Size"
+          type="number"
+          optional
+          value={config["batch.size"] ?? ""}
+          onChange={(value) => onChange("batch.size", value)}
+          placeholder="3000"
+          tooltip={
+            showTooltips
+              ? "Number of records processed in one write batch to the destination database."
+              : undefined
+          }
+        />
+        <DestinationInput
+          label="DB Destination Transform Mode"
+          optional
+          readOnly
+          value={config["db.transform.mode"] ?? ""}
+          onChange={() => undefined}
+          placeholder="Normal Debezium"
+          tooltip={
+            showTooltips
+              ? "Transform mode for database destination. Flat JSON/unwrap is not used for DB destinations."
+              : undefined
+          }
+        />
+        <DestinationField
+          label="Delete Tombstone Handling"
+          optional
+          tooltip={
+            showTooltips
+              ? "Controls how the connector handles tombstone/null messages from Kafka, if any."
+              : undefined
+          }
+        >
+          <SelectDropdown
+            value={config["delete.tombstone.handling.mode"] ?? ""}
+            onChange={(value) => onChange("delete.tombstone.handling.mode", value)}
+            placeholder="Default system setting"
+            options={[
+              { value: "rewrite", label: "Rewrite" },
+              { value: "drop", label: "Drop" },
+              { value: "none", label: "None" },
+            ]}
+          />
         </DestinationField>
       </ExtraFields>
     </div>
@@ -676,10 +1415,34 @@ function InheritedSourceStep({
 }) {
   return (
     <div className="space-y-4">
-      <DestinationInput label="Source Connector Name" readOnly value={config["source.connector.name"] ?? ""} onChange={() => undefined} placeholder="Selected in Step 1" tooltip="Source connector name selected in Step 1. This field is read-only." />
-      <DestinationInput label="Source Table / Collection" readOnly value={sourceTables[0] ?? ""} onChange={() => undefined} placeholder={isLoading ? "Loading source details..." : "No source table found"} tooltip="Source table or collection where the CDC data originates." />
-      <DestinationField label="Source Topic" required tooltip="Kafka topic produced by the source connector and consumed by this destination connector.">
-        <SelectDropdown value={config.topics ?? ""} onChange={(value) => onChange("topics", value)} placeholder={isLoading ? "Loading source details..." : "Select source topic"} options={sourceTopics.map((topic) => ({ value: topic, label: topic }))} triggerProps={{ disabled: isEditMode }} />
+      <DestinationInput
+        label="Source Connector Name"
+        readOnly
+        value={config["source.connector.name"] ?? ""}
+        onChange={() => undefined}
+        placeholder="Selected in Step 1"
+        tooltip="Source connector name selected in Step 1. This field is read-only."
+      />
+      <DestinationInput
+        label="Source Table / Collection"
+        readOnly
+        value={sourceTables[0] ?? ""}
+        onChange={() => undefined}
+        placeholder={isLoading ? "Loading source details..." : "No source table found"}
+        tooltip="Source table or collection where the CDC data originates."
+      />
+      <DestinationField
+        label="Source Topic"
+        required
+        tooltip="Kafka topic produced by the source connector and consumed by this destination connector."
+      >
+        <SelectDropdown
+          value={config.topics ?? ""}
+          onChange={(value) => onChange("topics", value)}
+          placeholder={isLoading ? "Loading source details..." : "Select source topic"}
+          options={sourceTopics.map((topic) => ({ value: topic, label: topic }))}
+          triggerProps={{ disabled: isEditMode }}
+        />
       </DestinationField>
     </div>
   );
@@ -715,25 +1478,109 @@ function DestinationDraftPreview({
 }
 
 function isSensitiveDestinationKey(key: string) {
-  return key.toLowerCase().includes("password");
+  const normalizedKey = key.toLowerCase();
+  return normalizedKey.includes("password") || normalizedKey.includes("jaas.config");
 }
 
 function PreviewItem({ label, value }: { label: string; value: string }) {
-  return <div className="min-w-0"><p className="text-muted-foreground text-xs">{label}</p><p className="text-foreground truncate pt-1 text-sm font-medium">{value || "-"}</p></div>;
+  return (
+    <div className="min-w-0">
+      <p className="text-muted-foreground text-xs">{label}</p>
+      <p className="text-foreground truncate pt-1 text-sm font-medium">{value || "-"}</p>
+    </div>
+  );
 }
 
-
-function DestinationConnectionTest({ status, canRunTest, onRunTest }: { status: "idle" | "testing" | "connected" | "failed"; canRunTest: boolean; onRunTest: () => void }) {
+function DestinationConnectionTest({
+  status,
+  canRunTest,
+  onRunTest,
+}: {
+  status: "idle" | "testing" | "connected" | "failed";
+  canRunTest: boolean;
+  onRunTest: () => void;
+}) {
   const connected = status === "connected";
-  return <div className={cn("flex items-center justify-between rounded-lg border px-4 py-3", connected ? "border-teal-400 bg-teal-50/70" : status === "failed" ? "border-red-400 bg-red-50/70" : "border-blue-400 bg-blue-50/60")}><div><p className="text-sm font-semibold">{connected ? "Database Connected" : status === "failed" ? "Database Connection Failed" : "Database Connection Test"}</p><p className="text-muted-foreground text-xs">{connected ? "Connection is active and responding normally" : "Run a connection test before continuing"}</p></div><Button variant="outline" size="sm" disabled={!canRunTest || status === "testing" || connected} onClick={onRunTest}>{status === "testing" ? "Testing..." : "Run Test"}</Button></div>;
+  return (
+    <div
+      className={cn(
+        "flex items-center justify-between rounded-lg border px-4 py-3",
+        connected
+          ? "border-teal-400 bg-teal-50/70"
+          : status === "failed"
+            ? "border-red-400 bg-red-50/70"
+            : "border-blue-400 bg-blue-50/60"
+      )}
+    >
+      <div>
+        <p className="text-sm font-semibold">
+          {connected
+            ? "Database Connected"
+            : status === "failed"
+              ? "Database Connection Failed"
+              : "Database Connection Test"}
+        </p>
+        <p className="text-muted-foreground text-xs">
+          {connected
+            ? "Connection is active and responding normally"
+            : "Run a connection test before continuing"}
+        </p>
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={!canRunTest || status === "testing" || connected}
+        onClick={onRunTest}
+      >
+        {status === "testing" ? "Testing..." : "Run Test"}
+      </Button>
+    </div>
+  );
 }
 
-function ExtraFields({ children }: { children: React.ReactNode }) {
+function ExtraFields({
+  children,
+  label = "Additional fields",
+}: {
+  children: React.ReactNode;
+  label?: string;
+}) {
   const [open, setOpen] = useState(false);
-  return <section className="rounded-lg border p-4"><button type="button" className="flex w-full items-center justify-between text-left text-sm font-medium" onClick={() => setOpen(!open)}>Additional fields {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}</button>{open && <div className="mt-4 space-y-4 border-t pt-4">{children}</div>}</section>;
+  return (
+    <section className="rounded-lg border p-4">
+      <button
+        type="button"
+        className="flex w-full items-center justify-between text-left text-sm font-medium"
+        onClick={() => setOpen(!open)}
+      >
+        {label} {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+      </button>
+      {open && <div className="mt-4 space-y-4 border-t pt-4">{children}</div>}
+    </section>
+  );
 }
 
-function DestinationInput({ label, value, onChange, placeholder, type = "text", min, optional, readOnly, tooltip }: { label: string; value: string; onChange: (value: string) => void; placeholder: string; type?: "text" | "number" | "password"; min?: number; optional?: boolean; readOnly?: boolean; tooltip?: string }) {
+function DestinationInput({
+  label,
+  value,
+  onChange,
+  placeholder,
+  type = "text",
+  min,
+  optional,
+  readOnly,
+  tooltip,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  type?: "text" | "number" | "password";
+  min?: number;
+  optional?: boolean;
+  readOnly?: boolean;
+  tooltip?: string;
+}) {
   const isPassword = type === "password";
   const [showPassword, setShowPassword] = useState(false);
 
@@ -767,10 +1614,45 @@ function DestinationInput({ label, value, onChange, placeholder, type = "text", 
   );
 }
 
-function DestinationField({ label, required, optional, tooltip, children }: { label: string; required?: boolean; optional?: boolean; tooltip?: string; children: React.ReactNode }) {
-  return <label className="block space-y-2"><span className="flex items-center gap-1.5 text-sm font-medium">{label} {required && <span className="text-red-500">*</span>}{optional && <span className="text-muted-foreground ml-1 text-xs">(Optional)</span>}{tooltip && <TooltipProvider><Tooltip><TooltipTrigger asChild><button type="button" className="text-muted-foreground hover:text-foreground inline-flex" aria-label={`More information about ${label}`}><Info className="size-3.5" /></button></TooltipTrigger><TooltipContent className="bg-general-background">{tooltip}</TooltipContent></Tooltip></TooltipProvider>}</span>{children}</label>;
+function DestinationField({
+  label,
+  required,
+  optional,
+  tooltip,
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  optional?: boolean;
+  tooltip?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="block space-y-2">
+      <span className="flex items-center gap-1.5 text-sm font-medium">
+        {label} {required && <span className="text-red-500">*</span>}
+        {optional && <span className="text-muted-foreground ml-1 text-xs">(Optional)</span>}
+        {tooltip && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  className="text-muted-foreground hover:text-foreground inline-flex"
+                  aria-label={`More information about ${label}`}
+                >
+                  <Info className="size-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="bg-general-background">{tooltip}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
+      </span>
+      {children}
+    </label>
+  );
 }
-
 
 function DestinationStepper({
   steps,
@@ -810,16 +1692,16 @@ function DestinationStepper({
             type="button"
             disabled={!completed}
             onClick={() => onStepChange(number)}
-            className="flex w-full min-w-0 cursor-pointer flex-col items-center gap-2 rounded-md text-center outline-none transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:opacity-100 focus-visible:ring-2 focus-visible:ring-red-500"
+            className="flex w-full min-w-0 cursor-pointer flex-col items-center gap-2 rounded-md text-center transition-opacity outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:opacity-100"
             aria-current={number === currentStep ? "step" : undefined}
           >
             <span
               className={cn(
                 "flex h-6 w-6 items-center justify-center rounded-full transition-colors",
                 completed
-                  ? "border-2 border-red-500 bg-background text-red-500"
+                  ? "bg-background border-2 border-red-500 text-red-500"
                   : number === currentStep
-                    ? "border-2 border-red-500 bg-background"
+                    ? "bg-background border-2 border-red-500"
                     : "bg-muted"
               )}
             >
@@ -828,7 +1710,9 @@ function DestinationStepper({
             <span
               className={cn(
                 "text-[10px] leading-[1.15] whitespace-pre-wrap",
-                number === currentStep ? "font-semibold text-foreground" : "text-muted-foreground/60"
+                number === currentStep
+                  ? "text-foreground font-semibold"
+                  : "text-muted-foreground/60"
               )}
             >
               {item.label}
@@ -837,12 +1721,18 @@ function DestinationStepper({
         );
 
         return (
-          <div key={item.key} className="relative z-10 flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
+          <div
+            key={item.key}
+            className="relative z-10 flex min-w-0 flex-1 flex-col items-center gap-2 text-center"
+          >
             {tooltip ? (
               <TooltipProvider delayDuration={150}>
                 <Tooltip>
                   <TooltipTrigger asChild>{content}</TooltipTrigger>
-                  <TooltipContent side="right" className="bg-general-background max-w-3xl text-sm leading-relaxed">
+                  <TooltipContent
+                    side="right"
+                    className="bg-general-background max-w-3xl text-sm leading-relaxed"
+                  >
                     {tooltip}
                   </TooltipContent>
                 </Tooltip>

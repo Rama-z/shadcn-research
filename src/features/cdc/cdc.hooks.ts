@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -135,17 +135,36 @@ export function useCdcKafkaConnectorMutation() {
 
 export function useUpdateCdcSourceConnectorMutation() {
   const queryClient = useQueryClient();
-  return useMutation({ mutationFn: ({ name, config }: { name: string; config: Record<string, string> }) => updateCdcSourceConnector(name, config), onSuccess: () => invalidateCdcConnectorListAndLineageAfterSave(queryClient) });
+  return useMutation({
+    mutationFn: ({ name, config }: { name: string; config: Record<string, string> }) =>
+      updateCdcSourceConnector(name, config),
+    onSuccess: () => invalidateCdcConnectorListAndLineageAfterSave(queryClient),
+  });
 }
 
 export function useUpdateCdcSinkConnectorMutation() {
   const queryClient = useQueryClient();
-  return useMutation({ mutationFn: ({ name, config }: { name: string; config: Record<string, string> }) => updateCdcSinkConnector(name, config), onSuccess: () => invalidateCdcConnectorListAndLineageAfterSave(queryClient) });
+  return useMutation({
+    mutationFn: ({ name, config }: { name: string; config: Record<string, string> }) =>
+      updateCdcSinkConnector(name, config),
+    onSuccess: () => invalidateCdcConnectorListAndLineageAfterSave(queryClient),
+  });
 }
 
 export function useUpdateCdcKafkaConnectorMutation() {
   const queryClient = useQueryClient();
-  return useMutation({ mutationFn: ({ name, config, connectUrl }: { name: string; config: Record<string, string | boolean>; connectUrl?: string }) => updateCdcKafkaConnector(name, config, connectUrl), onSuccess: () => invalidateCdcConnectorListAndLineageAfterSave(queryClient) });
+  return useMutation({
+    mutationFn: ({
+      name,
+      config,
+      connectUrl,
+    }: {
+      name: string;
+      config: Record<string, string | boolean>;
+      connectUrl?: string;
+    }) => updateCdcKafkaConnector(name, config, connectUrl),
+    onSuccess: () => invalidateCdcConnectorListAndLineageAfterSave(queryClient),
+  });
 }
 
 export function usePauseCdcConnectorMutation() {
@@ -194,9 +213,7 @@ async function invalidateCdcConnectorQueries(
   ]);
 }
 
-function invalidateCdcConnectorListAndLineage(
-  queryClient: ReturnType<typeof useQueryClient>
-) {
+function invalidateCdcConnectorListAndLineage(queryClient: ReturnType<typeof useQueryClient>) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: cdcKeys.connectors() }),
     invalidateCdcConnectorLineage(queryClient),
@@ -763,7 +780,7 @@ export function useDatabaseAwareSourceConnectorModal({
             config["database.hostname"],
             config["database.port"],
             config["database.user"],
-          databasePassword,
+            databasePassword,
             config["database.names"],
           ]
         : databaseType === "ORACLEDB"
@@ -915,7 +932,10 @@ export function useDatabaseAwareSourceConnectorModal({
 
     try {
       if (editConnectorName) {
-        await updateSourceConnectorMutation.mutateAsync({ name: editConnectorName, config: nextConfig });
+        await updateSourceConnectorMutation.mutateAsync({
+          name: editConnectorName,
+          config: nextConfig,
+        });
       } else {
         await sourceConnectorMutation.mutateAsync({ name: name ?? "", config: nextConfig });
       }
@@ -1015,13 +1035,14 @@ export function useDatabaseAwareDestinationConnectorModal({
       ...editConfigData.config,
       ...parsed,
       name: editConfigData.name,
-      "source.connector.name": editConfigData.config["source.connector.name"] ?? editSourceName ?? "",
+      "source.connector.name":
+        editConfigData.config["source.connector.name"] ?? editSourceName ?? "",
     };
     const isKafka = nextConfig["connector.class"]?.includes("MirrorSource") ?? false;
     const isClickHouse =
       nextConfig["connector.class"] === "com.clickhouse.kafka.connect.ClickHouseSinkConnector";
     const normalizedKafkaConfig = isKafka
-      ? { ...nextConfig }
+      ? prepareKafkaConfigurationForEdit(nextConfig)
       : nextConfig;
     const editFormConfig = {
       ...(isKafka ? stripRemovedKafkaConfiguration(normalizedKafkaConfig) : normalizedKafkaConfig),
@@ -1077,8 +1098,30 @@ export function useDatabaseAwareDestinationConnectorModal({
   }, [config, sourceDetailsData?.data?.nodes]);
   const sourceTopics = sourceNode?.topics ?? [];
   const sourceTables = sourceNode?.tableIncludeList ?? [];
+  const primarySourceTopic = sourceTopics[0] ?? "";
+
+  useEffect(() => {
+    if (!open || !isKafkaDestination || editConnectorName || !primarySourceTopic) return;
+
+    const syncTopicTimeout = window.setTimeout(() => {
+      setConfig((current) =>
+        current.topics === primarySourceTopic ? current : { ...current, topics: primarySourceTopic }
+      );
+    }, 0);
+
+    return () => window.clearTimeout(syncTopicTimeout);
+  }, [editConnectorName, isKafkaDestination, open, primarySourceTopic]);
+
+  const existingKafkaConfig =
+    editConnectorName && editConfigData ? editConfigData.config : undefined;
   const stepCompletion = steps.map((item) => {
-    const isComplete = isDestinationStepComplete(item.key, isKafkaDestination, databaseType, config);
+    const isComplete = isDestinationStepComplete(
+      item.key,
+      isKafkaDestination,
+      databaseType,
+      config,
+      existingKafkaConfig
+    );
 
     if (item.key === "connection" && !editConnectorName) {
       const connectionTestSucceeded = isKafkaDestination
@@ -1113,7 +1156,17 @@ export function useDatabaseAwareDestinationConnectorModal({
     ) {
       setConnectionStatus("idle");
     }
-    setConfig((current) => ({ ...current, [key]: value }));
+    setConfig((current) => {
+      const nextConfig = {
+        ...current,
+        [key]: value,
+        ...(key === "source.connector.name" ? { topics: "" } : {}),
+      };
+
+      return key === "target.cluster.security.protocol" || key === "ui.use_mtls"
+        ? normalizeKafkaSecurityConfiguration(nextConfig, true)
+        : nextConfig;
+    });
   };
 
   const runKafkaConnectionTest = async () => {
@@ -1208,7 +1261,10 @@ export function useDatabaseAwareDestinationConnectorModal({
 
     if (isKafkaDestination) {
       const { name, "connect.url": connectUrl, ...kafkaConfig } = config;
-      const sanitizedKafkaConfig = stripRemovedKafkaConfiguration(kafkaConfig);
+      const kafkaConfigWithPreservedSecrets = editConnectorName
+        ? preserveBlankKafkaSecrets(kafkaConfig, editConfigData?.config)
+        : kafkaConfig;
+      const sanitizedKafkaConfig = stripRemovedKafkaConfiguration(kafkaConfigWithPreservedSecrets);
       const kafkaConfigWithMetadata = {
         ...sanitizedKafkaConfig,
         "source.db.type": sourceNode?.dbType ?? "",
@@ -1241,7 +1297,8 @@ export function useDatabaseAwareDestinationConnectorModal({
       } catch (error) {
         const { title, issues } = getCdcCreationErrorDetails(
           error,
-          "Failed to create Kafka destination connector"
+          "Failed to create Kafka destination connector",
+          KAFKA_DESTINATION_CONFIG_STEPS
         );
         toast.error(title, { description: issues.join("\n") });
       }
@@ -1317,7 +1374,10 @@ export function useDatabaseAwareDestinationConnectorModal({
 
     try {
       if (editConnectorName) {
-        await updateSinkConnectorMutation.mutateAsync({ name: editConnectorName, config: sinkPayload.config });
+        await updateSinkConnectorMutation.mutateAsync({
+          name: editConnectorName,
+          config: sinkPayload.config,
+        });
       } else {
         await sinkConnectorMutation.mutateAsync(sinkPayload);
       }
@@ -1373,7 +1433,7 @@ export function useDatabaseAwareDestinationConnectorModal({
     selectDestinationType,
     reset,
     handleCreate,
-    isKafkaConnectionComplete: isKafkaConnectionFormComplete(config),
+    isKafkaConnectionComplete: isKafkaConnectionFormComplete(config, existingKafkaConfig),
   };
 }
 
@@ -1387,13 +1447,72 @@ function getDestinationDefaults(type: DestinationDatabaseType): Record<string, s
   return { "destination.type": "database" };
 }
 
-function isKafkaConnectionFormComplete(config: Record<string, string>) {
-  const requiredFields = [config.name, config["tasks.max"]];
-  return requiredFields.every((value) => value?.trim());
+function isKafkaConnectionFormComplete(
+  config: Record<string, string>,
+  existingConfig?: Record<string, string>
+) {
+  const securityProtocol = config["target.cluster.security.protocol"];
+  const requiredFields = [
+    config.name,
+    config["target.cluster.bootstrap.servers"],
+    config["tasks.max"],
+    securityProtocol,
+  ];
+
+  if (
+    !requiredFields.every((value) => value?.trim()) ||
+    !isKafkaBootstrapServersValid(config["target.cluster.bootstrap.servers"])
+  ) {
+    return false;
+  }
+
+  if (isKafkaSaslProtocol(securityProtocol)) {
+    const hasSaslPassword =
+      Boolean(config["target.cluster.sasl.password"]?.trim()) ||
+      isKafkaSaslProtocol(existingConfig?.["target.cluster.security.protocol"]);
+
+    if (
+      !hasConfiguredValues(config, [
+        "target.cluster.sasl.mechanism",
+        "target.cluster.sasl.username",
+      ]) ||
+      !hasSaslPassword
+    ) {
+      return false;
+    }
+  }
+
+  if (isKafkaSslProtocol(securityProtocol) && config["ui.use_mtls"] === "true") {
+    const hadExistingMtls = hasKafkaMtlsConfiguration(existingConfig);
+    const hasKeystorePassword =
+      Boolean(config["target.cluster.ssl.keystore.password"]?.trim()) || hadExistingMtls;
+    const hasKeyPassword =
+      Boolean(config["target.cluster.ssl.key.password"]?.trim()) || hadExistingMtls;
+
+    return (
+      Boolean(config["target.cluster.ssl.keystore.location"]?.trim()) &&
+      hasKeystorePassword &&
+      hasKeyPassword
+    );
+  }
+
+  return true;
 }
 
 function hasConfiguredValues(config: Record<string, string>, keys: string[]) {
   return keys.every((key) => Boolean(config[key]?.trim()));
+}
+
+function isKafkaBootstrapServersValid(value?: string) {
+  if (!value?.trim()) return false;
+
+  return value.split(",").every((broker) => {
+    const match = broker.trim().match(/^(\[[^\]]+\]|[^,\s:]+):(\d+)$/);
+    if (!match) return false;
+
+    const port = Number(match[2]);
+    return port >= 1 && port <= 65_535;
+  });
 }
 
 function isSourceStepComplete(
@@ -1416,9 +1535,10 @@ function isSourceStepComplete(
           : "database.dbname";
     const keys = ["database.hostname", "database.port", "database.user", databaseKey];
     const hasPassword = allowBlankPassword || Boolean(config["database.password"]?.trim());
-    const connectionComplete = databaseType === "ORACLEDB"
-      ? hasConfiguredValues(config, [...keys, "database.pdb.name"])
-      : hasConfiguredValues(config, keys);
+    const connectionComplete =
+      databaseType === "ORACLEDB"
+        ? hasConfiguredValues(config, [...keys, "database.pdb.name"])
+        : hasConfiguredValues(config, keys);
     return connectionComplete && hasPassword;
   }
 
@@ -1432,7 +1552,7 @@ function isSourceStepComplete(
 
   if (stepKey === "capture") {
     return databaseType === "POSTGRESQL"
-      ? hasConfiguredValues(config, ["snapshot.mode", "publication.name"])
+      ? hasConfiguredValues(config, ["snapshot.mode", "publication.name", "slot.name"])
       : hasConfiguredValues(config, ["snapshot.mode"]);
   }
 
@@ -1443,13 +1563,16 @@ function isDestinationStepComplete(
   stepKey: DestinationStepKey,
   isKafkaDestination: boolean,
   databaseType: DestinationDatabaseType | "",
-  config: Record<string, string>
+  config: Record<string, string>,
+  existingKafkaConfig?: Record<string, string>
 ) {
   if (isKafkaDestination) {
     if (stepKey === "identity") {
       return hasConfiguredValues(config, ["source.connector.name", "destination.type", "topics"]);
     }
-    if (stepKey === "connection") return isKafkaConnectionFormComplete(config);
+    if (stepKey === "connection") {
+      return isKafkaConnectionFormComplete(config, existingKafkaConfig);
+    }
     if (stepKey === "write") {
       return hasConfiguredValues(config, ["key.converter", "value.converter"]);
     }
@@ -1457,17 +1580,27 @@ function isDestinationStepComplete(
   }
 
   if (stepKey === "identity") {
-    return Boolean(databaseType) && hasConfiguredValues(config, ["source.connector.name", "destination.type", "name"]);
+    return (
+      Boolean(databaseType) &&
+      hasConfiguredValues(config, ["source.connector.name", "destination.type", "name"])
+    );
   }
   if (stepKey === "connection") {
     const keys =
       databaseType === "CLICKHOUSE"
         ? ["hostname", "port", "database", "username", "password"]
-        : ["database.host", "database.port", "database.name", "connection.username", "connection.password"];
+        : [
+            "database.host",
+            "database.port",
+            "database.name",
+            "connection.username",
+            "connection.password",
+          ];
     return hasConfiguredValues(config, keys);
   }
   if (stepKey === "write") {
-    const targetTableKey = databaseType === "CLICKHOUSE" ? "clickhouse.target.table" : "table.name.format";
+    const targetTableKey =
+      databaseType === "CLICKHOUSE" ? "clickhouse.target.table" : "table.name.format";
     return hasConfiguredValues(config, [targetTableKey, "primary.key.fields", "insert.mode"]);
   }
   return hasConfiguredValues(config, ["source.connector.name", "topics"]);
@@ -1485,18 +1618,16 @@ function buildJdbcUrl(databaseType: DestinationDatabaseType | "", config: Record
   }
   if (databaseType === "ORACLEDB") return `jdbc:oracle:thin:@//${host}:${port}/${database}`;
   const protocol =
-    databaseType === "POSTGRESQL"
-      ? "postgresql"
-      : databaseType === "MARIADB"
-        ? "mariadb"
-        : "mysql";
+    databaseType === "POSTGRESQL" ? "postgresql" : databaseType === "MARIADB" ? "mariadb" : "mysql";
   const options = jdbcOptions ? `?${jdbcOptions.replace(/^\?/, "")}` : "";
   return `jdbc:${protocol}://${host}:${port}/${database}${options}`;
 }
 
 function parseJdbcUrl(connectionUrl?: string): Record<string, string> {
   if (!connectionUrl) return {};
-  const match = connectionUrl.match(/^jdbc:[^:]+:\/\/([^:/;]+):(\d+)[/;](?:databaseName=)?([^?;]+)/i);
+  const match = connectionUrl.match(
+    /^jdbc:[^:]+:\/\/([^:/;]+):(\d+)[/;](?:databaseName=)?([^?;]+)/i
+  );
   if (!match) return {};
   return { "database.host": match[1], "database.port": match[2], "database.name": match[3] };
 }
@@ -1504,7 +1635,6 @@ function parseJdbcUrl(connectionUrl?: string): Record<string, string> {
 const REMOVED_KAFKA_CONFIG_KEYS = new Set([
   "destination.target.name",
   "target.cluster.alias",
-  "target.cluster.security.protocol",
   "value.converter.schemas.enable",
   "replication.policy.class",
   "emit.heartbeats.enabled",
@@ -1515,13 +1645,8 @@ const REMOVED_KAFKA_CONFIG_KEYS = new Set([
   "errors.log.enable",
   "errors.tolerance",
   "raw.advanced.config",
-  "target.cluster.bootstrap.servers",
-  "target.cluster.sasl.mechanism",
-  "target.cluster.sasl.username",
-  "target.cluster.sasl.password",
-  "target.cluster.ssl.truststore.location",
-  "target.cluster.ssl.truststore.password",
-  "target.cluster.ssl.truststore.type",
+  "ui.target_sasl_username",
+  "ui.target_sasl_password",
   "ssl.use.client.certificate",
   "ssl.keystore.location",
   "ssl.keystore.password",
@@ -1538,16 +1663,137 @@ const REMOVED_KAFKA_CONFIG_KEYS = new Set([
 ]);
 
 function stripRemovedKafkaConfiguration(config: Record<string, string>): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(config).filter(([key]) => !REMOVED_KAFKA_CONFIG_KEYS.has(key))
+  return normalizeKafkaSecurityConfiguration(
+    Object.fromEntries(
+      Object.entries(config).filter(([key]) => !REMOVED_KAFKA_CONFIG_KEYS.has(key))
+    )
   );
+}
+
+const KAFKA_SECRET_CONFIG_KEYS = [
+  "target.cluster.sasl.password",
+  "target.cluster.ssl.truststore.password",
+  "target.cluster.ssl.keystore.password",
+  "target.cluster.ssl.key.password",
+] as const;
+
+function isKafkaSaslProtocol(protocol?: string) {
+  return protocol === "SASL_PLAINTEXT" || protocol === "SASL_SSL";
+}
+
+function isKafkaSslProtocol(protocol?: string) {
+  return protocol === "SSL" || protocol === "SASL_SSL";
+}
+
+function hasKafkaMtlsConfiguration(config?: Record<string, string>) {
+  return (
+    config?.["ui.use_mtls"] === "true" ||
+    config?.["ssl.use.client.certificate"] === "true" ||
+    Boolean(
+      config?.["target.cluster.ssl.keystore.location"]?.trim() ||
+      config?.["ssl.keystore.location"]?.trim()
+    )
+  );
+}
+
+function normalizeKafkaSecurityConfiguration(
+  config: Record<string, string>,
+  applyDefaults = false
+) {
+  const normalizedConfig = { ...config };
+  const securityProtocol = normalizedConfig["target.cluster.security.protocol"] ?? "PLAINTEXT";
+  const usesSasl = isKafkaSaslProtocol(securityProtocol);
+  const usesSsl = isKafkaSslProtocol(securityProtocol);
+
+  normalizedConfig["target.cluster.security.protocol"] = securityProtocol;
+
+  if (usesSasl) {
+    if (applyDefaults && !normalizedConfig["target.cluster.sasl.mechanism"]) {
+      normalizedConfig["target.cluster.sasl.mechanism"] = "PLAIN";
+    }
+  } else {
+    delete normalizedConfig["target.cluster.sasl.mechanism"];
+    delete normalizedConfig["target.cluster.sasl.jaas.config"];
+    delete normalizedConfig["target.cluster.sasl.username"];
+    delete normalizedConfig["target.cluster.sasl.password"];
+    delete normalizedConfig["ui.target_sasl_username"];
+    delete normalizedConfig["ui.target_sasl_password"];
+  }
+
+  if (usesSsl) {
+    if (applyDefaults) {
+      normalizedConfig["target.cluster.ssl.truststore.type"] ??= "JKS";
+      normalizedConfig["ui.use_mtls"] ??= "false";
+      normalizedConfig["target.cluster.ssl.endpoint.identification.algorithm"] ??= "https";
+      if (normalizedConfig["ui.use_mtls"] === "true") {
+        normalizedConfig["target.cluster.ssl.keystore.type"] ??= "JKS";
+      }
+    }
+  } else {
+    delete normalizedConfig["target.cluster.ssl.truststore.location"];
+    delete normalizedConfig["target.cluster.ssl.truststore.password"];
+    delete normalizedConfig["target.cluster.ssl.truststore.type"];
+    delete normalizedConfig["ui.use_mtls"];
+    delete normalizedConfig["target.cluster.ssl.endpoint.identification.algorithm"];
+  }
+
+  if (!usesSsl || normalizedConfig["ui.use_mtls"] !== "true") {
+    delete normalizedConfig["target.cluster.ssl.keystore.location"];
+    delete normalizedConfig["target.cluster.ssl.keystore.type"];
+    delete normalizedConfig["target.cluster.ssl.keystore.password"];
+    delete normalizedConfig["target.cluster.ssl.key.password"];
+  }
+
+  return normalizedConfig;
+}
+
+function prepareKafkaConfigurationForEdit(config: Record<string, string>) {
+  const normalizedConfig: Record<string, string> = {
+    ...KAFKA_DESTINATION_DEFAULTS,
+    ...config,
+  };
+  const saslUsername = config["target.cluster.sasl.username"] ?? config["ui.target_sasl_username"];
+
+  if (saslUsername) normalizedConfig["target.cluster.sasl.username"] = saslUsername;
+  if (!normalizedConfig["ui.use_mtls"] && hasKafkaMtlsConfiguration(config)) {
+    normalizedConfig["ui.use_mtls"] = "true";
+  }
+
+  const displayConfig = normalizeKafkaSecurityConfiguration(normalizedConfig, true);
+  for (const key of KAFKA_SECRET_CONFIG_KEYS) {
+    displayConfig[key] = "";
+  }
+
+  return displayConfig;
+}
+
+function preserveBlankKafkaSecrets(
+  config: Record<string, string>,
+  existingConfig?: Record<string, string>
+) {
+  const configWithSecrets = { ...config };
+
+  for (const key of KAFKA_SECRET_CONFIG_KEYS) {
+    if (configWithSecrets[key]?.trim()) continue;
+
+    const existingSecret =
+      existingConfig?.[key] ??
+      (key === "target.cluster.sasl.password"
+        ? existingConfig?.["ui.target_sasl_password"]
+        : undefined);
+    if (existingSecret?.trim()) configWithSecrets[key] = existingSecret;
+    else delete configWithSecrets[key];
+  }
+
+  return configWithSecrets;
 }
 
 function getDestinationDatabaseType(
   connectionUrl?: string,
   connectorClass?: string
 ): DestinationDatabaseType {
-  if (connectorClass === "com.clickhouse.kafka.connect.ClickHouseSinkConnector") return "CLICKHOUSE";
+  if (connectorClass === "com.clickhouse.kafka.connect.ClickHouseSinkConnector")
+    return "CLICKHOUSE";
   if (connectionUrl?.startsWith("jdbc:mariadb")) return "MARIADB";
   if (connectionUrl?.startsWith("jdbc:mysql")) return "MYSQL";
   if (connectionUrl?.startsWith("jdbc:sqlserver")) return "SQLSERVER";

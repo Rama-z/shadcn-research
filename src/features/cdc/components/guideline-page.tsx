@@ -5,7 +5,9 @@ import {
   AlertTriangle,
   Cable,
   CheckCircle2,
+  Check,
   ChevronDown,
+  Copy,
   LayoutDashboard,
   LogIn,
   MonitorCog,
@@ -22,9 +24,15 @@ type GuidelineGroup = {
   id: string;
   title: string;
   description: string;
-  icon: ComponentType<{ className?: string }>;
+  icon?: ComponentType<{ className?: string }>;
+  badge?: {
+    label: string;
+    className: string;
+  };
   details: GuidelineDetail[];
+  query?: string;
   highlightFirstDetail?: boolean;
+  showGuidanceCount?: boolean;
 };
 
 type GuidelineDetail = {
@@ -152,6 +160,39 @@ function ReferenceSections({ sections, query }: { sections: ReferenceSection[]; 
           </div>
         </section>
       ))}
+    </div>
+  );
+}
+
+type QueryPanelProps = {
+  query: string;
+  searchQuery: string;
+  copied: boolean;
+  onCopy: () => void;
+};
+
+function QueryPanel({ query, searchQuery, copied, onCopy }: QueryPanelProps) {
+  return (
+    <div className="border-general-border overflow-hidden rounded-xl border">
+      <div className="border-general-border flex min-h-14 items-center justify-between gap-4 border-b px-4 py-2">
+        <span className="text-general-foreground text-sm leading-5 font-semibold tracking-normal">
+          Query
+        </span>
+        <button
+          type="button"
+          onClick={onCopy}
+          aria-label={copied ? "Query copied" : "Copy query"}
+          className="border-general-border bg-card text-general-foreground hover:bg-general-secondary inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm leading-5 font-medium shadow-xs transition-colors"
+        >
+          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <pre className="text-general-foreground max-h-[720px] overflow-auto px-4 py-3 font-mono text-sm leading-6 whitespace-pre">
+        <code>
+          <HighlightedText text={query} query={searchQuery} />
+        </code>
+      </pre>
     </div>
   );
 }
@@ -450,6 +491,348 @@ const USER_GUIDES: GuidelineGroup[] = [
         title: "Permission Issue",
         description:
           "Access rights determine which menus and actions a user can use. If needed features are missing, ask admin to check access rights.",
+      },
+    ],
+  },
+];
+
+const DATABASE_IMPLEMENTATION_QUERIES = {
+  postgresql: `-- Prerequisite engine
+
+ALTER SYSTEM SET wal_level = 'logical';
+
+ALTER SYSTEM SET max_wal_senders = 10;
+
+ALTER SYSTEM SET max_replication_slots = 10;
+
+SHOW wal_level;
+
+-- Source
+
+CREATE ROLE cdc WITH REPLICATION LOGIN PASSWORD '<password>';
+
+GRANT CONNECT ON DATABASE <source_db> TO cdc;
+
+GRANT USAGE ON SCHEMA <schema_name> TO cdc;
+
+GRANT SELECT ON ALL TABLES IN SCHEMA <schema_name> TO cdc;
+
+ALTER TABLE <schema_name>.<table_name> REPLICA IDENTITY FULL;
+
+CREATE PUBLICATION <publication_name> FOR TABLE <schema_name>.<table_name>;
+
+-- Sink
+
+CREATE USER <sink_user> WITH PASSWORD '<password>';
+
+CREATE SCHEMA IF NOT EXISTS <target_schema>;
+
+GRANT CONNECT ON DATABASE <target_db> TO <sink_user>;
+
+GRANT USAGE ON SCHEMA <target_schema> TO <sink_user>;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA <target_schema> TO <sink_user>;`,
+  citus: `-- Jalankan/validasi pada node Citus yang relevan
+
+ALTER SYSTEM SET wal_level = 'logical';
+
+SHOW wal_level; CREATE EXTENSION IF NOT EXISTS citus;
+
+SELECT * FROM pg_extension WHERE extname = 'citus';
+
+-- Source
+
+CREATE ROLE cdc WITH REPLICATION LOGIN PASSWORD '<password>';
+
+GRANT CONNECT ON DATABASE <source_db> TO cdc;
+
+GRANT USAGE ON SCHEMA <schema_name> TO cdc;
+
+GRANT SELECT ON ALL TABLES IN SCHEMA <schema_name> TO cdc;
+
+ALTER TABLE <schema_name>.<table_name> REPLICA IDENTITY FULL;
+
+CREATE PUBLICATION <publication_name> FOR TABLE <schema_name>.<table_name>;
+
+-- Sink distributed table
+
+CREATE SCHEMA IF NOT EXISTS <target_schema>;
+
+GRANT USAGE ON SCHEMA <target_schema> TO <sink_user>;
+
+SELECT create_distributed_table('<target_schema>.<table_name>', '<distribution_column>');
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE <target_schema>.<table_name> TO <sink_user>;`,
+  mysql: `-- Prerequisite source
+
+SHOW VARIABLES LIKE 'log_bin';
+
+SHOW VARIABLES LIKE 'binlog_format';
+
+SHOW VARIABLES LIKE 'binlog_row_image';
+
+SET GLOBAL binlog_format = 'ROW';
+
+SET GLOBAL binlog_row_image = 'FULL';
+
+-- Source user
+
+CREATE USER 'cdc_user'@'%' IDENTIFIED BY '<password>';
+GRANT SELECT, RELOAD, SHOW DATABASES, REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'cdc_user'@'%';
+
+FLUSH PRIVILEGES;
+
+-- Sink user
+
+CREATE USER 'sink_user'@'%' IDENTIFIED BY '<password>';
+
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER ON <sink_db>.* TO 'sink_user'@'%';`,
+  mariadb: `-- Prerequisite source
+
+SHOW VARIABLES LIKE 'log_bin';
+
+SHOW VARIABLES LIKE 'binlog_format';
+
+SHOW VARIABLES LIKE 'binlog_row_image';
+
+SET GLOBAL binlog_format = 'ROW';
+
+SET GLOBAL binlog_row_image = 'FULL';
+
+-- Source user
+
+CREATE USER 'cdc_user'@'%' IDENTIFIED BY '<password>';
+GRANT SELECT, RELOAD, SHOW DATABASES, REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'cdc_user'@'%';
+
+FLUSH PRIVILEGES;
+
+-- Sink user
+
+CREATE USER 'sink_user'@'%' IDENTIFIED BY '<password>';
+
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER ON <sink_db>.* TO 'sink_user'@'%';`,
+  sqlServer: `-- Prerequisite source
+
+SELECT servicename, status_desc FROM sys.dm_server_services WHERE servicename LIKE 'SQL Server Agent%';
+
+USE <source_db>;
+
+EXEC sys.sp_cdc_enable_db;
+
+EXEC sys.sp_cdc_enable_table @source_schema = N'<schema_name>', @source_name = N'<table_name>', @role_name = NULL, @supports_net_changes = 1;
+
+SELECT name, is_cdc_enabled FROM sys.databases WHERE name = DB_NAME();
+
+SELECT name, is_tracked_by_cdc FROM sys.tables WHERE name = '<table_name>';
+
+-- Source user
+
+CREATE LOGIN cdc_user WITH PASSWORD = '<password>';
+
+CREATE USER cdc_user FOR LOGIN cdc_user;
+
+GRANT SELECT ON <schema_name>.<table_name> TO cdc_user;
+
+GRANT SELECT ON SCHEMA::cdc TO cdc_user;
+
+ALTER ROLE db_datareader ADD MEMBER cdc_user;
+
+-- Sink user
+
+CREATE LOGIN sink_user WITH PASSWORD = '<password>';
+
+CREATE USER sink_user FOR LOGIN sink_user;
+
+ALTER ROLE db_datareader ADD MEMBER sink_user;
+
+ALTER ROLE db_datawriter ADD MEMBER sink_user;
+
+ALTER ROLE db_ddladmin ADD MEMBER sink_user;`,
+  oracle: `-- Prerequisite database, jalankan sebagai sysdba bila diperlukan
+
+SELECT LOG_MODE FROM V$DATABASE;
+
+-- Jika masih NOARCHIVELOG, lakukan pada maintenance window:
+
+-- SHUTDOWN IMMEDIATE;
+
+-- STARTUP MOUNT;
+
+-- ALTER DATABASE ARCHIVELOG;
+
+-- ALTER DATABASE OPEN;
+
+ALTER DATABASE ADD SUPPLEMENTAL LOG DATA;
+
+ALTER DATABASE FORCE LOGGING;
+
+SELECT SUPPLEMENTAL_LOG_DATA_MIN, FORCE_LOGGING FROM V$DATABASE;
+
+-- Source LogMiner user, contoh CDB root
+
+ALTER SESSION SET CONTAINER = CDB$ROOT;
+
+CREATE USER C##DBZ IDENTIFIED BY "<password>" CONTAINER=ALL;
+
+GRANT CREATE SESSION, SET CONTAINER, LOGMINING TO C##DBZ CONTAINER=ALL;
+
+GRANT SELECT_CATALOG_ROLE, EXECUTE_CATALOG_ROLE TO C##DBZ CONTAINER=ALL;
+
+GRANT SELECT ANY TRANSACTION, SELECT ANY TABLE TO C##DBZ CONTAINER=ALL;
+
+GRANT FLASHBACK ANY TABLE TO C##DBZ CONTAINER=ALL;
+
+-- Table-level supplemental logging
+
+ALTER TABLE <schema_name>.<table_name> ADD SUPPLEMENTAL LOG DATA (ALL) COLUMNS;
+
+GRANT SELECT ON <schema_name>.<table_name> TO C##DBZ;
+
+-- Sink user/schema
+
+CREATE USER <sink_user> IDENTIFIED BY "<password>";
+
+GRANT CREATE SESSION TO <sink_user>;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON <target_schema>.<target_table> TO <sink_user>;`,
+  clickhouse: `-- Sink user dan database
+
+CREATE USER <sink_user> IDENTIFIED WITH sha256_password BY '<password>';
+
+CREATE DATABASE IF NOT EXISTS <sink_db>;
+
+GRANT SHOW TABLES, CREATE TABLE ON <sink_db>.* TO <sink_user>;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON <sink_db>.* TO <sink_user>;
+
+SHOW GRANTS FOR <sink_user>;
+
+-- Contoh table histori event CDC
+
+CREATE TABLE <sink_db>.<table_name>(id UInt64, action_code LowCardinality(String), action String MATERIALIZED multiIf(action_code = 'c', 'create', action_code = 'u', 'update', action_code = 'd', 'delete', action_code = 'r', 'read', ''), is_deleted UInt8 MATERIALIZED (action_code = 'd'), event_ts Int64) ENGINE = MergeTree ORDER BY id;`,
+} as const;
+
+const IMPLEMENTATION_GUIDES: GuidelineGroup[] = [
+  {
+    id: "postgresql",
+    title: "PostgreSQL",
+    description:
+      "PostgreSQL is divided into engine prerequisite, source configuration, and sink configuration",
+    badge: { label: "PG", className: "bg-[#172554]" },
+    query: DATABASE_IMPLEMENTATION_QUERIES.postgresql,
+    showGuidanceCount: false,
+    details: [
+      {
+        title: "Engine Prerequisite",
+        description: "Review the PostgreSQL engine requirements before creating a CDC connector.",
+      },
+      {
+        title: "Source Configuration",
+        description: "Configure the PostgreSQL source settings used to capture database changes.",
+      },
+      {
+        title: "Sink Configuration",
+        description: "Configure the sink settings used to deliver captured changes to the target.",
+      },
+    ],
+  },
+  {
+    id: "citus",
+    title: "Citus",
+    description:
+      "Citus still follows the principles of PostgreSQL, but the CDC configuration must be consistent across the relevant nodes. The most common mistake is to simply change the coordinator.",
+    badge: { label: "CT", className: "bg-[#0f9d95]" },
+    query: DATABASE_IMPLEMENTATION_QUERIES.citus,
+    showGuidanceCount: false,
+    details: [
+      {
+        title: "Cluster Consistency",
+        description:
+          "Keep the CDC configuration consistent across the relevant Citus nodes instead of changing only the coordinator.",
+      },
+    ],
+  },
+  {
+    id: "mysql",
+    title: "MySQL",
+    description:
+      "MySQL source requires row-based binlogs for a complete CDC event. Sinks require write rights and DDL if the connector is allowed to create/modify tables.",
+    badge: { label: "MY", className: "bg-[#2563eb]" },
+    query: DATABASE_IMPLEMENTATION_QUERIES.mysql,
+    showGuidanceCount: false,
+    details: [
+      {
+        title: "Source Prerequisite",
+        description: "Use row-based binary logs so the source can produce complete CDC events.",
+      },
+      {
+        title: "Sink Permission",
+        description:
+          "Grant write rights and DDL privileges when the connector must create or modify destination tables.",
+      },
+    ],
+  },
+  {
+    id: "mariadb",
+    title: "MariaDB",
+    description:
+      "MariaDB is similar to MySQL. Version validation because some variables and privileges can differ between versions.",
+    badge: { label: "MA", className: "bg-[#a855f7]" },
+    query: DATABASE_IMPLEMENTATION_QUERIES.mariadb,
+    showGuidanceCount: false,
+    details: [
+      {
+        title: "Version Validation",
+        description:
+          "Validate the required variables and privileges against the MariaDB version in use.",
+      },
+    ],
+  },
+  {
+    id: "sql-server",
+    title: "SQL Server",
+    description:
+      "SQL Server CDC is enabled on databases and tables. Make sure SQL Server Agent and CDC jobs are running.",
+    badge: { label: "SS", className: "bg-[#ef4444]" },
+    query: DATABASE_IMPLEMENTATION_QUERIES.sqlServer,
+    showGuidanceCount: false,
+    details: [
+      {
+        title: "CDC Prerequisite",
+        description:
+          "Enable CDC on the required databases and tables, then make sure SQL Server Agent and CDC jobs are running.",
+      },
+    ],
+  },
+  {
+    id: "oracle",
+    title: "Oracle",
+    description:
+      "Oracle is the most sensitive because it is related to ARCHIVELOG, supplemental logging, CDB/PDB, LogMiner, and uppercase identifiers.",
+    badge: { label: "OR", className: "bg-[#ec4899]" },
+    query: DATABASE_IMPLEMENTATION_QUERIES.oracle,
+    showGuidanceCount: false,
+    details: [
+      {
+        title: "Oracle Prerequisite",
+        description:
+          "Review ARCHIVELOG, supplemental logging, CDB/PDB, LogMiner, and uppercase identifier requirements before configuration.",
+      },
+    ],
+  },
+  {
+    id: "clickhouse",
+    title: "ClickHouse",
+    description:
+      "ClickHouse in this document is positioned as a sink. The focus is on users, databases, table engines, ORDER BY, and history/current state strategies.",
+    badge: { label: "CH", className: "bg-[#f97316]" },
+    query: DATABASE_IMPLEMENTATION_QUERIES.clickhouse,
+    showGuidanceCount: false,
+    details: [
+      {
+        title: "Sink Configuration",
+        description:
+          "Configure users, databases, table engines, ORDER BY, and the strategy for keeping history or current state.",
       },
     ],
   },
@@ -1427,12 +1810,18 @@ const REFERENCE_SECTIONS_BY_ID: Record<string, ReferenceSection[]> = {
 };
 
 export default function GuidelinePage() {
-  const [activeTab, setActiveTab] = useState<"guide" | "reference">("guide");
+  const [activeTab, setActiveTab] = useState<"guide" | "reference" | "implementation">("guide");
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedGuideId, setExpandedGuideId] = useState<string | null>(null);
+  const [copiedQueryId, setCopiedQueryId] = useState<string | null>(null);
 
-  const guidelineGroups = activeTab === "guide" ? USER_GUIDES : FIELD_REFERENCES;
+  const guidelineGroups =
+    activeTab === "guide"
+      ? USER_GUIDES
+      : activeTab === "reference"
+        ? FIELD_REFERENCES
+        : IMPLEMENTATION_GUIDES;
   const filteredGuidelines = useMemo(() => {
     const normalizedSearch = searchQuery.trim().toLowerCase();
 
@@ -1448,7 +1837,7 @@ export default function GuidelinePage() {
           };
         }
 
-        const headerMatches = [guide.title, guide.description].some((value) =>
+        const headerMatches = [guide.title, guide.description, guide.query ?? ""].some((value) =>
           value.toLowerCase().includes(normalizedSearch)
         );
         const matchedSections = referenceSections
@@ -1495,6 +1884,17 @@ export default function GuidelinePage() {
 
     if (!value.trim()) {
       setSearchQuery("");
+    }
+  };
+
+  const handleCopyQuery = async (guideId: string, query: string) => {
+    if (!navigator.clipboard) return;
+
+    try {
+      await navigator.clipboard.writeText(query);
+      setCopiedQueryId(guideId);
+    } catch {
+      setCopiedQueryId(null);
     }
   };
 
@@ -1548,6 +1948,18 @@ export default function GuidelinePage() {
           >
             Option & Field References
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("implementation")}
+            className={cn(
+              "min-h-[29px] rounded-[10px] px-2 py-1 text-sm leading-5 font-medium transition-colors",
+              activeTab === "implementation"
+                ? "bg-card text-general-foreground shadow-sm"
+                : "text-general-foreground hover:bg-card/50"
+            )}
+          >
+            Implementation Guide Database
+          </button>
         </div>
 
         <form className="relative w-full md:w-80" onSubmit={handleSearchSubmit}>
@@ -1575,6 +1987,7 @@ export default function GuidelinePage() {
           const referenceSections = searchIsActive
             ? guide.searchMatchedSections
             : REFERENCE_SECTIONS_BY_ID[guide.id];
+          const implementationQuery = guide.query;
           const matchCount = referenceSections
             ? referenceSections.reduce((total, section) => total + section.rows.length, 0)
             : details.length;
@@ -1586,18 +1999,31 @@ export default function GuidelinePage() {
             >
               <div className="flex min-h-14 flex-col gap-4 md:flex-row md:items-start md:justify-between">
                 <div className="flex min-w-0 items-start gap-4">
-                  <div className="bg-general-table-striped text-general-destructive flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
-                    <Icon className="h-4 w-4" />
-                  </div>
+                  {guide.badge ? (
+                    <div
+                      className={cn(
+                        "text-general-primary-foreground flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm leading-5 font-semibold",
+                        guide.badge.className
+                      )}
+                    >
+                      {guide.badge.label}
+                    </div>
+                  ) : (
+                    <div className="bg-general-table-striped text-general-destructive flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
+                      {Icon && <Icon className="h-4 w-4" />}
+                    </div>
+                  )}
 
                   <div className="min-w-0 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-general-foreground text-lg leading-7 font-semibold tracking-normal">
                         <HighlightedText text={guide.title} query={searchQuery} />
                       </h2>
-                      <span className="bg-general-secondary text-general-foreground inline-flex h-5 items-center rounded-lg px-2 text-xs leading-4 font-bold tracking-[0.05px]">
-                        {guide.details.length} Guidance
-                      </span>
+                      {guide.showGuidanceCount !== false && (
+                        <span className="bg-general-secondary text-general-foreground inline-flex h-5 items-center rounded-lg px-2 text-xs leading-4 font-bold tracking-[0.05px]">
+                          {guide.details.length} Guidance
+                        </span>
+                      )}
                       {searchIsActive && (
                         <span className="bg-general-destructive text-general-destructive-foreground inline-flex h-5 items-center rounded-lg px-2 text-xs leading-4 font-bold tracking-[0.05px]">
                           {matchCount} Match
@@ -1626,7 +2052,14 @@ export default function GuidelinePage() {
 
               {expanded && (
                 <div className="border-general-border mt-6 border-t pt-6">
-                  {referenceSections ? (
+                  {implementationQuery ? (
+                    <QueryPanel
+                      query={implementationQuery}
+                      searchQuery={searchQuery}
+                      copied={copiedQueryId === guide.id}
+                      onCopy={() => void handleCopyQuery(guide.id, implementationQuery)}
+                    />
+                  ) : referenceSections ? (
                     <ReferenceSections sections={referenceSections} query={searchQuery} />
                   ) : (
                     <ul className="flex flex-wrap gap-6">

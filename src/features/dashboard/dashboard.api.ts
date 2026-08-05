@@ -1,7 +1,10 @@
-import { TParams } from "@/shared";
 import { axiosInstance } from "@/lib/axios";
 
-import type { TDashboardResponse, TPeriodicBreachSlaResponse } from "./dashboard.types";
+import type {
+  TDashboardQueryParams,
+  TDashboardResponse,
+  TPeriodicBreachSlaResponse,
+} from "./dashboard.types";
 
 export async function getDashboardData() {
   try {
@@ -28,7 +31,7 @@ export async function getDashboardData() {
   }
 }
 
-export async function getPeriodicBreachSlaData(params?: TParams) {
+export async function getPeriodicBreachSlaData(params?: TDashboardQueryParams) {
   const cleanParams = params
     ? Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined))
     : undefined;

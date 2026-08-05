@@ -85,9 +85,7 @@ export function DatabaseAwareSourceConnectorModal({
   } = useDatabaseAwareSourceConnectorModal({ open, onOpenChange, editConnectorName });
 
   const hasFormData = Boolean(databaseType) || Object.values(config).some((value) => value.trim());
-  const hasEditChanges = editConnectorName
-    ? hasConfigChanges(initialConfig, config)
-    : false;
+  const hasEditChanges = editConnectorName ? hasConfigChanges(initialConfig, config) : false;
   const hasUnsavedChanges = editConnectorName ? hasEditChanges : hasFormData;
   const handleOpenChange = (nextOpen: boolean) => {
     if (nextOpen || bypassCloseGuardRef.current) {
@@ -141,7 +139,10 @@ export function DatabaseAwareSourceConnectorModal({
               <Button variant="outline" onClick={clearAndCloseForm}>
                 {editConnectorName ? "Discard Changes" : "Clear Form"}
               </Button>
-              <Button className="bg-general-primary text-primary-foreground" onClick={closeAndKeepForm}>
+              <Button
+                className="bg-general-primary text-primary-foreground"
+                onClick={closeAndKeepForm}
+              >
                 {editConnectorName ? "Keep Editing" : "Keep Form"}
               </Button>
             </DialogFooter>
@@ -164,10 +165,18 @@ export function DatabaseAwareSourceConnectorModal({
               </Button>
               <Button
                 className="bg-general-primary text-primary-foreground"
-                disabled={!isFormComplete || sourceConnectorMutation.isPending || updateSourceConnectorMutation.isPending}
+                disabled={
+                  !isFormComplete ||
+                  sourceConnectorMutation.isPending ||
+                  updateSourceConnectorMutation.isPending
+                }
                 onClick={() => void handleCreate()}
               >
-                {sourceConnectorMutation.isPending || updateSourceConnectorMutation.isPending ? "Saving..." : editConnectorName ? "Save" : "Yes, Create Now"}
+                {sourceConnectorMutation.isPending || updateSourceConnectorMutation.isPending
+                  ? "Saving..."
+                  : editConnectorName
+                    ? "Save"
+                    : "Yes, Create Now"}
               </Button>
             </DialogFooter>
           </>
@@ -193,7 +202,7 @@ export function DatabaseAwareSourceConnectorModal({
         ) : (
           <>
             <DialogHeader>
-          <DialogTitle>{editConnectorName ? "Edit Source" : "Create New Source"}</DialogTitle>
+              <DialogTitle>{editConnectorName ? "Edit Source" : "Create New Source"}</DialogTitle>
             </DialogHeader>
 
             <SourceStepper
@@ -204,113 +213,144 @@ export function DatabaseAwareSourceConnectorModal({
             />
 
             <div className="min-h-0 flex-1 overflow-y-auto py-4 pr-1">
-          {activeStep?.key === "identity" && (
-            <div className="space-y-4">
-              <DraftField label="Database Type" required tooltip="Select the source database type that CDC will read from.">
-                <SelectDropdown
-                  value={databaseType}
-                  onChange={selectDatabase}
-                  triggerProps={{ disabled: Boolean(editConnectorName) }}
-                  placeholder="Select source database type"
-                  options={sourceDatabaseOptions.map(({ icon, iconColor, ...option }) => ({
-                    ...option,
-                    icon: <OptionsIcon value={icon} color={iconColor} />,
-                  }))}
-                />
-              </DraftField>
-              <DraftInput
-                label="Connector Name"
-                value={config.name ?? ""}
-                onChange={(value) => updateConfig("name", value)}
-                readOnly={Boolean(editConnectorName)}
-                placeholder="e.g. postgres-source-orders"
-                tooltip="Unique name for the source connector shown in monitoring and connector actions."
-              />
-              <DraftInput
-                label="Task Max"
-                type="number"
-                value={config["tasks.max"] ?? ""}
-                onChange={(value) => updateConfig("tasks.max", value)}
-                placeholder="e.g. 1"
-                tooltip="Number of parallel tasks used by the connector. For most use cases, 1 is easier to monitor and sufficient."
-              />
-            </div>
-          )}
+              {activeStep?.key === "identity" && (
+                <div className="space-y-4">
+                  <DraftField
+                    label="Database Type"
+                    required
+                    tooltip="Select the source database type that CDC will read from."
+                  >
+                    <SelectDropdown
+                      value={databaseType}
+                      onChange={selectDatabase}
+                      triggerProps={{ disabled: Boolean(editConnectorName) }}
+                      placeholder="Select source database type"
+                      options={sourceDatabaseOptions.map(({ icon, iconColor, ...option }) => ({
+                        ...option,
+                        icon: <OptionsIcon value={icon} color={iconColor} />,
+                      }))}
+                    />
+                  </DraftField>
+                  <DraftInput
+                    label="Connector Name"
+                    value={config.name ?? ""}
+                    onChange={(value) => updateConfig("name", value)}
+                    readOnly={Boolean(editConnectorName)}
+                    placeholder="e.g. postgres-source-orders"
+                    tooltip="Unique name for the source connector shown in monitoring and connector actions."
+                  />
+                  <DraftInput
+                    label="Task Max"
+                    type="number"
+                    value={config["tasks.max"] ?? ""}
+                    onChange={(value) => updateConfig("tasks.max", value)}
+                    placeholder="e.g. 1"
+                    tooltip="Number of parallel tasks used by the connector. For most use cases, 1 is easier to monitor and sufficient."
+                  />
+                </div>
+              )}
 
-          {activeStep?.key === "connection" &&
-          (databaseType === "POSTGRESQL" ||
-            databaseType === "MYSQL" ||
-            databaseType === "MARIADB" ||
-            databaseType === "SQLSERVER" ||
-            databaseType === "ORACLEDB") ? (
-            <div className="space-y-4">
-              <DatabaseConnectionStatusBanner
-                status={databaseConnectionStatus}
-                canRunTest={databaseConnectionFieldsFilled}
-                onRunTest={() => void runConnectionTest()}
-              />
-              {databaseType === "POSTGRESQL" ? (
-                <PostgreSqlConnectionStep
+              {activeStep?.key === "connection" &&
+              (databaseType === "POSTGRESQL" ||
+                databaseType === "MYSQL" ||
+                databaseType === "MARIADB" ||
+                databaseType === "SQLSERVER" ||
+                databaseType === "ORACLEDB") ? (
+                <div className="space-y-4">
+                  <DatabaseConnectionStatusBanner
+                    status={databaseConnectionStatus}
+                    canRunTest={databaseConnectionFieldsFilled}
+                    onRunTest={() => void runConnectionTest()}
+                  />
+                  {databaseType === "POSTGRESQL" ? (
+                    <PostgreSqlConnectionStep
+                      config={config}
+                      onChange={updateConfig}
+                      readOnly={Boolean(editConnectorName)}
+                    />
+                  ) : databaseType === "SQLSERVER" ? (
+                    <SqlServerConnectionStep config={config} onChange={updateConfig} />
+                  ) : databaseType === "ORACLEDB" ? (
+                    <OracleConnectionStep
+                      config={config}
+                      onChange={updateConfig}
+                      readOnly={Boolean(editConnectorName)}
+                    />
+                  ) : (
+                    <MySqlConnectionStep
+                      config={config}
+                      onChange={updateConfig}
+                      databaseType={databaseType}
+                    />
+                  )}
+                </div>
+              ) : activeStep?.key === "connection" && profile ? (
+                <DynamicFields
+                  fields={profile.connectionFields}
                   config={config}
                   onChange={updateConfig}
-                  readOnly={Boolean(editConnectorName)}
                 />
-              ) : databaseType === "SQLSERVER" ? (
-                <SqlServerConnectionStep config={config} onChange={updateConfig} />
-              ) : databaseType === "ORACLEDB" ? (
-                <OracleConnectionStep
-                  config={config}
-                  onChange={updateConfig}
-                  readOnly={Boolean(editConnectorName)}
-                />
-              ) : (
-                <MySqlConnectionStep
+              ) : null}
+
+              {activeStep?.key === "scope" && databaseType === "POSTGRESQL" ? (
+                <PostgreSqlScopeStep config={config} onChange={updateConfig} />
+              ) : activeStep?.key === "scope" &&
+                (databaseType === "MYSQL" || databaseType === "MARIADB") ? (
+                <MySqlScopeStep
                   config={config}
                   onChange={updateConfig}
                   databaseType={databaseType}
                 />
-              )}
-            </div>
-          ) : activeStep?.key === "connection" && profile ? (
-            <DynamicFields fields={profile.connectionFields} config={config} onChange={updateConfig} />
-          ) : null}
+              ) : activeStep?.key === "scope" && databaseType === "SQLSERVER" ? (
+                <SqlServerScopeStep config={config} onChange={updateConfig} />
+              ) : activeStep?.key === "scope" && databaseType === "ORACLEDB" ? (
+                <OracleScopeStep config={config} onChange={updateConfig} />
+              ) : activeStep?.key === "scope" && profile ? (
+                <DynamicFields
+                  fields={profile.scopeFields}
+                  config={config}
+                  onChange={updateConfig}
+                />
+              ) : null}
 
-          {activeStep?.key === "scope" && databaseType === "POSTGRESQL" ? (
-            <PostgreSqlScopeStep config={config} onChange={updateConfig} />
-          ) : activeStep?.key === "scope" &&
-            (databaseType === "MYSQL" || databaseType === "MARIADB") ? (
-            <MySqlScopeStep config={config} onChange={updateConfig} databaseType={databaseType} />
-          ) : activeStep?.key === "scope" && databaseType === "SQLSERVER" ? (
-            <SqlServerScopeStep config={config} onChange={updateConfig} />
-          ) : activeStep?.key === "scope" && databaseType === "ORACLEDB" ? (
-            <OracleScopeStep config={config} onChange={updateConfig} />
-          ) : activeStep?.key === "scope" && profile ? (
-            <DynamicFields fields={profile.scopeFields} config={config} onChange={updateConfig} />
-          ) : null}
-
-          {activeStep?.key === "capture" && databaseType === "POSTGRESQL" ? (
-            <PostgreSqlSnapshotStep
-              config={config}
-              onChange={updateConfig}
-              readOnly={Boolean(editConnectorName)}
-            />
-          ) : activeStep?.key === "capture" &&
-            (databaseType === "MYSQL" || databaseType === "MARIADB") ? (
-            <MySqlSnapshotStep config={config} onChange={updateConfig} databaseType={databaseType} />
-          ) : activeStep?.key === "capture" && databaseType === "SQLSERVER" ? (
-            <MySqlSnapshotStep config={config} onChange={updateConfig} databaseType={databaseType} />
-          ) : activeStep?.key === "capture" && databaseType === "ORACLEDB" ? (
-            <OracleSnapshotStep config={config} onChange={updateConfig} />
-          ) : activeStep?.key === "capture" && profile ? (
-            <DynamicFields fields={profile.captureFields} config={config} onChange={updateConfig} />
-          ) : null}
-
+              {activeStep?.key === "capture" && databaseType === "POSTGRESQL" ? (
+                <PostgreSqlSnapshotStep
+                  config={config}
+                  onChange={updateConfig}
+                  readOnly={Boolean(editConnectorName)}
+                />
+              ) : activeStep?.key === "capture" &&
+                (databaseType === "MYSQL" || databaseType === "MARIADB") ? (
+                <MySqlSnapshotStep
+                  config={config}
+                  onChange={updateConfig}
+                  databaseType={databaseType}
+                />
+              ) : activeStep?.key === "capture" && databaseType === "SQLSERVER" ? (
+                <MySqlSnapshotStep
+                  config={config}
+                  onChange={updateConfig}
+                  databaseType={databaseType}
+                />
+              ) : activeStep?.key === "capture" && databaseType === "ORACLEDB" ? (
+                <OracleSnapshotStep config={config} onChange={updateConfig} />
+              ) : activeStep?.key === "capture" && profile ? (
+                <DynamicFields
+                  fields={profile.captureFields}
+                  config={config}
+                  onChange={updateConfig}
+                />
+              ) : null}
             </div>
 
             <DialogFooter className="flex w-full shrink-0 justify-between border-t pt-4 sm:justify-between">
               <ResetFormPopover onReset={reset} />
               <div className="flex gap-2">
-                <Button variant="outline" disabled={step === 1} onClick={() => setStep((value) => value - 1)}>
+                <Button
+                  variant="outline"
+                  disabled={step === 1}
+                  onClick={() => setStep((value) => value - 1)}
+                >
                   Back
                 </Button>
                 <Button
@@ -393,9 +433,10 @@ function MySqlConnectionStep({
 }) {
   const databasePlaceholder = databaseType === "MARIADB" ? "mariadb_cdc" : "inventory";
   const showTooltips = databaseType === "MYSQL" || databaseType === "MARIADB";
-  const databaseIncludeTooltip = databaseType === "MARIADB"
-    ? "Database name(s) included in CDC for MariaDB. This is used as the database include list."
-    : "Database name(s) included in CDC for MySQL. This is used as the database include list.";
+  const databaseIncludeTooltip =
+    databaseType === "MARIADB"
+      ? "Database name(s) included in CDC for MariaDB. This is used as the database include list."
+      : "Database name(s) included in CDC for MySQL. This is used as the database include list.";
 
   return (
     <div className="space-y-4">
@@ -404,7 +445,11 @@ function MySqlConnectionStep({
         value={config["database.hostname"] ?? ""}
         onChange={(value) => onChange("database.hostname", value)}
         placeholder="<SOURCE_DB_HOST>"
-        tooltip={showTooltips ? "Host or IP address of the source database that can be accessed by CDC/Kafka Connect." : undefined}
+        tooltip={
+          showTooltips
+            ? "Host or IP address of the source database that can be accessed by CDC/Kafka Connect."
+            : undefined
+        }
       />
       <DraftInput
         label="Database Port"
@@ -419,7 +464,11 @@ function MySqlConnectionStep({
         value={config["database.user"] ?? ""}
         onChange={(value) => onChange("database.user", value)}
         placeholder="cdc_user"
-        tooltip={showTooltips ? "Username used by the connector to read source changes. A dedicated CDC user is useful." : undefined}
+        tooltip={
+          showTooltips
+            ? "Username used by the connector to read source changes. A dedicated CDC user is useful."
+            : undefined
+        }
       />
       <DraftInput
         label="Database Password"
@@ -489,7 +538,11 @@ function SqlServerConnectionStep({
         tooltip="SQL Server database name(s) that contain CDC-enabled tables."
       />
       <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
-        <DraftField label="Database Encrypt" optional tooltip="Controls whether the SQL Server connection uses encryption. Use the default unless TLS is required by the environment.">
+        <DraftField
+          label="Database Encrypt"
+          optional
+          tooltip="Controls whether the SQL Server connection uses encryption. Use the default unless TLS is required by the environment."
+        >
           <SelectDropdown
             value={config["database.encrypt"] ?? ""}
             onChange={(value) => onChange("database.encrypt", value)}
@@ -581,14 +634,14 @@ function PostgreSqlScopeStep({
         label="Schema Include List"
         value={config["schema.include.list"] ?? ""}
         onChange={(value) => onChange("schema.include.list", value)}
-        placeholder="public"
+        placeholder="Schema"
         tooltip="Schema or owner scope included in CDC, if the database supports schemas."
       />
       <DraftInput
         label="Table Include List"
         value={config["table.include.list"] ?? ""}
         onChange={(value) => onChange("table.include.list", value)}
-        placeholder="public.orders"
+        placeholder="Schema.TableName"
         tooltip="List of source tables whose changes will be captured by CDC. One or multiple tables can be provided using the database-specific format."
       />
       <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
@@ -618,7 +671,11 @@ function PostgreSqlSnapshotStep({
 
   return (
     <div className="space-y-4">
-      <DraftField label="Snapshot Mode" required tooltip="Controls how the connector loads existing data when first created. Initial loads existing data then streams changes; Initial Only loads existing data only; Never/No Data skips existing data and reads new changes only.">
+      <DraftField
+        label="Snapshot Mode"
+        required
+        tooltip="Controls how the connector loads existing data when first created. Initial loads existing data then streams changes; Initial Only loads existing data only; Never/No Data skips existing data and reads new changes only."
+      >
         <SelectDropdown
           value={config["snapshot.mode"] ?? ""}
           onChange={(value) => onChange("snapshot.mode", value)}
@@ -634,21 +691,23 @@ function PostgreSqlSnapshotStep({
         label="Publication Name"
         value={config["publication.name"] ?? ""}
         onChange={(value) => onChange("publication.name", value)}
-        readOnly={readOnly}
         placeholder="dbz_publication"
         tooltip="Publication name that contains the list of tables allowed for CDC. Only applies to PostgreSQL/Citus."
       />
+      <DraftInput
+        label="Slot Name"
+        value={config["slot.name"] ?? ""}
+        onChange={(value) => onChange("slot.name", value)}
+        readOnly={readOnly}
+        placeholder="e.g. cdc_slot_orders"
+        tooltip="Unique replication slot name used to store CDC read position. It can be set during creation but cannot be changed afterward."
+      />
       <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
-        <DraftInput
-          label="Slot Name"
+        <DraftField
+          label="Plugin Name"
           optional
-          value={config["slot.name"] ?? ""}
-          onChange={(value) => onChange("slot.name", value)}
-          readOnly={readOnly}
-          placeholder="Auto-generated (e.g. cdc_slot_orders)"
-          tooltip="Replication slot name used to store CDC read position. Only applies to PostgreSQL/Citus."
-        />
-        <DraftField label="Plugin Name" optional tooltip="PostgreSQL logical decoding plugin used to read database changes. Usually pgoutput.">
+          tooltip="PostgreSQL logical decoding plugin used to read database changes. Usually pgoutput."
+        >
           <SelectDropdown
             value={config["plugin.name"] ?? ""}
             onChange={(value) => onChange("plugin.name", value)}
@@ -657,7 +716,11 @@ function PostgreSqlSnapshotStep({
             options={[{ value: "pgoutput", label: "pgoutput" }]}
           />
         </DraftField>
-        <DraftField label="Tombstones On Delete" optional tooltip="Controls whether delete events are followed by an extra null/tombstone message in Kafka. Use true mainly for compacted topics or downstream systems that need tombstones.">
+        <DraftField
+          label="Tombstones On Delete"
+          optional
+          tooltip="Controls whether delete events are followed by an extra null/tombstone message in Kafka. Use true mainly for compacted topics or downstream systems that need tombstones."
+        >
           <SelectDropdown
             value={config["tombstones.on.delete"] ?? ""}
             onChange={(value) => onChange("tombstones.on.delete", value)}
@@ -683,7 +746,7 @@ function MySqlScopeStep({
   databaseType: "MYSQL" | "MARIADB";
 }) {
   const [showExtraFields, setShowExtraFields] = useState(false);
-  const tablePlaceholder = databaseType === "MARIADB" ? "mariadb_cdc.orders" : "inventory.orders";
+  const tablePlaceholder = "Schema.TableName";
   const showTooltips = databaseType === "MYSQL" || databaseType === "MARIADB";
 
   return (
@@ -693,7 +756,11 @@ function MySqlScopeStep({
         value={config["table.include.list"] ?? ""}
         onChange={(value) => onChange("table.include.list", value)}
         placeholder={tablePlaceholder}
-        tooltip={showTooltips ? "List of source tables whose changes will be captured by CDC. One or multiple tables can be provided using the database-specific format." : undefined}
+        tooltip={
+          showTooltips
+            ? "List of source tables whose changes will be captured by CDC. One or multiple tables can be provided using the database-specific format."
+            : undefined
+        }
       />
       <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
         <DraftInput
@@ -702,7 +769,11 @@ function MySqlScopeStep({
           value={config["snapshot.include.collection.list"] ?? ""}
           onChange={(value) => onChange("snapshot.include.collection.list", value)}
           placeholder={tablePlaceholder}
-          tooltip={showTooltips ? "Tables included in the initial snapshot. Usually follows Table Include List; use only when initial data loading needs to be restricted." : undefined}
+          tooltip={
+            showTooltips
+              ? "Tables included in the initial snapshot. Usually follows Table Include List; use only when initial data loading needs to be restricted."
+              : undefined
+          }
         />
       </ExtraFieldsSection>
     </div>
@@ -724,14 +795,14 @@ function SqlServerScopeStep({
         label="Schema Include List"
         value={config["schema.include.list"] ?? ""}
         onChange={(value) => onChange("schema.include.list", value)}
-        placeholder="dbo"
+        placeholder="Schema"
         tooltip="Schema or owner scope included in CDC, if the database supports schemas."
       />
       <DraftInput
         label="Table Include List"
         value={config["table.include.list"] ?? ""}
         onChange={(value) => onChange("table.include.list", value)}
-        placeholder="SalesDB.dbo.orders"
+        placeholder="Schema.TableName"
         tooltip="List of source tables whose changes will be captured by CDC. One or multiple tables can be provided using the database-specific format."
       />
       <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
@@ -763,14 +834,14 @@ function OracleScopeStep({
         label="Schema Include List"
         value={config["schema.include.list"] ?? ""}
         onChange={(value) => onChange("schema.include.list", value)}
-        placeholder="SOURCE_CDC"
+        placeholder="Schema"
         tooltip="Schema or owner scope included in CDC, if the database supports schemas."
       />
       <DraftInput
         label="Table Include List"
         value={config["table.include.list"] ?? ""}
         onChange={(value) => onChange("table.include.list", value)}
-        placeholder="SOURCE_CDC.ORDERS"
+        placeholder="Schema.TableName"
         tooltip="List of source tables whose changes will be captured by CDC. One or multiple tables can be provided using the database-specific format."
       />
       <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
@@ -797,11 +868,20 @@ function MySqlSnapshotStep({
   databaseType: "MYSQL" | "MARIADB" | "SQLSERVER";
 }) {
   const [showExtraFields, setShowExtraFields] = useState(false);
-  const showTooltips = databaseType === "MYSQL" || databaseType === "MARIADB" || databaseType === "SQLSERVER";
+  const showTooltips =
+    databaseType === "MYSQL" || databaseType === "MARIADB" || databaseType === "SQLSERVER";
 
   return (
     <div className="space-y-4">
-      <DraftField label="Snapshot Mode" required tooltip={showTooltips ? "Controls how the connector loads existing data when first created. Initial loads existing data then streams changes; Initial Only loads existing data only; Never/No Data skips existing data and reads new changes only." : undefined}>
+      <DraftField
+        label="Snapshot Mode"
+        required
+        tooltip={
+          showTooltips
+            ? "Controls how the connector loads existing data when first created. Initial loads existing data then streams changes; Initial Only loads existing data only; Never/No Data skips existing data and reads new changes only."
+            : undefined
+        }
+      >
         <SelectDropdown
           value={config["snapshot.mode"] ?? ""}
           onChange={(value) => onChange("snapshot.mode", value)}
@@ -814,7 +894,15 @@ function MySqlSnapshotStep({
         />
       </DraftField>
       <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
-        <DraftField label="Tombstones On Delete" optional tooltip={showTooltips ? "Controls whether delete events are followed by an extra null/tombstone message in Kafka. Use true mainly for compacted topics or downstream systems that need tombstones." : undefined}>
+        <DraftField
+          label="Tombstones On Delete"
+          optional
+          tooltip={
+            showTooltips
+              ? "Controls whether delete events are followed by an extra null/tombstone message in Kafka. Use true mainly for compacted topics or downstream systems that need tombstones."
+              : undefined
+          }
+        >
           <SelectDropdown
             value={config["tombstones.on.delete"] ?? ""}
             onChange={(value) => onChange("tombstones.on.delete", value)}
@@ -841,7 +929,11 @@ function OracleSnapshotStep({
 
   return (
     <div className="space-y-4">
-      <DraftField label="Snapshot Mode" required tooltip="Controls how the connector loads existing data when first created. Initial loads existing data then streams changes; Initial Only loads existing data only; Never/No Data skips existing data and reads new changes only.">
+      <DraftField
+        label="Snapshot Mode"
+        required
+        tooltip="Controls how the connector loads existing data when first created. Initial loads existing data then streams changes; Initial Only loads existing data only; Never/No Data skips existing data and reads new changes only."
+      >
         <SelectDropdown
           value={config["snapshot.mode"] ?? ""}
           onChange={(value) => onChange("snapshot.mode", value)}
@@ -854,7 +946,11 @@ function OracleSnapshotStep({
         />
       </DraftField>
       <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
-        <DraftField label="Tombstones On Delete" optional tooltip="Controls whether delete events are followed by an extra null/tombstone message in Kafka. Use true mainly for compacted topics or downstream systems that need tombstones.">
+        <DraftField
+          label="Tombstones On Delete"
+          optional
+          tooltip="Controls whether delete events are followed by an extra null/tombstone message in Kafka. Use true mainly for compacted topics or downstream systems that need tombstones."
+        >
           <SelectDropdown
             value={config["tombstones.on.delete"] ?? ""}
             onChange={(value) => onChange("tombstones.on.delete", value)}
@@ -865,7 +961,11 @@ function OracleSnapshotStep({
             ]}
           />
         </DraftField>
-        <DraftField label="Decimal Handling Mode" optional tooltip="Controls how Oracle NUMBER/decimal values are represented in Kafka.">
+        <DraftField
+          label="Decimal Handling Mode"
+          optional
+          tooltip="Controls how Oracle NUMBER/decimal values are represented in Kafka."
+        >
           <SelectDropdown
             value={config["decimal.handling.mode"] ?? ""}
             onChange={(value) => onChange("decimal.handling.mode", value)}
@@ -1021,7 +1121,6 @@ function ExtraFieldsSection({
   );
 }
 
-
 function DynamicFields({
   fields,
   config,
@@ -1080,7 +1179,7 @@ function DraftInput({
           readOnly={readOnly}
           className={cn(
             isPassword && "pr-10",
-            readOnly && "cursor-not-allowed bg-muted/50 text-muted-foreground"
+            readOnly && "bg-muted/50 text-muted-foreground cursor-not-allowed"
           )}
         />
         {isPassword && (
@@ -1138,7 +1237,6 @@ function DraftField({
   );
 }
 
-
 function SourceStepper({
   steps,
   currentStep,
@@ -1168,16 +1266,16 @@ function SourceStepper({
             type="button"
             disabled={!completed}
             onClick={() => onStepChange(stepNumber)}
-            className="flex w-full min-w-0 cursor-pointer flex-col items-center gap-2 rounded-md text-center outline-none transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:opacity-100 focus-visible:ring-2 focus-visible:ring-red-500"
+            className="flex w-full min-w-0 cursor-pointer flex-col items-center gap-2 rounded-md text-center transition-opacity outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:opacity-100"
             aria-current={stepNumber === currentStep ? "step" : undefined}
           >
             <span
               className={cn(
                 "flex h-6 w-6 items-center justify-center rounded-full transition-colors",
                 completed
-                  ? "border-2 border-red-500 bg-background text-red-500"
+                  ? "bg-background border-2 border-red-500 text-red-500"
                   : stepNumber === currentStep
-                    ? "border-2 border-red-500 bg-background"
+                    ? "bg-background border-2 border-red-500"
                     : "bg-muted"
               )}
             >
@@ -1186,7 +1284,9 @@ function SourceStepper({
             <span
               className={cn(
                 "text-[10px] leading-[1.15] whitespace-pre-wrap",
-                stepNumber === currentStep ? "font-semibold text-foreground" : "text-muted-foreground/60"
+                stepNumber === currentStep
+                  ? "text-foreground font-semibold"
+                  : "text-muted-foreground/60"
               )}
             >
               {step.label}
@@ -1195,12 +1295,18 @@ function SourceStepper({
         );
 
         return (
-          <div key={step.key} className="relative z-10 flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
+          <div
+            key={step.key}
+            className="relative z-10 flex min-w-0 flex-1 flex-col items-center gap-2 text-center"
+          >
             {tooltip ? (
               <TooltipProvider delayDuration={150}>
                 <Tooltip>
                   <TooltipTrigger asChild>{content}</TooltipTrigger>
-                  <TooltipContent side="right" className="bg-general-background max-w-3xl text-sm leading-relaxed">
+                  <TooltipContent
+                    side="right"
+                    className="bg-general-background max-w-3xl text-sm leading-relaxed"
+                  >
                     {tooltip}
                   </TooltipContent>
                 </Tooltip>

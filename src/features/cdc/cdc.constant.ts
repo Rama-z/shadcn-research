@@ -136,11 +136,16 @@ export const SOURCE_DATABASE_PROFILES: Record<SourceDatabaseType, SourceDatabase
       { key: "database.port", label: "Database Port", placeholder: "e.g. 5432", type: "number" },
       { key: "database.dbname", label: "Database Name", placeholder: "e.g. source_db" },
       { key: "database.user", label: "Database Username", placeholder: "e.g. cdc_user" },
-      { key: "database.password", label: "Database Password", placeholder: "Input database password", type: "password" },
+      {
+        key: "database.password",
+        label: "Database Password",
+        placeholder: "Input database password",
+        type: "password",
+      },
     ],
     scopeFields: [
-      { key: "schema.include.list", label: "Schema Include List", placeholder: "e.g. public" },
-      { key: "table.include.list", label: "Table Include List", placeholder: "e.g. public.orders" },
+      { key: "schema.include.list", label: "Schema Include List", placeholder: "Schema" },
+      { key: "table.include.list", label: "Table Include List", placeholder: "Schema.TableName" },
     ],
     captureFields: [
       { key: "snapshot.mode", label: "Snapshot Mode", placeholder: "e.g. initial" },
@@ -207,41 +212,42 @@ export const SOURCE_DATABASE_PROFILES: Record<SourceDatabaseType, SourceDatabase
   },
 };
 
-export const SOURCE_DATABASE_DEFAULTS: Partial<Record<SourceDatabaseType, Record<string, string>>> = {
-  POSTGRESQL: {
-    "database.port": "5432",
-    "snapshot.mode": "initial",
-    "publication.name": "dbz_publication",
-    "plugin.name": "pgoutput",
-    "tombstones.on.delete": "false",
-  },
-  MYSQL: {
-    "tasks.max": "1",
-    "database.port": "3306",
-    "snapshot.mode": "initial",
-    "tombstones.on.delete": "false",
-  },
-  MARIADB: {
-    "tasks.max": "1",
-    "database.port": "3306",
-    "snapshot.mode": "initial",
-    "tombstones.on.delete": "false",
-  },
-  SQLSERVER: {
-    "tasks.max": "1",
-    "database.port": "1433",
-    "database.encrypt": "false",
-    "snapshot.mode": "initial",
-    "tombstones.on.delete": "false",
-  },
-  ORACLEDB: {
-    "tasks.max": "1",
-    "database.port": "1521",
-    "snapshot.mode": "initial",
-    "tombstones.on.delete": "false",
-    "decimal.handling.mode": "precise",
-  },
-};
+export const SOURCE_DATABASE_DEFAULTS: Partial<Record<SourceDatabaseType, Record<string, string>>> =
+  {
+    POSTGRESQL: {
+      "database.port": "5432",
+      "snapshot.mode": "initial",
+      "publication.name": "dbz_publication",
+      "plugin.name": "pgoutput",
+      "tombstones.on.delete": "false",
+    },
+    MYSQL: {
+      "tasks.max": "1",
+      "database.port": "3306",
+      "snapshot.mode": "initial",
+      "tombstones.on.delete": "false",
+    },
+    MARIADB: {
+      "tasks.max": "1",
+      "database.port": "3306",
+      "snapshot.mode": "initial",
+      "tombstones.on.delete": "false",
+    },
+    SQLSERVER: {
+      "tasks.max": "1",
+      "database.port": "1433",
+      "database.encrypt": "false",
+      "snapshot.mode": "initial",
+      "tombstones.on.delete": "false",
+    },
+    ORACLEDB: {
+      "tasks.max": "1",
+      "database.port": "1521",
+      "snapshot.mode": "initial",
+      "tombstones.on.delete": "false",
+      "decimal.handling.mode": "precise",
+    },
+  };
 
 export const SOURCE_STEPPER_TOOLTIPS: Partial<Record<SourceStepKey, string>> = {
   identity:
@@ -411,6 +417,7 @@ export const KAFKA_DESTINATION_DEFAULTS: Record<string, string> = {
   "output.format": "normal",
   "key.converter": "org.apache.kafka.connect.json.JsonConverter",
   "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+  "target.cluster.security.protocol": "PLAINTEXT",
 };
 
 export const DESTINATION_STEPPER_TOOLTIPS: Partial<Record<DestinationStepKey, string>> = {
@@ -429,6 +436,5 @@ export const KAFKA_STEPPER_TOOLTIPS: Partial<Record<DestinationStepKey, string>>
     "Select the source connector, then check the topics and tables/collections that appear. This information will be used as the data source sent to the target Kafka.",
   connection:
     "Set the target Kafka identity and connection details. Provide a recognizable target name, a unique connector name, and the maximum number of connector tasks.",
-  write:
-    "Configure the JSON key and value converters used to deliver records to the target Kafka.",
+  write: "Configure the JSON key and value converters used to deliver records to the target Kafka.",
 };
