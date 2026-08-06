@@ -36,4 +36,32 @@ describe("DashboardCard", () => {
     expect(screen.queryByText("72%")).not.toBeInTheDocument();
     expect(container.querySelectorAll(".animate-pulse")).toHaveLength(4);
   });
+
+  it("shows a green downward trend for a negative percentage", () => {
+    const { container } = render(
+      <DashboardCard
+        title="Timeliness Breach SLA"
+        value={18}
+        percentage={-4}
+        icon="/assets/timeliness.svg"
+      />
+    );
+
+    expect(screen.getByText("-4% from yesterday")).toBeInTheDocument();
+    expect(container.querySelector("svg")).toHaveClass("text-green-500");
+  });
+
+  it("does not render a trend icon when the percentage is unchanged", () => {
+    const { container } = render(
+      <DashboardCard
+        title="Validity Breach SLA"
+        value={22}
+        percentage={0}
+        icon="/assets/validity.svg"
+      />
+    );
+
+    expect(screen.getByText("0% from yesterday")).toBeInTheDocument();
+    expect(container.querySelector("svg")).not.toBeInTheDocument();
+  });
 });

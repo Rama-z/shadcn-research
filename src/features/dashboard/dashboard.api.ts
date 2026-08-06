@@ -25,9 +25,13 @@ export async function getDashboardData() {
       "message" in error.response.data &&
       typeof error.response.data.message === "string"
     ) {
-      throw new Error(`Gagal memuat data dashboard: ${error.response.data.message}`);
+      throw new Error(`Gagal memuat data dashboard: ${error.response.data.message}`, {
+        cause: error,
+      });
     }
-    throw new Error("Terjadi kesalahan sistem saat memuat data dashboard. Silakan coba lagi.");
+    throw new Error("Terjadi kesalahan sistem saat memuat data dashboard. Silakan coba lagi.", {
+      cause: error,
+    });
   }
 }
 
@@ -57,8 +61,12 @@ export async function getPeriodicBreachSlaData(params?: TDashboardQueryParams) {
       "message" in error.response.data &&
       typeof error.response.data.message === "string"
     ) {
-      throw new Error(`Gagal memuat data line chart: ${error.response.data.message}`);
+      throw new Error(`Gagal memuat data line chart: ${error.response.data.message}`, {
+        cause: error,
+      });
     }
-    throw new Error("Terjadi kesalahan sistem saat memuat data line chart. Silakan coba lagi.");
+    throw new Error("Terjadi kesalahan sistem saat memuat data line chart. Silakan coba lagi.", {
+      cause: error,
+    });
   }
 }

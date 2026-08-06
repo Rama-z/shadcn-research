@@ -105,14 +105,18 @@ export async function getCdcConnectorConfig({
   );
 
   if (response.data.success === false) {
-    throw new Error(response.data.error?.message || response.data.message || "Failed to get connector configuration");
+    throw new Error(
+      response.data.error?.message ||
+        response.data.message ||
+        "Failed to get connector configuration"
+    );
   }
 
   const data = response.data.data;
   const config: Record<string, string> =
     data && "config" in data && typeof data.config === "object" && data.config !== null
       ? data.config
-      : (data as Record<string, string> | undefined) ?? {};
+      : ((data as Record<string, string> | undefined) ?? {});
   const connectorName = data && "name" in data && typeof data.name === "string" ? data.name : name;
 
   return { name: connectorName || name, config: config ?? {} };
@@ -254,7 +258,7 @@ async function createCdcConnector(
 
     return response.data;
   } catch (error) {
-    throw new Error(getCdcApiErrorMessage(error, fallbackError));
+    throw new Error(getCdcApiErrorMessage(error, fallbackError), { cause: error });
   }
 }
 
@@ -278,7 +282,7 @@ async function updateCdcConnectorConfig(
 
     return response.data;
   } catch (error) {
-    throw new Error(getCdcApiErrorMessage(error, fallbackError));
+    throw new Error(getCdcApiErrorMessage(error, fallbackError), { cause: error });
   }
 }
 
@@ -305,6 +309,8 @@ async function updateCdcConnectorState(
 
     return response.data;
   } catch (error) {
-    throw new Error(getCdcApiErrorMessage(error, `Failed to ${action} connector`));
+    throw new Error(getCdcApiErrorMessage(error, `Failed to ${action} connector`), {
+      cause: error,
+    });
   }
 }
