@@ -163,11 +163,9 @@ export function Sidebar() {
 
   // Logout function
   const handleLogout = async () => {
-    const refreshToken = JSON.parse(localStorage.getItem("auth") as string).refreshToken;
+    const refreshToken = getStoredAuth()?.refreshToken;
     try {
-      await logoutMutation.mutateAsync({
-        refreshToken,
-      });
+      await logoutMutation.mutateAsync(refreshToken ? { refreshToken } : undefined);
     } catch (error) {
       console.error(error);
     }

@@ -11,6 +11,9 @@ const {
   getCdcConnectorStatusMock,
   testCdcDatabaseConnectionMock,
   testCdcKafkaConnectionMock,
+  uploadCdcSslFileMock,
+  checkCdcSlotAvailabilityMock,
+  checkCdcPublicationAvailabilityMock,
   createCdcSinkConnectorMock,
   createCdcSourceConnectorMock,
   createCdcKafkaConnectorMock,
@@ -33,6 +36,9 @@ const {
   getCdcConnectorStatusMock: vi.fn(),
   testCdcDatabaseConnectionMock: vi.fn(),
   testCdcKafkaConnectionMock: vi.fn(),
+  uploadCdcSslFileMock: vi.fn(),
+  checkCdcSlotAvailabilityMock: vi.fn(),
+  checkCdcPublicationAvailabilityMock: vi.fn(),
   createCdcSinkConnectorMock: vi.fn(),
   createCdcSourceConnectorMock: vi.fn(),
   createCdcKafkaConnectorMock: vi.fn(),
@@ -72,6 +78,9 @@ vi.mock("./cdc.api", () => ({
   getCdcConnectorStatus: getCdcConnectorStatusMock,
   testCdcDatabaseConnection: testCdcDatabaseConnectionMock,
   testCdcKafkaConnection: testCdcKafkaConnectionMock,
+  uploadCdcSslFile: uploadCdcSslFileMock,
+  checkCdcSlotAvailability: checkCdcSlotAvailabilityMock,
+  checkCdcPublicationAvailability: checkCdcPublicationAvailabilityMock,
   createCdcSinkConnector: createCdcSinkConnectorMock,
   createCdcSourceConnector: createCdcSourceConnectorMock,
   createCdcKafkaConnector: createCdcKafkaConnectorMock,
@@ -258,6 +267,9 @@ describe("CDC query and mutation hooks", () => {
     ]) {
       mock.mockReset().mockResolvedValue({ success: true });
     }
+    uploadCdcSslFileMock.mockReset().mockResolvedValue("/data/ssl/db/clickhouse-ssl/uploaded.crt");
+    checkCdcSlotAvailabilityMock.mockReset().mockResolvedValue(true);
+    checkCdcPublicationAvailabilityMock.mockReset().mockResolvedValue(true);
 
     useQueryMock.mockImplementation((options: QueryOptionsRecord) => {
       if (options.queryKey?.[1] === "connectors") return { data: connectorsResponse };
@@ -605,6 +617,71 @@ describe("CDC query and mutation hooks", () => {
     expect(result.current.databaseType).toBe("");
   });
 
+  it("debounces PostgreSQL source slot and publication availability checks", async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() =>
+      useDatabaseAwareSourceConnectorModal({ open: true, onOpenChange: vi.fn() })
+    );
+
+    act(() => {
+      result.current.selectDatabase("POSTGRESQL");
+      result.current.setStep(4);
+      result.current.updateConfig("publication.name", "dbz_publication");
+      result.current.updateConfig("slot.name", "cdc_slot_order");
+    });
+
+    expect(checkCdcSlotAvailabilityMock).not.toHaveBeenCalled();
+    expect(checkCdcPublicationAvailabilityMock).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(499);
+    });
+    expect(checkCdcSlotAvailabilityMock).not.toHaveBeenCalled();
+    expect(checkCdcPublicationAvailabilityMock).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(checkCdcSlotAvailabilityMock).toHaveBeenCalledWith("cdc_slot_order");
+    expect(checkCdcPublicationAvailabilityMock).toHaveBeenCalledWith("dbz_publication");
+
+    vi.useRealTimers();
+    await waitFor(() => {
+      expect(result.current.slotAvailabilityStatus).toBe("available");
+      expect(result.current.publicationAvailabilityStatus).toBe("available");
+    });
+  });
+
+  it("blocks PostgreSQL source preview when a slot or publication is unavailable", async () => {
+    vi.useFakeTimers();
+    checkCdcSlotAvailabilityMock.mockResolvedValueOnce(false);
+
+    const { result } = renderHook(() =>
+      useDatabaseAwareSourceConnectorModal({ open: true, onOpenChange: vi.fn() })
+    );
+
+    act(() => {
+      result.current.selectDatabase("POSTGRESQL");
+      result.current.setStep(4);
+      result.current.updateConfig("publication.name", "dbz_publication");
+      result.current.updateConfig("slot.name", "cdc_slot_smoke");
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+
+    expect(result.current.slotAvailabilityStatus).toBe("unavailable");
+    expect(result.current.hasAvailabilityConflict).toBe(true);
+    expect(result.current.stepCompletion[3]).toBe(false);
+
+    act(() => result.current.handleNext());
+    expect(result.current.showPreview).toBe(false);
+    expect(toastErrorMock).toHaveBeenCalledWith("Publication name or slot name is already in use");
+
+    vi.useRealTimers();
+  });
+
   it("loads database-aware source edit data and preserves the selected database profile", async () => {
     const editConfig = {
       name: "mysql-source",
@@ -656,7 +733,6 @@ describe("CDC query and mutation hooks", () => {
       result.current.updateConfig("connection.username", "sink");
       result.current.updateConfig("connection.password", "secret");
       result.current.updateConfig("table.name.format", "orders");
-      result.current.updateConfig("primary.key.fields", "id");
       result.current.updateConfig("insert.mode", "upsert");
     });
 
@@ -681,6 +757,74 @@ describe("CDC query and mutation hooks", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("uses PostgreSQL SSL settings for connection tests, uploads, and the JDBC URL", async () => {
+    const onOpenChange = vi.fn();
+    const { result } = renderHook(() =>
+      useDatabaseAwareDestinationConnectorModal({ open: true, onOpenChange })
+    );
+
+    act(() => {
+      result.current.updateConfig("source.connector.name", "source-one");
+      result.current.updateConfig("topics", "source-one.public.orders");
+      result.current.updateConfig("name", "postgres-ssl-sink");
+      result.current.updateConfig("database.host", "target.internal");
+      result.current.updateConfig("database.port", "5432");
+      result.current.updateConfig("database.name", "warehouse");
+      result.current.updateConfig("connection.username", "sink");
+      result.current.updateConfig("connection.password", "secret");
+      result.current.updateConfig("ssl", "true");
+      result.current.updateConfig("sslMode", "verify-full");
+      result.current.updateConfig("sslRootCert", "/data/ssl/db/postgresql-ssl/ca.crt");
+      result.current.updateConfig("sslCert", "/data/ssl/db/postgresql-ssl/client.crt");
+      result.current.updateConfig("sslKey", "/data/ssl/db/postgresql-ssl/client-key.pem");
+      result.current.updateConfig("table.name.format", "orders");
+      result.current.updateConfig("insert.mode", "upsert");
+    });
+
+    const sslFile = new File(["root certificate"], "ca.crt", {
+      type: "application/x-x509-ca-cert",
+    });
+    const uploadedSslPath = "/data/ssl/db/postgresql-ssl/uploaded-ca.crt";
+    uploadCdcSslFileMock.mockResolvedValueOnce(uploadedSslPath);
+    await act(async () => {
+      await expect(
+        result.current.uploadSslFile(sslFile, "sslRootCert", "POSTGRESQL")
+      ).resolves.toBe(uploadedSslPath);
+    });
+    expect(uploadCdcSslFileMock).toHaveBeenCalledWith(sslFile, "POSTGRESQL");
+    expect(result.current.config.sslRootCert).toBe(uploadedSslPath);
+    expect(result.current.config.sslCert).toBe("/data/ssl/db/postgresql-ssl/client.crt");
+    expect(result.current.config.sslKey).toBe("/data/ssl/db/postgresql-ssl/client-key.pem");
+
+    await act(async () => {
+      await result.current.runConnectionTest();
+    });
+    expect(testCdcDatabaseConnectionMock).toHaveBeenCalledWith({
+      type: "POSTGRESQL",
+      host: "target.internal",
+      port: 5432,
+      databaseName: "warehouse",
+      username: "sink",
+      password: "secret",
+      ssl: true,
+      sslMode: "verify-full",
+      sslRootCert: uploadedSslPath,
+      sslCert: "/data/ssl/db/postgresql-ssl/client.crt",
+      sslKey: "/data/ssl/db/postgresql-ssl/client-key.pem",
+    });
+
+    await act(async () => {
+      await result.current.handleCreate();
+    });
+    expect(createCdcSinkConnectorMock).toHaveBeenCalledWith({
+      name: "postgres-ssl-sink",
+      config: expect.objectContaining({
+        "connection.url":
+          "jdbc:postgresql://target.internal:5432/warehouse?sslmode=verify-full&sslrootcert=/data/ssl/db/postgresql-ssl/uploaded-ca.crt&sslcert=/data/ssl/db/postgresql-ssl/client.crt&sslkey=/data/ssl/db/postgresql-ssl/client-key.pem",
+      }),
+    });
+  });
+
   it("builds the ClickHouse destination payload and validates its connection fields", async () => {
     const onOpenChange = vi.fn();
     const { result } = renderHook(() =>
@@ -697,15 +841,67 @@ describe("CDC query and mutation hooks", () => {
       result.current.updateConfig("database", "warehouse");
       result.current.updateConfig("username", "sink");
       result.current.updateConfig("password", "secret");
+      result.current.updateConfig("ssl", "true");
+      result.current.updateConfig("sslRootCert", "/data/ssl/db/clickhouse-ssl/ca.crt");
+      result.current.updateConfig("sslCert", "/data/ssl/db/clickhouse-ssl/client.crt");
+      result.current.updateConfig("sslKey", "/data/ssl/db/clickhouse-ssl/client-key.pem");
       result.current.updateConfig("clickhouse.target.table", "orders");
-      result.current.updateConfig("primary.key.fields", "id");
-      result.current.updateConfig("insert.mode", "upsert");
     });
+
+    const sslUploads = [
+      {
+        file: new File(["root certificate"], "ca.crt", {
+          type: "application/x-x509-ca-cert",
+        }),
+        field: "sslRootCert",
+        path: "/data/ssl/db/clickhouse-ssl/uploaded-ca.crt",
+      },
+      {
+        file: new File(["client certificate"], "client.crt", {
+          type: "application/x-x509-user-cert",
+        }),
+        field: "sslCert",
+        path: "/data/ssl/db/clickhouse-ssl/uploaded-client.crt",
+      },
+      {
+        file: new File(["client key"], "client-key.pem", {
+          type: "application/x-pem-file",
+        }),
+        field: "sslKey",
+        path: "/data/ssl/db/clickhouse-ssl/uploaded-client-key.pem",
+      },
+    ] as const;
+
+    for (const upload of sslUploads) {
+      uploadCdcSslFileMock.mockResolvedValueOnce(upload.path);
+      await act(async () => {
+        await expect(result.current.uploadSslFile(upload.file, upload.field)).resolves.toBe(
+          upload.path
+        );
+      });
+      expect(uploadCdcSslFileMock).toHaveBeenLastCalledWith(upload.file, "CLICKHOUSE");
+    }
+    expect(result.current.config.sslRootCert).toBe(sslUploads[0].path);
+    expect(result.current.config.sslCert).toBe(sslUploads[1].path);
+    expect(result.current.config.sslKey).toBe(sslUploads[2].path);
 
     await act(async () => {
       await result.current.runConnectionTest();
     });
     expect(result.current.connectionStatus).toBe("connected");
+    expect(testCdcDatabaseConnectionMock).toHaveBeenCalledWith({
+      type: "CLICKHOUSE",
+      host: "clickhouse.internal",
+      port: 8123,
+      databaseName: "warehouse",
+      username: "sink",
+      password: "secret",
+      ssl: true,
+      sslMode: "STRICT",
+      sslRootCert: "/data/ssl/db/clickhouse-ssl/uploaded-ca.crt",
+      sslCert: "/data/ssl/db/clickhouse-ssl/uploaded-client.crt",
+      sslKey: "/data/ssl/db/clickhouse-ssl/uploaded-client-key.pem",
+    });
     expect(result.current.isFormComplete).toBe(true);
 
     await act(async () => {
@@ -717,6 +913,12 @@ describe("CDC query and mutation hooks", () => {
         "connector.class": "com.clickhouse.kafka.connect.ClickHouseSinkConnector",
         topic2TableMap: "source-one.public.orders=orders",
         port: "8123",
+        client_version: "V1",
+        ssl: "true",
+        sslMode: "STRICT",
+        sslRootCert: "/data/ssl/db/clickhouse-ssl/uploaded-ca.crt",
+        sslCert: "/data/ssl/db/clickhouse-ssl/uploaded-client.crt",
+        sslKey: "/data/ssl/db/clickhouse-ssl/uploaded-client-key.pem",
       }),
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);

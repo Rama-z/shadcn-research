@@ -41,18 +41,18 @@ function createPeriodicResponse(length = 20) {
 }
 
 const dailyResponse = {
+  status: 200,
   data: {
-    dailySummary: {
-      completeness: { percentage: 12, delta: 3 },
-      timeliness: { percentage: 24, delta: -2 },
-      validity: { percentage: 36, delta: 0 },
-    },
-    lastUpdated: new Date(2026, 3, 23, 20, 30).toISOString(),
+    completeness: { percentage: 12, delta: 3 },
+    timeliness: { percentage: 24, delta: -2 },
+    validity: { percentage: 36, delta: 0 },
   },
+  message: "Successfully fetch summary",
 };
 
 let dailyQueryResult: {
   data?: typeof dailyResponse;
+  dataUpdatedAt: number;
   isFetching: boolean;
   refetch: typeof refetchDashboard;
 };
@@ -69,6 +69,7 @@ beforeEach(() => {
 
   dailyQueryResult = {
     data: dailyResponse,
+    dataUpdatedAt: new Date(2026, 3, 23, 20, 30).getTime(),
     isFetching: false,
     refetch: refetchDashboard,
   };
@@ -133,7 +134,7 @@ describe("useDashboardPage", () => {
   it("maps query data and updates dashboard filters and refresh state", () => {
     const { result } = renderHook(() => useDashboardPage());
 
-    expect(result.current.dailySummary).toEqual(dailyResponse.data.dailySummary);
+    expect(result.current.dailySummary).toEqual(dailyResponse.data);
     expect(result.current.lastUpdated).toBe("23 April 2026, 20:30");
     expect(result.current.isLoading).toBe(false);
     expect(result.current.isRefreshing).toBe(false);
@@ -269,6 +270,7 @@ describe("useDashboardPage", () => {
   it("handles loading and empty query responses", () => {
     dailyQueryResult = {
       data: undefined,
+      dataUpdatedAt: 0,
       isFetching: true,
       refetch: refetchDashboard,
     };

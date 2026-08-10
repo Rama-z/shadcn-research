@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import {
+  checkCdcPublicationAvailability,
+  checkCdcSlotAvailability,
   createCdcSinkConnector,
   createCdcSourceConnector,
   createCdcKafkaConnector,
@@ -12,6 +14,7 @@ import {
   resumeCdcConnector,
   testCdcDatabaseConnection,
   testCdcKafkaConnection,
+  uploadCdcSslFile,
   updateCdcKafkaConnector,
   updateCdcSinkConnector,
   updateCdcSourceConnector,
@@ -59,11 +62,14 @@ import type {
   SourceDatabaseType,
   SourceStepKey,
   TAddConnectorModalProps,
+  TCdcAvailabilityStatus,
   TConnectorFormState,
   TDatabaseConnectionStatus,
   TCdcConnectorConfigParams,
   TCdcConnectorDetailsParams,
   TCdcConnectorStatusParams,
+  TCdcSslField,
+  TCdcSslUploadTarget,
 } from "./cdc.types";
 
 export function useCdcConnectors() {
@@ -100,6 +106,13 @@ export function useCdcConnectionTestMutation() {
 export function useCdcKafkaConnectionTestMutation() {
   return useMutation({
     mutationFn: testCdcKafkaConnection,
+  });
+}
+
+export function useCdcSslUploadMutation() {
+  return useMutation({
+    mutationFn: ({ file, target }: { file: File; target: TCdcSslUploadTarget }) =>
+      uploadCdcSslFile(file, target),
   });
 }
 
@@ -765,6 +778,23 @@ export function useDatabaseAwareSourceConnectorModal({
   const profile = databaseType ? SOURCE_DATABASE_PROFILES[databaseType] : undefined;
   const steps = profile?.steps ?? SOURCE_DATABASE_PROFILES.POSTGRESQL.steps;
   const activeStep = steps[step - 1];
+  const availabilityCheckEnabled =
+    open && !editConnectorName && databaseType === "POSTGRESQL" && activeStep?.key === "capture";
+  const publicationAvailabilityStatus = useCdcAvailabilityStatus(
+    config["publication.name"] ?? "",
+    availabilityCheckEnabled,
+    checkCdcPublicationAvailability
+  );
+  const slotAvailabilityStatus = useCdcAvailabilityStatus(
+    config["slot.name"] ?? "",
+    availabilityCheckEnabled,
+    checkCdcSlotAvailability
+  );
+  const hasAvailabilityConflict =
+    open &&
+    !editConnectorName &&
+    databaseType === "POSTGRESQL" &&
+    [publicationAvailabilityStatus, slotAvailabilityStatus].includes("unavailable");
   const databasePassword = config["database.password"] || existingDatabasePassword;
   const databaseConnectionFieldsFilled = (
     databaseType === "MYSQL" || databaseType === "MARIADB"
@@ -813,6 +843,10 @@ export function useDatabaseAwareSourceConnectorModal({
 
     if (item.key === "connection" && !editConnectorName) {
       return isComplete && databaseConnectionStatus === "connected";
+    }
+
+    if (item.key === "capture" && hasAvailabilityConflict) {
+      return false;
     }
 
     return isComplete;
@@ -902,6 +936,11 @@ export function useDatabaseAwareSourceConnectorModal({
       return;
     }
 
+    if (step === steps.length && hasAvailabilityConflict) {
+      toast.error("Publication name or slot name is already in use");
+      return;
+    }
+
     if (step === steps.length) {
       setShowPreview(true);
       return;
@@ -976,6 +1015,9 @@ export function useDatabaseAwareSourceConnectorModal({
     isFormComplete,
     databaseConnectionFieldsFilled,
     databaseOptions,
+    hasAvailabilityConflict,
+    publicationAvailabilityStatus,
+    slotAvailabilityStatus,
     updateConfig,
     selectDatabase,
     reset,
@@ -983,6 +1025,51 @@ export function useDatabaseAwareSourceConnectorModal({
     handleNext,
     handleCreate,
   };
+}
+
+function useCdcAvailabilityStatus(
+  name: string,
+  enabled: boolean,
+  checkAvailability: (name: string) => Promise<boolean>
+): TCdcAvailabilityStatus {
+  const normalizedName = name.trim();
+  const [result, setResult] = useState<{
+    name: string;
+    status: TCdcAvailabilityStatus;
+  }>({ name: "", status: "idle" });
+
+  useEffect(() => {
+    let cancelled = false;
+    const delay = enabled && normalizedName ? 500 : 0;
+    const timeout = window.setTimeout(() => {
+      if (!enabled || !normalizedName) {
+        setResult({ name: "", status: "idle" });
+        return;
+      }
+
+      setResult({ name: normalizedName, status: "checking" });
+      void checkAvailability(normalizedName)
+        .then((available) => {
+          if (!cancelled) {
+            setResult({
+              name: normalizedName,
+              status: available ? "available" : "unavailable",
+            });
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setResult({ name: normalizedName, status: "error" });
+        });
+    }, delay);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
+  }, [checkAvailability, enabled, normalizedName]);
+
+  if (!enabled || !normalizedName) return "idle";
+  return result.name === normalizedName ? result.status : "checking";
 }
 
 function getSourceDatabaseTypeFromClass(connectorClass?: string): SourceDatabaseType {
@@ -1016,6 +1103,8 @@ export function useDatabaseAwareDestinationConnectorModal({
   const kafkaConnectionTestMutation = useCdcKafkaConnectionTestMutation();
   const updateSinkConnectorMutation = useUpdateCdcSinkConnectorMutation();
   const updateKafkaConnectorMutation = useUpdateCdcKafkaConnectorMutation();
+  const sslUploadMutation = useCdcSslUploadMutation();
+  const [isUploadingSslFile, setIsUploadingSslFile] = useState(false);
   const { data: editConfigData } = useCdcConnectorConfig(
     { name: editConnectorName ?? "", connectUrl: "" },
     open && Boolean(editConnectorName)
@@ -1152,7 +1241,18 @@ export function useDatabaseAwareDestinationConnectorModal({
     if (
       key.startsWith("database.") ||
       key.startsWith("connection.") ||
-      ["hostname", "port", "database", "username", "password"].includes(key)
+      [
+        "hostname",
+        "port",
+        "database",
+        "username",
+        "password",
+        "ssl",
+        "sslMode",
+        "sslRootCert",
+        "sslCert",
+        "sslKey",
+      ].includes(key)
     ) {
       setConnectionStatus("idle");
     }
@@ -1184,6 +1284,7 @@ export function useDatabaseAwareDestinationConnectorModal({
 
   const runConnectionTest = async () => {
     const isClickHouse = databaseType === "CLICKHOUSE";
+    const isPostgres = databaseType === "POSTGRESQL";
     const port = Number(isClickHouse ? config.port : config["database.port"]);
 
     if (!Number.isFinite(port)) {
@@ -1201,12 +1302,49 @@ export function useDatabaseAwareDestinationConnectorModal({
         databaseName: isClickHouse ? (config.database ?? "") : (config["database.name"] ?? ""),
         username: isClickHouse ? (config.username ?? "") : (config["connection.username"] ?? ""),
         password: isClickHouse ? (config.password ?? "") : (config["connection.password"] ?? ""),
+        ...(isClickHouse || isPostgres
+          ? {
+              ssl: config.ssl === "true",
+              ...(config.ssl === "true"
+                ? {
+                    sslMode: config.sslMode ?? (isClickHouse ? "STRICT" : "prefer"),
+                    sslRootCert: config.sslRootCert ?? "",
+                    sslCert: config.sslCert ?? "",
+                    sslKey: config.sslKey ?? "",
+                  }
+                : {}),
+            }
+          : {}),
       });
       setConnectionStatus("connected");
       toast.success("Database connection test succeeded");
     } catch (error) {
       setConnectionStatus("failed");
       toast.error(error instanceof Error ? error.message : "Database connection test failed");
+    }
+  };
+
+  const uploadSslFile = async (
+    file: File,
+    field: TCdcSslField,
+    target: TCdcSslUploadTarget = "CLICKHOUSE"
+  ) => {
+    setIsUploadingSslFile(true);
+
+    try {
+      const path = await sslUploadMutation.mutateAsync({ file, target });
+      setConfig((current) => ({
+        ...current,
+        [field]: path,
+      }));
+      setConnectionStatus("idle");
+      toast.success("SSL file uploaded successfully");
+      return path;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to upload SSL file");
+      return undefined;
+    } finally {
+      setIsUploadingSslFile(false);
     }
   };
 
@@ -1307,6 +1445,14 @@ export function useDatabaseAwareDestinationConnectorModal({
 
     if (databaseType === "CLICKHOUSE") {
       const { "clickhouse.target.table": targetTable, ...clickHouseConfig } = config;
+      if (clickHouseConfig.ssl !== "true") {
+        delete clickHouseConfig.sslRootCert;
+        delete clickHouseConfig.sslCert;
+        delete clickHouseConfig.sslKey;
+        delete clickHouseConfig.sslMode;
+      } else {
+        clickHouseConfig.sslMode = clickHouseConfig.sslMode ?? "STRICT";
+      }
       const clickHousePayload = {
         name: config.name ?? "",
         config: {
@@ -1320,6 +1466,7 @@ export function useDatabaseAwareDestinationConnectorModal({
           database: config.database ?? "",
           username: config.username ?? "",
           password: config.password ?? "",
+          client_version: config.client_version ?? "V1",
         },
       };
 
@@ -1426,6 +1573,8 @@ export function useDatabaseAwareDestinationConnectorModal({
     kafkaConnectorMutation,
     updateSinkConnectorMutation,
     updateKafkaConnectorMutation,
+    uploadSslFile,
+    isUploadingSslFile,
     updateConfig,
     runConnectionTest,
     runKafkaConnectionTest,
@@ -1586,22 +1735,33 @@ function isDestinationStepComplete(
     );
   }
   if (stepKey === "connection") {
+    const sslFieldsRequired = databaseType === "POSTGRESQL" && config.ssl === "true";
     const keys =
       databaseType === "CLICKHOUSE"
-        ? ["hostname", "port", "database", "username", "password"]
+        ? [
+            "hostname",
+            "port",
+            "database",
+            "username",
+            "password",
+            ...(config.ssl === "true" ? ["sslRootCert", "sslCert", "sslKey"] : []),
+          ]
         : [
             "database.host",
             "database.port",
             "database.name",
             "connection.username",
             "connection.password",
+            ...(sslFieldsRequired ? ["sslRootCert", "sslCert", "sslKey"] : []),
           ];
     return hasConfiguredValues(config, keys);
   }
   if (stepKey === "write") {
-    const targetTableKey =
-      databaseType === "CLICKHOUSE" ? "clickhouse.target.table" : "table.name.format";
-    return hasConfiguredValues(config, [targetTableKey, "primary.key.fields", "insert.mode"]);
+    if (databaseType === "CLICKHOUSE") {
+      return hasConfiguredValues(config, ["clickhouse.target.table"]);
+    }
+
+    return hasConfiguredValues(config, ["table.name.format", "insert.mode"]);
   }
   return hasConfiguredValues(config, ["source.connector.name", "topics"]);
 }
@@ -1619,8 +1779,20 @@ function buildJdbcUrl(databaseType: DestinationDatabaseType | "", config: Record
   if (databaseType === "ORACLEDB") return `jdbc:oracle:thin:@//${host}:${port}/${database}`;
   const protocol =
     databaseType === "POSTGRESQL" ? "postgresql" : databaseType === "MARIADB" ? "mariadb" : "mysql";
-  const options = jdbcOptions ? `?${jdbcOptions.replace(/^\?/, "")}` : "";
-  return `jdbc:${protocol}://${host}:${port}/${database}${options}`;
+  const postgresSslOptions =
+    databaseType === "POSTGRESQL" && config.ssl === "true"
+      ? [
+          `sslmode=${config.sslMode ?? "prefer"}`,
+          config.sslRootCert ? `sslrootcert=${config.sslRootCert}` : "",
+          config.sslCert ? `sslcert=${config.sslCert}` : "",
+          config.sslKey ? `sslkey=${config.sslKey}` : "",
+        ]
+          .filter(Boolean)
+          .join("&")
+      : "";
+  const options = [jdbcOptions?.replace(/^\?/, ""), postgresSslOptions].filter(Boolean).join("&");
+  const query = options ? `?${options}` : "";
+  return `jdbc:${protocol}://${host}:${port}/${database}${query}`;
 }
 
 function parseJdbcUrl(connectionUrl?: string): Record<string, string> {
@@ -1629,7 +1801,32 @@ function parseJdbcUrl(connectionUrl?: string): Record<string, string> {
     /^jdbc:[^:]+:\/\/([^:/;]+):(\d+)[/;](?:databaseName=)?([^?;]+)/i
   );
   if (!match) return {};
-  return { "database.host": match[1], "database.port": match[2], "database.name": match[3] };
+
+  const parsedConfig: Record<string, string> = {
+    "database.host": match[1],
+    "database.port": match[2],
+    "database.name": match[3],
+  };
+  const query = connectionUrl.split("?")[1];
+  if (!query) return parsedConfig;
+
+  const params = new URLSearchParams(query);
+  const sslMode = params.get("sslmode")?.toLowerCase();
+  if (sslMode) {
+    parsedConfig.ssl = sslMode !== "disable" ? "true" : "false";
+    parsedConfig.sslMode = sslMode;
+  }
+  const sslPathConfig: Record<string, string> = {
+    sslrootcert: "sslRootCert",
+    sslcert: "sslCert",
+    sslkey: "sslKey",
+  };
+  for (const [queryKey, configKey] of Object.entries(sslPathConfig)) {
+    const value = params.get(queryKey);
+    if (value) parsedConfig[configKey] = value;
+  }
+
+  return parsedConfig;
 }
 
 const REMOVED_KAFKA_CONFIG_KEYS = new Set([

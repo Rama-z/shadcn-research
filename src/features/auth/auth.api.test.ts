@@ -65,9 +65,15 @@ describe("auth API", () => {
       email: "alice@example.com",
     });
 
-    expect(postMock).toHaveBeenNthCalledWith(1, "/user/api/v1/public/login", payload);
-    expect(postMock).toHaveBeenNthCalledWith(2, "/user/api/v1/public/logout", { reason: "manual" });
-    expect(postMock).toHaveBeenNthCalledWith(3, "/user/api/v1/public/logout", undefined);
+    expect(postMock).toHaveBeenNthCalledWith(1, "/user/api/v1/public/login", payload, {
+      withCredentials: true,
+    });
+    expect(postMock).toHaveBeenNthCalledWith(2, "/user/api/v1/public/logout", { reason: "manual" }, {
+      withCredentials: true,
+    });
+    expect(postMock).toHaveBeenNthCalledWith(3, "/user/api/v1/public/logout", undefined, {
+      withCredentials: true,
+    });
     expect(getMock).toHaveBeenCalledWith("/auth/me");
   });
 
@@ -87,6 +93,7 @@ describe("auth API", () => {
     expect(plainPostMock).toHaveBeenCalledWith("/user/api/v1/public/refresh", null, {
       baseURL: "https://api.example",
       params: { refreshToken: "old-refresh" },
+      withCredentials: true,
     });
     expect(JSON.parse(localStorage.getItem("auth") ?? "{}")).toMatchObject({
       token: "new-token",
@@ -146,7 +153,50 @@ describe("auth API", () => {
     expect(plainGetMock).toHaveBeenCalledWith("/user/api/v1/public/check-session", {
       baseURL: "https://api.example",
       params: { bearerToken: "access-token" },
+      withCredentials: true,
     });
+  });
+
+  it("refreshes once and retries check-session after an unauthorized response", async () => {
+    localStorage.setItem(
+      "auth",
+      JSON.stringify({ token: "expired-token", refreshToken: "refresh-token" })
+    );
+    const responseData = {
+      username: "alice",
+      fullname: "Alice Example",
+      role: "USER",
+      features: ["READ_ROLE"],
+    };
+
+    plainGetMock
+      .mockRejectedValueOnce({
+        response: {
+          status: 401,
+          data: {
+            status: 401,
+            data: null,
+            message: "JWT expired 77805 milliseconds ago",
+          },
+        },
+      })
+      .mockResolvedValueOnce({ data: { data: responseData } });
+    plainPostMock.mockResolvedValueOnce({
+      data: { data: { accessToken: "fresh-token", refreshToken: "fresh-refresh" } },
+    });
+
+    await expect(checkSession()).resolves.toMatchObject({
+      username: "alice",
+      featureKeys: ["READ_ROLE"],
+    });
+
+    expect(plainGetMock).toHaveBeenCalledTimes(2);
+    expect(plainPostMock).toHaveBeenCalledOnce();
+    expect(JSON.parse(localStorage.getItem("auth") ?? "{}")).toMatchObject({
+      token: "fresh-token",
+      refreshToken: "fresh-refresh",
+    });
+    expect(localStorage.getItem("token")).toBe("fresh-token");
   });
 
   it.each([

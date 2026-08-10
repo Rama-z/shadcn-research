@@ -31,6 +31,9 @@ const { sourceHookMock, destinationHookMock, sourceState, destinationState } = v
       { value: "POSTGRESQL", label: "PostgreSQL", icon: "PG", iconColor: "#172554" },
       { value: "MYSQL", label: "MySQL", icon: "MY", iconColor: "#172554" },
     ],
+    hasAvailabilityConflict: false,
+    publicationAvailabilityStatus: "idle",
+    slotAvailabilityStatus: "idle",
     updateConfig: vi.fn(),
     selectDatabase: vi.fn(),
     reset: vi.fn(),
@@ -78,6 +81,8 @@ const { sourceHookMock, destinationHookMock, sourceState, destinationState } = v
     updateSinkConnectorMutation: { isPending: false },
     updateKafkaConnectorMutation: { isPending: false },
     updateConfig: vi.fn(),
+    uploadSslFile: vi.fn(),
+    isUploadingSslFile: false,
     runConnectionTest: vi.fn(),
     runKafkaConnectionTest: vi.fn(),
     selectDatabase: vi.fn(),
@@ -189,6 +194,9 @@ function resetSourceState() {
   sourceState.stepCompletion = [false, false, false, false];
   sourceState.isFormComplete = false;
   sourceState.databaseConnectionFieldsFilled = false;
+  sourceState.hasAvailabilityConflict = false;
+  sourceState.publicationAvailabilityStatus = "idle";
+  sourceState.slotAvailabilityStatus = "idle";
   sourceState.sourceConnectorMutation.isPending = false;
   sourceState.updateSourceConnectorMutation.isPending = false;
   for (const mock of [
@@ -229,6 +237,8 @@ function resetDestinationState() {
   destinationState.kafkaConnectorMutation.isPending = false;
   destinationState.updateSinkConnectorMutation.isPending = false;
   destinationState.updateKafkaConnectorMutation.isPending = false;
+  destinationState.uploadSslFile.mockReset();
+  destinationState.isUploadingSslFile = false;
   for (const mock of [
     destinationHookMock,
     destinationState.setStep,
@@ -412,6 +422,27 @@ describe("database-aware CDC source modal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Additional fields" }));
     expect(screen.getByRole("combobox", { name: "Select handling mode" })).toBeInTheDocument();
   });
+
+  it("shows availability feedback for PostgreSQL publication and slot names", () => {
+    const onOpenChange = vi.fn();
+    sourceState.databaseType = "POSTGRESQL";
+    sourceState.step = 4;
+    sourceState.activeStep = { key: "capture", label: "Capture" };
+    sourceState.stepCompletion = [true, true, true, true];
+    sourceState.config = {
+      "publication.name": "dbz_publication",
+      "slot.name": "cdc_slot_order",
+    };
+    sourceState.hasAvailabilityConflict = true;
+    sourceState.publicationAvailabilityStatus = "unavailable";
+    sourceState.slotAvailabilityStatus = "available";
+
+    render(<DatabaseAwareSourceConnectorModal open onOpenChange={onOpenChange} />);
+
+    expect(screen.getByText("Publication name is already in use")).toBeInTheDocument();
+    expect(screen.getByText("Slot name is safe to use")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Preview" })).toBeDisabled();
+  });
 });
 
 describe("database-aware CDC destination modal", () => {
@@ -483,6 +514,70 @@ describe("database-aware CDC destination modal", () => {
     expect(destinationState.handleCreate).toHaveBeenCalledOnce();
   });
 
+  it("renders independent SSL uploads for a PostgreSQL destination", () => {
+    const onOpenChange = vi.fn();
+    destinationState.databaseType = "POSTGRESQL";
+    destinationState.activeStep = { key: "connection", label: "Connection" };
+    destinationState.config = {
+      "database.host": "db.internal",
+      "database.port": "5432",
+      "database.name": "warehouse",
+      "connection.username": "sink",
+      "connection.password": "secret",
+      ssl: "false",
+      sslMode: "prefer",
+    };
+    const view = render(
+      <DatabaseAwareDestinationConnectorModal open onOpenChange={onOpenChange} />
+    );
+
+    expect(screen.getByRole("switch", { name: "Use SSL" })).toHaveAttribute(
+      "aria-checked",
+      "false"
+    );
+    fireEvent.click(screen.getByRole("switch", { name: "Use SSL" }));
+    expect(destinationState.updateConfig).toHaveBeenCalledWith("ssl", "true");
+
+    Object.assign(destinationState.config, {
+      ssl: "true",
+      sslRootCert: "/data/ssl/db/postgresql-ssl/ca.crt",
+      sslCert: "/data/ssl/db/postgresql-ssl/client.crt",
+      sslKey: "/data/ssl/db/postgresql-ssl/client-key.pem",
+    });
+    view.rerender(<DatabaseAwareDestinationConnectorModal open onOpenChange={onOpenChange} />);
+
+    expect(
+      Array.from((screen.getByDisplayValue("prefer") as HTMLSelectElement).options).map(
+        (option) => option.value
+      )
+    ).toEqual(["", "disable", "allow", "prefer", "require", "verify-ca", "verify-full"]);
+
+    expect(screen.getByPlaceholderText("/data/ssl/db/postgresql-ssl/ca.crt")).toHaveAttribute(
+      "readonly"
+    );
+    expect(screen.getByPlaceholderText("/data/ssl/db/postgresql-ssl/client.crt")).toHaveAttribute(
+      "readonly"
+    );
+    expect(
+      screen.getByPlaceholderText("/data/ssl/db/postgresql-ssl/client-key.pem")
+    ).toHaveAttribute("readonly");
+
+    const sslFile = new File(["root certificate"], "ca.crt", {
+      type: "application/x-x509-ca-cert",
+    });
+    destinationState.uploadSslFile.mockResolvedValueOnce(
+      "/data/ssl/db/postgresql-ssl/uploaded-ca.crt"
+    );
+    fireEvent.change(screen.getByLabelText("Upload SSL Root Certificate upload input"), {
+      target: { files: [sslFile] },
+    });
+    expect(destinationState.uploadSslFile).toHaveBeenCalledWith(
+      sslFile,
+      "sslRootCert",
+      "POSTGRESQL"
+    );
+  });
+
   it("covers Kafka, ClickHouse, and database destination steps", () => {
     const onOpenChange = vi.fn();
     destinationState.sourceNode = { dbType: "PostgreSQL" };
@@ -536,9 +631,72 @@ describe("database-aware CDC destination modal", () => {
       database: "cdc",
       username: "sink",
       password: "secret",
+      ssl: "false",
     };
     view.rerender(<DatabaseAwareDestinationConnectorModal open onOpenChange={onOpenChange} />);
     expect(screen.getByPlaceholderText("clickhouse_cdc")).toBeInTheDocument();
+    const sslToggle = screen.getByRole("switch", { name: "Use SSL" });
+    expect(sslToggle).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(sslToggle);
+    expect(destinationState.updateConfig).toHaveBeenCalledWith("ssl", "true");
+
+    Object.assign(destinationState.config, {
+      ssl: "true",
+      sslMode: "STRICT",
+      sslRootCert: "/data/ssl/db/clickhouse-ssl/ca.crt",
+      sslCert: "/data/ssl/db/clickhouse-ssl/client.crt",
+      sslKey: "/data/ssl/db/clickhouse-ssl/client-key.pem",
+    });
+    view.rerender(<DatabaseAwareDestinationConnectorModal open onOpenChange={onOpenChange} />);
+    fireEvent.change(screen.getByDisplayValue("Strict"), {
+      target: { value: "NONE" },
+    });
+    expect(destinationState.updateConfig).toHaveBeenCalledWith("sslMode", "NONE");
+    expect(screen.getByPlaceholderText("/data/ssl/db/clickhouse-ssl/ca.crt")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("/data/ssl/db/clickhouse-ssl/client.crt")).toHaveAttribute(
+      "readonly"
+    );
+    const sslUploads = [
+      {
+        label: "Upload SSL Root Certificate",
+        field: "sslRootCert",
+        file: new File(["root certificate"], "ca.crt", {
+          type: "application/x-x509-ca-cert",
+        }),
+      },
+      {
+        label: "Upload SSL Client Certificate",
+        field: "sslCert",
+        file: new File(["client certificate"], "client.crt", {
+          type: "application/x-x509-user-cert",
+        }),
+      },
+      {
+        label: "Upload SSL Client Key",
+        field: "sslKey",
+        file: new File(["client key"], "client-key.pem", {
+          type: "application/x-pem-file",
+        }),
+      },
+    ] as const;
+    for (const upload of sslUploads) {
+      destinationState.uploadSslFile.mockResolvedValueOnce(
+        `/data/ssl/db/clickhouse-ssl/${upload.file.name}`
+      );
+      fireEvent.change(screen.getByLabelText(`${upload.label} upload input`), {
+        target: { files: [upload.file] },
+      });
+      expect(destinationState.uploadSslFile).toHaveBeenCalledWith(upload.file, upload.field);
+    }
+    const uploadCallCount = destinationState.uploadSslFile.mock.calls.length;
+    const unsupportedSslFile = new File(["not a certificate"], "certificate.txt", {
+      type: "text/plain",
+    });
+    fireEvent.change(screen.getByLabelText("Upload SSL Root Certificate upload input"), {
+      target: { files: [unsupportedSslFile] },
+    });
+    expect(destinationState.uploadSslFile).toHaveBeenCalledTimes(uploadCallCount);
+    expect(screen.getByRole("alert")).toHaveTextContent("Unsupported SSL file format");
     fireEvent.click(screen.getByRole("button", { name: "Run Test" }));
     expect(destinationState.runConnectionTest).toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Show password" }));
@@ -553,6 +711,8 @@ describe("database-aware CDC destination modal", () => {
       "clickhouse.target.table",
       "orders_archive"
     );
+    expect(screen.queryByPlaceholderText("id")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
 
     destinationState.activeStep = { key: "inherited", label: "Inherited" };
     destinationState.sourceTopics = ["source-one.public.orders"];
@@ -567,6 +727,15 @@ describe("database-aware CDC destination modal", () => {
       "topics",
       "source-one.public.orders"
     );
+
+    destinationState.databaseType = "POSTGRESQL";
+    destinationState.activeStep = { key: "write", label: "Write" };
+    destinationState.config = {
+      "table.name.format": "orders_sink",
+      "insert.mode": "upsert",
+    };
+    view.rerender(<DatabaseAwareDestinationConnectorModal open onOpenChange={onOpenChange} />);
+    expect(screen.getByText("Primary Key Fields").closest("label")).toHaveTextContent("(Optional)");
 
     destinationState.databaseType = "MYSQL";
     destinationState.activeStep = { key: "connection", label: "Connection" };

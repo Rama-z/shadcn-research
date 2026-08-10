@@ -18,7 +18,15 @@ describe("dashboard API", () => {
   });
 
   it("returns the daily dashboard response", async () => {
-    const data = { status: "success", data: { dailySummary: {} } };
+    const data = {
+      status: 200,
+      data: {
+        completeness: { percentage: 63, delta: 7 },
+        timeliness: { percentage: 50, delta: 50 },
+        validity: { percentage: 25, delta: -75 },
+      },
+      message: "Successfully fetch summary",
+    };
     getMock.mockResolvedValue({ data });
 
     await expect(getDashboardData()).resolves.toBe(data);

@@ -1,8 +1,14 @@
 import axios from "axios";
-import type { AxiosInstance } from "axios";
+import type { AxiosInstance, AxiosRequestConfig } from "axios";
 
+import { getStoredAuth } from "@/lib/auth";
+import { refreshAccessToken, isUnauthorizedError } from "@/lib/auth-token";
 import { getApiUrl } from "@/lib/runtime-config";
 import { API_ENDPOINTS } from "@/shared/constant/apiEndpoints";
+
+type RetryableRequestConfig = AxiosRequestConfig & {
+  _isRetry?: boolean;
+};
 
 // ---------------------------------------------------------------------------
 // Instance cache — keyed by baseURL to avoid duplicate interceptors
@@ -39,23 +45,29 @@ export function createAxios(baseURL: string): AxiosInstance {
   instance.interceptors.request.use(
     (config) => {
       const isPublicEndpoint = config.url?.includes("/public/");
-      const auth = localStorage.getItem("auth");
+      const authData = localStorage.getItem("auth");
+      const storedAuth = getStoredAuth();
 
-      if (auth) {
-        try {
-          const parsedAuth = JSON.parse(auth);
-          if (parsedAuth?.token) {
-            config.headers.Authorization = `Bearer ${parsedAuth.token}`;
-          } else if (!isPublicEndpoint) {
-            return Promise.reject(new Error("No auth token found. Request prevented."));
-          }
-        } catch {
-          localStorage.removeItem("auth");
-          if (!isPublicEndpoint) {
+      // Public auth endpoints must not receive a stale bearer token from a
+      // previous session. They can still use an HttpOnly cookie through the
+      // endpoint-specific `withCredentials` configuration.
+      if (isPublicEndpoint) {
+        return config;
+      }
+
+      if (storedAuth?.token) {
+        config.headers.Authorization = `Bearer ${storedAuth.token}`;
+      } else {
+        if (authData) {
+          try {
+            JSON.parse(authData);
+          } catch {
             return Promise.reject(new Error("Invalid auth data. Request prevented."));
           }
+
+          return Promise.reject(new Error("No auth token found. Request prevented."));
         }
-      } else if (!isPublicEndpoint) {
+
         return Promise.reject(
           new Error("No auth string found in local storage. Request prevented.")
         );
@@ -68,109 +80,37 @@ export function createAxios(baseURL: string): AxiosInstance {
     }
   );
 
-  // ---- Response interceptor: 401 refresh + queue ----
-  let isRefreshing = false;
-  let failedQueue: Array<{
-    resolve: (value?: unknown) => void;
-    reject: (reason?: unknown) => void;
-  }> = [];
-
-  const processQueue = (error: unknown, token: string | null = null) => {
-    failedQueue.forEach((prom) => {
-      if (error) {
-        prom.reject(error);
-      } else {
-        prom.resolve(token);
-      }
-    });
-    failedQueue = [];
-  };
-
+  // ---- Response interceptor: 401 refresh + retry ----
   instance.interceptors.response.use(
     (response) => response,
     async (error) => {
-      const originalRequest = error.config;
+      const originalRequest = error.config as RetryableRequestConfig | undefined;
 
       if (
-        (error.response?.status === 401 || error.statusCode === 401) &&
+        isUnauthorizedError(error) &&
         originalRequest &&
         !originalRequest._isRetry &&
         !originalRequest.url?.includes(API_ENDPOINTS.AUTH.RE_REQUEST_TOKEN)
       ) {
-        if (isRefreshing) {
-          return new Promise(function (resolve, reject) {
-            failedQueue.push({ resolve, reject });
-          })
-            .then((token) => {
-              originalRequest.headers.Authorization = `Bearer ${token}`;
-              return instance(originalRequest);
-            })
-            .catch((err) => {
-              return Promise.reject(err);
-            });
-        }
-
         originalRequest._isRetry = true;
-        isRefreshing = true;
-
-        const authData = localStorage.getItem("auth");
-        const parsedAuth = authData ? JSON.parse(authData) : null;
-        const refreshToken = parsedAuth?.refreshToken;
-
-        if (!refreshToken) {
-          isRefreshing = false;
-          return Promise.reject(error);
-        }
-
-        // Token refresh always goes to the primary auth API
-        const authBaseUrl = getApiUrl();
 
         try {
-          const response = await axios.post(API_ENDPOINTS.AUTH.RE_REQUEST_TOKEN, null, {
-            baseURL: authBaseUrl,
-            params: { refreshToken },
-          });
+          const { accessToken } = await refreshAccessToken();
 
-          const newAccessToken =
-            response.data?.accessToken ||
-            response.data?.data?.accessToken ||
-            response.data?.token ||
-            response.data?.data?.token;
-
-          const newRefreshToken =
-            response.data?.refreshToken || response.data?.data?.refreshToken;
-
-          if (newAccessToken) {
-            localStorage.setItem(
-              "auth",
-              JSON.stringify({
-                ...parsedAuth,
-                token: newAccessToken,
-                refreshToken: newRefreshToken || refreshToken,
-              })
+          if (originalRequest.url?.includes("bearerToken=")) {
+            originalRequest.url = originalRequest.url.replace(
+              /bearerToken=[^&]+/,
+              `bearerToken=${encodeURIComponent(accessToken)}`
             );
-
-            processQueue(null, newAccessToken);
-
-            // If the URL passes bearerToken directly (like in check session), we must swap it out too!
-            if (originalRequest.url?.includes("bearerToken=")) {
-              originalRequest.url = originalRequest.url.replace(
-                /bearerToken=[^&]+/,
-                `bearerToken=${newAccessToken}`
-              );
-            }
-
-            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-            return instance(originalRequest);
-          } else {
-            processQueue(new Error("Token refresh response missing token."));
-            return Promise.reject(error);
           }
-        } catch (refreshError) {
-          processQueue(refreshError, null);
+
+          originalRequest.headers = originalRequest.headers ?? {};
+          originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+          return instance(originalRequest);
+        } catch {
+          // Preserve the original API error. The caller can decide how to
+          // transition the UI to the login state when refresh is rejected.
           return Promise.reject(error);
-        } finally {
-          isRefreshing = false;
         }
       }
 

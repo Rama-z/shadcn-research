@@ -4,7 +4,7 @@ import { useRouter } from "@tanstack/react-router";
 import { checkSession, login as loginApi, logout as logoutApi } from "./auth.api";
 import { authKeys, meQueryOptions } from "./auth.query";
 import { useAuthStore } from "@/store/auth-store";
-import { normalizeAuthSession, setStoredAuth } from "@/lib/auth";
+import { clearStoredAuth, normalizeAuthSession, setStoredAuth } from "@/lib/auth";
 
 /**
  * useLoginMutation — for use in LoginForm (renders OUTSIDE RouterProvider).
@@ -46,8 +46,8 @@ export function useLoginMutation() {
 export function useLogoutMutation() {
   return useMutation({
     mutationFn: logoutApi,
-    onSuccess: () => {
-      localStorage.removeItem("auth");
+    onSettled: () => {
+      clearStoredAuth();
       useAuthStore.getState().logout();
     },
   });
@@ -101,7 +101,7 @@ export function useAuth() {
   const logoutMutation = useMutation({
     mutationFn: logoutApi,
     onSettled: async () => {
-      localStorage.removeItem("auth");
+      clearStoredAuth();
 
       queryClient.setQueryData(authKeys.me, null);
       queryClient.removeQueries({

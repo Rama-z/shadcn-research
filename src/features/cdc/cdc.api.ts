@@ -19,6 +19,9 @@ import type {
   TCdcConnectorConfig,
   TCdcConnectorStatusParams,
   TCdcConnectorStatusResponse,
+  TCdcAvailabilityResponse,
+  TCdcSslUploadResponse,
+  TCdcSslUploadTarget,
 } from "./cdc.types";
 
 export async function getCdcConnectors(): Promise<TCdcConnectorsTableResponse> {
@@ -37,6 +40,51 @@ export async function getCdcConnectors(): Promise<TCdcConnectorsTableResponse> {
     status: response.data.success ? "success" : "error",
     message: response.data.error?.message ?? "",
   };
+}
+
+export async function checkCdcSlotAvailability(name: string, connectUrl = "") {
+  return checkCdcNameAvailability(
+    "/cdc/api/connectors/slot-availability",
+    name,
+    connectUrl,
+    "slot"
+  );
+}
+
+export async function checkCdcPublicationAvailability(name: string, connectUrl = "") {
+  return checkCdcNameAvailability(
+    "/cdc/api/connectors/publication-availability",
+    name,
+    connectUrl,
+    "publication"
+  );
+}
+
+export async function uploadCdcSslFile(file: File, target: TCdcSslUploadTarget) {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("target", target);
+
+  try {
+    const response = await axiosInstance.post<TCdcSslUploadResponse>(
+      "/cdc/api/ssl/upload",
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } }
+    );
+    const path = response.data.data?.path?.trim();
+
+    if (response.data.success === false || !path) {
+      throw new Error(
+        response.data.error?.message || response.data.message || "Failed to upload SSL file"
+      );
+    }
+
+    return path;
+  } catch (error) {
+    throw new Error(getCdcApiErrorMessage(error, "Failed to upload SSL file"), {
+      cause: error,
+    });
+  }
 }
 
 export async function testCdcDatabaseConnection(payload: TCdcConnectionTestPayload) {
@@ -70,6 +118,30 @@ export async function testCdcKafkaConnection() {
   }
 
   return response.data;
+}
+
+async function checkCdcNameAvailability(
+  endpoint: string,
+  name: string,
+  connectUrl: string,
+  label: string
+) {
+  const response = await axiosInstance.get<TCdcAvailabilityResponse>(endpoint, {
+    params: {
+      name,
+      ...(connectUrl ? { connect_url: connectUrl } : {}),
+    },
+  });
+
+  if (response.data.success === false || typeof response.data.data !== "boolean") {
+    throw new Error(
+      response.data.error?.message ||
+        response.data.message ||
+        `Failed to check ${label} availability`
+    );
+  }
+
+  return response.data.data;
 }
 
 export async function createCdcSinkConnector(payload: TCdcSinkConnectorPayload) {

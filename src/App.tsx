@@ -6,7 +6,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { LoginForm } from "./features/auth/components/login-form.tsx";
 import { useEffect, useRef } from "react";
 import { checkSession } from "./features/auth/auth.api";
-import { getStoredAuth, setStoredAuth } from "@/lib/auth";
+import { clearStoredAuth, getStoredAuth, setStoredAuth } from "@/lib/auth";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -67,7 +67,7 @@ function AuthGate() {
       })
       .catch((error) => {
         // Session invalid — clear stale data and show login
-        localStorage.removeItem("auth");
+        clearStoredAuth();
         logout();
         console.log("Session check failed:", error);
       });

@@ -54,10 +54,10 @@ export function getDashboardInitialDateRange(referenceDate = new Date()): TDashb
   };
 }
 
-export function formatDashboardLastUpdated(raw?: string | null) {
+export function formatDashboardLastUpdated(raw?: string | number | Date | null) {
   if (!raw) return "-";
 
-  const date = new Date(raw);
+  const date = raw instanceof Date ? raw : new Date(raw);
   return Number.isNaN(date.getTime()) ? "-" : format(date, "d MMMM yyyy, HH:mm");
 }
 
@@ -194,6 +194,7 @@ export function useDashboardPage(): TDashboardPageViewModel {
 
   const {
     data: dashboardData,
+    dataUpdatedAt: dashboardDataUpdatedAt,
     refetch: refetchDashboard,
     isFetching: isDashboardFetching,
   } = useDashboardFetcher();
@@ -207,10 +208,7 @@ export function useDashboardPage(): TDashboardPageViewModel {
     void Promise.all([refetchDashboard(), refetchPeriodicBreachSla()]);
   }, [refetchDashboard, refetchPeriodicBreachSla]);
 
-  const lastUpdated = useMemo(
-    () => formatDashboardLastUpdated(dashboardData?.data?.lastUpdated),
-    [dashboardData?.data?.lastUpdated]
-  );
+  const lastUpdated = formatDashboardLastUpdated(dashboardDataUpdatedAt);
   const graphData = useMemo(
     () => mapPeriodicSummaryToChartData(periodicBreachSlaData?.data),
     [periodicBreachSlaData?.data]
@@ -359,7 +357,7 @@ export function useDashboardPage(): TDashboardPageViewModel {
   );
 
   return {
-    dailySummary: dashboardData?.data?.dailySummary,
+    dailySummary: dashboardData?.data,
     lastUpdated,
     isLoading: isDashboardFetching,
     isRefreshing: isDashboardFetching || isPeriodicBreachSlaFetching,

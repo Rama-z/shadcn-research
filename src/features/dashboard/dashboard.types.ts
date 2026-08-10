@@ -1,4 +1,3 @@
-import type { TDashboardData } from "@/types";
 import type { PointerEvent, WheelEvent } from "react";
 
 import type { TParams } from "@/shared";
@@ -24,35 +23,9 @@ export type TDashboardGroupedSummary<TLabel extends string | number = number> = 
   datasets: TDashboardChartDataset[];
 };
 
-export type TDashboardPaginationSort = {
-  empty: boolean;
-  sorted: boolean;
-  unsorted: boolean;
-};
-
-export type TDashboardPageData = {
-  dailySummary: TDashboardDailySummary;
-  hourlyGroupedSummary: TDashboardGroupedSummary<string>;
-  lastUpdated: string;
-  content: TDashboardData[];
-  totalPages: number;
-  number: number;
-  numberOfElements: number;
-  pageable: {
-    offset: number;
-    pageNumber: number;
-    pageSize: number;
-    paged: boolean;
-    sort: TDashboardPaginationSort;
-  };
-  size: number;
-  sort: TDashboardPaginationSort;
-  totalElements: number;
-};
-
 export type TDashboardResponse = {
-  data: TDashboardPageData;
-  status: string;
+  data: TDashboardDailySummary;
+  status: number;
   message: string;
 };
 

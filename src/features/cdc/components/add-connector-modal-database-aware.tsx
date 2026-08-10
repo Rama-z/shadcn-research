@@ -33,6 +33,7 @@ import type {
   SourceDatabaseType,
   SourceField,
   SourceStep,
+  TCdcAvailabilityStatus,
   TDatabaseConnectionStatus,
 } from "../cdc.types";
 import OptionsIcon from "./option-icon";
@@ -76,6 +77,9 @@ export function DatabaseAwareSourceConnectorModal({
     isFormComplete,
     databaseConnectionFieldsFilled,
     databaseOptions: sourceDatabaseOptions,
+    hasAvailabilityConflict,
+    publicationAvailabilityStatus,
+    slotAvailabilityStatus,
     updateConfig,
     selectDatabase,
     reset,
@@ -318,6 +322,8 @@ export function DatabaseAwareSourceConnectorModal({
                   config={config}
                   onChange={updateConfig}
                   readOnly={Boolean(editConnectorName)}
+                  publicationAvailabilityStatus={publicationAvailabilityStatus}
+                  slotAvailabilityStatus={slotAvailabilityStatus}
                 />
               ) : activeStep?.key === "capture" &&
                 (databaseType === "MYSQL" || databaseType === "MARIADB") ? (
@@ -355,7 +361,11 @@ export function DatabaseAwareSourceConnectorModal({
                 </Button>
                 <Button
                   className="bg-general-primary text-primary-foreground"
-                  disabled={!editConnectorName && !stepCompletion[step - 1]}
+                  disabled={
+                    !editConnectorName &&
+                    (!stepCompletion[step - 1] ||
+                      (step === steps.length && hasAvailabilityConflict))
+                  }
                   onClick={handleNext}
                 >
                   {step === steps.length ? "Preview" : "Next"}
@@ -662,10 +672,14 @@ function PostgreSqlSnapshotStep({
   config,
   onChange,
   readOnly = false,
+  publicationAvailabilityStatus,
+  slotAvailabilityStatus,
 }: {
   config: Record<string, string>;
   onChange: (key: string, value: string) => void;
   readOnly?: boolean;
+  publicationAvailabilityStatus?: TCdcAvailabilityStatus;
+  slotAvailabilityStatus?: TCdcAvailabilityStatus;
 }) {
   const [showExtraFields, setShowExtraFields] = useState(false);
 
@@ -694,6 +708,7 @@ function PostgreSqlSnapshotStep({
         placeholder="dbz_publication"
         tooltip="Publication name that contains the list of tables allowed for CDC. Only applies to PostgreSQL/Citus."
       />
+      <AvailabilityMessage label="Publication name" status={publicationAvailabilityStatus} />
       <DraftInput
         label="Slot Name"
         value={config["slot.name"] ?? ""}
@@ -702,6 +717,7 @@ function PostgreSqlSnapshotStep({
         placeholder="e.g. cdc_slot_orders"
         tooltip="Unique replication slot name used to store CDC read position. It can be set during creation but cannot be changed afterward."
       />
+      <AvailabilityMessage label="Slot name" status={slotAvailabilityStatus} />
       <ExtraFieldsSection open={showExtraFields} onOpenChange={setShowExtraFields}>
         <DraftField
           label="Plugin Name"
@@ -1097,6 +1113,41 @@ function DatabaseConnectionStatusBanner({
   );
 }
 
+function AvailabilityMessage({
+  status,
+  label,
+}: {
+  status?: TCdcAvailabilityStatus;
+  label: string;
+}) {
+  if (!status || status === "idle") return null;
+
+  const content = {
+    checking: {
+      text: `Checking ${label} availability...`,
+      className: "text-blue-600",
+    },
+    available: {
+      text: `${label} is safe to use`,
+      className: "text-emerald-600",
+    },
+    unavailable: {
+      text: `${label} is already in use`,
+      className: "text-red-600",
+    },
+    error: {
+      text: `Unable to check ${label} availability`,
+      className: "text-amber-600",
+    },
+  }[status];
+
+  return (
+    <p className={cn("-mt-1 text-xs font-medium", content.className)} role="status">
+      {content.text}
+    </p>
+  );
+}
+
 function ExtraFieldsSection({
   open,
   onOpenChange,
@@ -1251,7 +1302,7 @@ function SourceStepper({
   const progressWidth = `${((currentStep - 1) / Math.max(steps.length - 1, 1)) * 80}%`;
 
   return (
-    <div className="relative mt-2 mb-6 flex items-start overflow-hidden py-2">
+    <div className="relative mt-2 mb-6 flex shrink-0 items-start overflow-visible py-2">
       <div className="bg-muted absolute top-5 left-[10%] h-0.5 w-[80%]" />
       <div
         className="absolute top-5 left-[10%] h-0.5 bg-red-500 transition-all duration-300"

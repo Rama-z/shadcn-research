@@ -17,6 +17,8 @@ vi.mock("@/lib/axios", () => ({
 }));
 
 import {
+  checkCdcPublicationAvailability,
+  checkCdcSlotAvailability,
   createCdcKafkaConnector,
   createCdcSinkConnector,
   createCdcSourceConnector,
@@ -30,6 +32,7 @@ import {
   resumeCdcConnector,
   testCdcDatabaseConnection,
   testCdcKafkaConnection,
+  uploadCdcSslFile,
   updateCdcKafkaConnector,
   updateCdcSinkConnector,
   updateCdcSourceConnector,
@@ -193,6 +196,40 @@ describe("CDC API", () => {
     await expect(testCdcKafkaConnection()).rejects.toThrow(
       "Connection test did not confirm a successful Kafka connection"
     );
+  });
+
+  it("checks slot and publication availability", async () => {
+    getMock
+      .mockResolvedValueOnce({ data: { success: true, data: true } })
+      .mockResolvedValueOnce({ data: { success: true, data: false } });
+
+    await expect(checkCdcSlotAvailability("cdc_slot_order")).resolves.toBe(true);
+    await expect(checkCdcPublicationAvailability("dbz_publication")).resolves.toBe(false);
+
+    expect(getMock).toHaveBeenNthCalledWith(1, "/cdc/api/connectors/slot-availability", {
+      params: { name: "cdc_slot_order" },
+    });
+    expect(getMock).toHaveBeenNthCalledWith(2, "/cdc/api/connectors/publication-availability", {
+      params: { name: "dbz_publication" },
+    });
+  });
+
+  it("uploads an SSL file with the selected connector target", async () => {
+    const file = new File(["certificate"], "client.crt", { type: "application/x-x509-ca-cert" });
+    const path = "/data/ssl/db/clickhouse-ssl/client.crt";
+    postMock.mockResolvedValue({ data: { success: true, data: { path } } });
+
+    await expect(uploadCdcSslFile(file, "CLICKHOUSE")).resolves.toBe(path);
+
+    const [endpoint, body, options] = postMock.mock.calls[0] as [
+      string,
+      FormData,
+      { headers: Record<string, string> },
+    ];
+    expect(endpoint).toBe("/cdc/api/ssl/upload");
+    expect(body.get("file")).toBe(file);
+    expect(body.get("target")).toBe("CLICKHOUSE");
+    expect(options).toEqual({ headers: { "Content-Type": "multipart/form-data" } });
   });
 
   it("creates source, sink, and Kafka connectors with the correct endpoints", async () => {

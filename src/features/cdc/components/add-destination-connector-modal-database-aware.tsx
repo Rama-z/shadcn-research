@@ -9,7 +9,17 @@ import {
 import SelectDropdown from "@/components/composite/select-dropdown";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { Check, ChevronDown, ChevronUp, Eye, EyeOff, Info } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  CloudUpload,
+  Eye,
+  EyeOff,
+  FileCheck2,
+  Info,
+  Loader2,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -23,6 +33,7 @@ import type {
   DestinationDatabaseType,
   DestinationStep,
   DestinationStepKey,
+  TCdcSslField,
 } from "../cdc.types";
 import OptionsIcon from "./option-icon";
 import { ResetFormPopover } from "./reset-form-popover";
@@ -36,6 +47,10 @@ function hasConfigChanges(initialConfig: Record<string, string>, config: Record<
 
   return [...keys].some((key) => (initialConfig[key] ?? "") !== (config[key] ?? ""));
 }
+
+const SSL_FILE_EXTENSIONS = [".jks", ".p12", ".pfx", ".pem", ".crt", ".cer", ".key"] as const;
+const SSL_FILE_ACCEPT = SSL_FILE_EXTENSIONS.join(",");
+const MAX_SSL_FILE_SIZE_BYTES = 1024 * 1024;
 
 export function DatabaseAwareDestinationConnectorModal({
   open,
@@ -81,6 +96,8 @@ export function DatabaseAwareDestinationConnectorModal({
     kafkaConnectorMutation,
     updateSinkConnectorMutation,
     updateKafkaConnectorMutation,
+    uploadSslFile,
+    isUploadingSslFile,
     updateConfig,
     runConnectionTest,
     runKafkaConnectionTest,
@@ -268,7 +285,16 @@ export function DatabaseAwareDestinationConnectorModal({
         <DestinationStepper
           steps={steps}
           currentStep={step}
-          tooltips={isKafkaDestination ? KAFKA_STEPPER_TOOLTIPS : DESTINATION_STEPPER_TOOLTIPS}
+          tooltips={
+            isKafkaDestination
+              ? KAFKA_STEPPER_TOOLTIPS
+              : databaseType === "CLICKHOUSE"
+                ? {
+                    ...DESTINATION_STEPPER_TOOLTIPS,
+                    write: "Specify the ClickHouse target table that will receive CDC data.",
+                  }
+                : DESTINATION_STEPPER_TOOLTIPS
+          }
           completedSteps={stepCompletion}
           onStepChange={setStep}
         />
@@ -394,10 +420,18 @@ export function DatabaseAwareDestinationConnectorModal({
                     config.database,
                     config.username,
                     config.password,
+                    ...(config.ssl === "true"
+                      ? [config.sslRootCert, config.sslCert, config.sslKey]
+                      : []),
                   ].every(Boolean)}
                   onRunTest={() => void runConnectionTest()}
                 />
-                <ClickHouseConnectionStep config={config} onChange={updateConfig} />
+                <ClickHouseConnectionStep
+                  config={config}
+                  onChange={updateConfig}
+                  onUploadSslFile={uploadSslFile}
+                  isSslFileUploading={isUploadingSslFile}
+                />
               </div>
             )}
           {!isKafkaDestination && databaseType === "CLICKHOUSE" && activeStep?.key === "write" && (
@@ -432,6 +466,9 @@ export function DatabaseAwareDestinationConnectorModal({
                     config["database.name"],
                     config["connection.username"],
                     config["connection.password"],
+                    ...(databaseType === "POSTGRESQL" && config.ssl === "true"
+                      ? [config.sslRootCert, config.sslCert, config.sslKey]
+                      : []),
                   ].every(Boolean)}
                   onRunTest={() => void runConnectionTest()}
                 />
@@ -439,6 +476,8 @@ export function DatabaseAwareDestinationConnectorModal({
                   config={config}
                   onChange={updateConfig}
                   databaseType={databaseType}
+                  onUploadSslFile={(file, field) => uploadSslFile(file, field, "POSTGRESQL")}
+                  isSslFileUploading={isUploadingSslFile}
                 />
               </div>
             )}
@@ -912,9 +951,13 @@ function KafkaOutputFormatStep({ config }: { config: Record<string, string> }) {
 function ClickHouseConnectionStep({
   config,
   onChange,
+  onUploadSslFile,
+  isSslFileUploading = false,
 }: {
   config: Record<string, string>;
   onChange: (key: string, value: string) => void;
+  onUploadSslFile?: (file: File, field: TCdcSslField) => Promise<string | undefined>;
+  isSslFileUploading?: boolean;
 }) {
   return (
     <div className="space-y-4">
@@ -955,6 +998,16 @@ function ClickHouseConnectionStep({
         placeholder="<SINK_PASSWORD>"
         tooltip="Password for the destination database user."
       />
+      <SslConnectionFields
+        config={config}
+        onChange={onChange}
+        onUploadSslFile={onUploadSslFile}
+        isSslFileUploading={isSslFileUploading}
+        databaseLabel="ClickHouse"
+        rootCertificatePlaceholder="/data/ssl/db/clickhouse-ssl/ca.crt"
+        clientCertificatePlaceholder="/data/ssl/db/clickhouse-ssl/client.crt"
+        clientKeyPlaceholder="/data/ssl/db/clickhouse-ssl/client-key.pem"
+      />
       <ExtraFields>
         <DestinationField
           label="Quote Identifiers"
@@ -975,6 +1028,293 @@ function ClickHouseConnectionStep({
   );
 }
 
+function SslConnectionFields({
+  config,
+  onChange,
+  onUploadSslFile,
+  isSslFileUploading = false,
+  databaseLabel,
+  rootCertificatePlaceholder,
+  clientCertificatePlaceholder,
+  clientKeyPlaceholder,
+}: {
+  config: Record<string, string>;
+  onChange: (key: string, value: string) => void;
+  onUploadSslFile?: (file: File, field: TCdcSslField) => Promise<string | undefined>;
+  isSslFileUploading?: boolean;
+  databaseLabel: string;
+  rootCertificatePlaceholder: string;
+  clientCertificatePlaceholder: string;
+  clientKeyPlaceholder: string;
+}) {
+  const sslEnabled = config.ssl === "true";
+  const isPostgres = databaseLabel === "PostgreSQL";
+  const sslModeOptions = isPostgres
+    ? [
+        { value: "disable", label: "disable" },
+        { value: "allow", label: "allow" },
+        { value: "prefer", label: "prefer" },
+        { value: "require", label: "require" },
+        { value: "verify-ca", label: "verify-ca" },
+        { value: "verify-full", label: "verify-full" },
+      ]
+    : [
+        { value: "STRICT", label: "Strict" },
+        { value: "NONE", label: "None" },
+      ];
+
+  return (
+    <>
+      <DestinationField
+        label="Use SSL"
+        optional
+        tooltip={`Enable SSL for the ${databaseLabel} destination connection. Certificate paths are read from the Kafka Connect server.`}
+      >
+        <button
+          type="button"
+          role="switch"
+          aria-label="Use SSL"
+          aria-checked={sslEnabled}
+          onClick={() => onChange("ssl", sslEnabled ? "false" : "true")}
+          className={cn(
+            "flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-left transition-colors",
+            sslEnabled
+              ? "border-red-400 bg-red-50/70"
+              : "border-border bg-muted/20 hover:bg-muted/40"
+          )}
+        >
+          <span className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className={cn(
+                "relative inline-flex h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors",
+                sslEnabled ? "bg-red-500" : "bg-muted-foreground/40"
+              )}
+            >
+              <span
+                className={cn(
+                  "h-5 w-5 rounded-full bg-white shadow-sm transition-transform",
+                  sslEnabled ? "translate-x-5" : "translate-x-0"
+                )}
+              />
+            </span>
+            <span className="text-sm font-medium">
+              {sslEnabled ? "SSL enabled" : "SSL disabled"}
+            </span>
+          </span>
+          <span className="text-muted-foreground text-xs">{sslEnabled ? "On" : "Off"}</span>
+        </button>
+      </DestinationField>
+      {sslEnabled && (
+        <div className="border-border/80 bg-muted/10 space-y-4 rounded-lg border border-dashed p-4">
+          <div>
+            <p className="text-foreground text-sm font-semibold">SSL Certificates</p>
+            <p className="text-muted-foreground mt-1 text-xs">
+              Upload a separate SSL file for each certificate and key path.
+            </p>
+          </div>
+          <DestinationField
+            label="SSL Mode"
+            tooltip={`Controls how strictly ${databaseLabel} validates the SSL connection.`}
+          >
+            <SelectDropdown
+              value={config.sslMode ?? (isPostgres ? "prefer" : "STRICT")}
+              onChange={(value) => onChange("sslMode", value)}
+              options={sslModeOptions}
+            />
+          </DestinationField>
+          <SslFileUploadField
+            field="sslRootCert"
+            label="Upload SSL Root Certificate"
+            path={config.sslRootCert ?? ""}
+            onUploadSslFile={onUploadSslFile}
+            isUploading={isSslFileUploading}
+          />
+          <DestinationInput
+            label="SSL Root Certificate"
+            readOnly
+            value={config.sslRootCert ?? ""}
+            onChange={() => undefined}
+            placeholder={rootCertificatePlaceholder}
+            tooltip={`Path to the ${databaseLabel} CA/root certificate on the Kafka Connect server.`}
+          />
+          <SslFileUploadField
+            field="sslCert"
+            label="Upload SSL Client Certificate"
+            path={config.sslCert ?? ""}
+            onUploadSslFile={onUploadSslFile}
+            isUploading={isSslFileUploading}
+          />
+          <DestinationInput
+            label="SSL Client Certificate"
+            readOnly
+            value={config.sslCert ?? ""}
+            onChange={() => undefined}
+            placeholder={clientCertificatePlaceholder}
+            tooltip={`Path to the ${databaseLabel} client certificate on the Kafka Connect server.`}
+          />
+          <SslFileUploadField
+            field="sslKey"
+            label="Upload SSL Client Key"
+            path={config.sslKey ?? ""}
+            onUploadSslFile={onUploadSslFile}
+            isUploading={isSslFileUploading}
+          />
+          <DestinationInput
+            label="SSL Client Key"
+            readOnly
+            value={config.sslKey ?? ""}
+            onChange={() => undefined}
+            placeholder={clientKeyPlaceholder}
+            tooltip={`Path to the ${databaseLabel} client private key on the Kafka Connect server.`}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+function SslFileUploadField({
+  field,
+  label,
+  path,
+  onUploadSslFile,
+  isUploading = false,
+}: {
+  field: TCdcSslField;
+  label: string;
+  path: string;
+  onUploadSslFile?: (file: File, field: TCdcSslField) => Promise<string | undefined>;
+  isUploading?: boolean;
+}) {
+  const sslFileInputRef = useRef<HTMLInputElement>(null);
+  const [isDraggingSslFile, setIsDraggingSslFile] = useState(false);
+  const [uploadedSslFileName, setUploadedSslFileName] = useState("");
+  const [sslUploadError, setSslUploadError] = useState("");
+  const hasConfiguredSslPath = Boolean(path.trim());
+
+  const handleSslFile = async (file: File) => {
+    const validationError = getSslFileValidationError(file);
+    if (validationError) {
+      setSslUploadError(validationError);
+      setUploadedSslFileName("");
+      return;
+    }
+
+    if (!onUploadSslFile) {
+      setSslUploadError("SSL file upload is unavailable");
+      return;
+    }
+
+    setSslUploadError("");
+    const uploadedPath = await onUploadSslFile(file, field);
+    if (uploadedPath) {
+      setUploadedSslFileName(file.name);
+    } else {
+      setSslUploadError("Unable to upload SSL file. Please try again.");
+    }
+  };
+
+  const handleSslFileInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) void handleSslFile(file);
+  };
+
+  const handleSslFileDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsDraggingSslFile(false);
+    if (!isUploading) {
+      const file = event.dataTransfer.files[0];
+      if (file) void handleSslFile(file);
+    }
+  };
+
+  const handleSslFileKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if ((event.key === "Enter" || event.key === " ") && !isUploading) {
+      event.preventDefault();
+      sslFileInputRef.current?.click();
+    }
+  };
+
+  return (
+    <DestinationField
+      label={label}
+      required
+      tooltip="Upload a certificate, key, or keystore file to the server used by Kafka Connect."
+    >
+      <div
+        role="button"
+        tabIndex={isUploading ? -1 : 0}
+        aria-label={label}
+        aria-disabled={isUploading}
+        onClick={() => {
+          if (!isUploading) sslFileInputRef.current?.click();
+        }}
+        onKeyDown={handleSslFileKeyDown}
+        onDragOver={(event) => {
+          event.preventDefault();
+          if (!isUploading) setIsDraggingSslFile(true);
+        }}
+        onDragLeave={() => setIsDraggingSslFile(false)}
+        onDrop={handleSslFileDrop}
+        className={cn(
+          "border-border/80 flex min-h-40 flex-col items-center justify-center rounded-lg border-2 border-dashed px-5 py-6 text-center transition-colors",
+          isDraggingSslFile
+            ? "border-red-400 bg-red-50/70"
+            : "bg-background hover:border-red-300 hover:bg-red-50/30",
+          isUploading && "cursor-wait opacity-70"
+        )}
+      >
+        <input
+          ref={sslFileInputRef}
+          type="file"
+          className="sr-only"
+          aria-label={`${label} upload input`}
+          accept={SSL_FILE_ACCEPT}
+          disabled={isUploading}
+          onChange={handleSslFileInputChange}
+        />
+        <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-950 text-white shadow-sm">
+          {isUploading ? (
+            <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
+          ) : uploadedSslFileName || hasConfiguredSslPath ? (
+            <FileCheck2 className="h-6 w-6" aria-hidden="true" />
+          ) : (
+            <CloudUpload className="h-6 w-6" aria-hidden="true" />
+          )}
+        </span>
+        <p className="text-foreground text-sm font-semibold">
+          {isUploading
+            ? "Uploading SSL file..."
+            : uploadedSslFileName ||
+              (hasConfiguredSslPath ? "SSL path configured" : "Choose a file or drag and drop")}
+        </p>
+        <p className="text-muted-foreground mt-1 text-xs">
+          {uploadedSslFileName
+            ? "The uploaded server path is applied to the field below."
+            : "Max. size up to 1MB"}
+        </p>
+        <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+          {SSL_FILE_EXTENSIONS.map((extension) => (
+            <span
+              key={extension}
+              className="bg-muted text-muted-foreground rounded-full px-2.5 py-1 text-[11px] font-medium"
+            >
+              {extension.slice(1)}
+            </span>
+          ))}
+        </div>
+      </div>
+      {sslUploadError && (
+        <p className="text-destructive text-xs font-medium" role="alert">
+          {sslUploadError}
+        </p>
+      )}
+    </DestinationField>
+  );
+}
+
 function ClickHouseWriteStep({
   config,
   onChange,
@@ -991,106 +1331,6 @@ function ClickHouseWriteStep({
         placeholder="orders_sink"
         tooltip="Destination table that will receive CDC data from the selected source topic."
       />
-      <DestinationInput
-        label="Primary Key Fields"
-        value={config["primary.key.fields"] ?? ""}
-        onChange={(value) => onChange("primary.key.fields", value)}
-        placeholder="id"
-        tooltip="Primary key columns used to decide which destination row should be inserted, updated, or deleted."
-      />
-      <DestinationField
-        label="Primary Key Mode"
-        optional
-        tooltip="Defines where the connector reads the primary key from. For Debezium CDC, record_key is usually used."
-      >
-        <SelectDropdown
-          value={config["primary.key.mode"] ?? "record_key"}
-          onChange={(value) => onChange("primary.key.mode", value)}
-          options={[
-            { value: "record_key", label: "Record Key" },
-            { value: "record_value", label: "Record Value" },
-            { value: "kafka", label: "Kafka" },
-          ]}
-        />
-      </DestinationField>
-      <DestinationField
-        label="Insert Mode"
-        required
-        tooltip="Defines how records are written to the destination table. Upsert inserts new rows and updates existing rows based on the primary key."
-      >
-        <SelectDropdown
-          value={config["insert.mode"] ?? "upsert"}
-          onChange={(value) => onChange("insert.mode", value)}
-          options={[
-            { value: "insert", label: "Insert" },
-            { value: "upsert", label: "Upsert" },
-            { value: "update", label: "Update" },
-          ]}
-        />
-      </DestinationField>
-      <ExtraFields>
-        <DestinationField
-          label="Schema Evolution"
-          optional
-          tooltip="Controls whether the connector may adjust the destination table structure when source columns change."
-        >
-          <SelectDropdown
-            value={config["schema.evolution"] ?? "basic"}
-            onChange={(value) => onChange("schema.evolution", value)}
-            options={[
-              { value: "basic", label: "Basic" },
-              { value: "none", label: "None" },
-            ]}
-          />
-        </DestinationField>
-        <DestinationField
-          label="Delete Enabled"
-          optional
-          tooltip="Controls whether delete operations from the source are also applied to the destination database."
-        >
-          <SelectDropdown
-            value={config["delete.enabled"] ?? "true"}
-            onChange={(value) => onChange("delete.enabled", value)}
-            options={[
-              { value: "true", label: "True" },
-              { value: "false", label: "False" },
-            ]}
-          />
-        </DestinationField>
-        <DestinationInput
-          label="Batch Size"
-          type="number"
-          optional
-          value={config["batch.size"] ?? "3000"}
-          onChange={(value) => onChange("batch.size", value)}
-          placeholder="3000"
-          tooltip="Number of records processed in one write batch to the destination database."
-        />
-        <DestinationInput
-          label="DB Destination Transform Mode"
-          optional
-          readOnly
-          value={config["db.transform.mode"] ?? "Normal Debezium"}
-          onChange={() => undefined}
-          placeholder="Normal Debezium"
-          tooltip="Transform mode for database destination. Flat JSON/unwrap is not used for DB destinations."
-        />
-        <DestinationField
-          label="Delete Tombstone Handling"
-          optional
-          tooltip="Controls how the connector handles tombstone/null messages from Kafka, if any."
-        >
-          <SelectDropdown
-            value={config["transforms.unwrap.delete.handling.mode"] ?? "rewrite"}
-            onChange={(value) => onChange("transforms.unwrap.delete.handling.mode", value)}
-            options={[
-              { value: "rewrite", label: "Rewrite" },
-              { value: "drop", label: "Drop" },
-              { value: "none", label: "None" },
-            ]}
-          />
-        </DestinationField>
-      </ExtraFields>
     </div>
   );
 }
@@ -1099,10 +1339,14 @@ function DatabaseConnectionStep({
   config,
   onChange,
   databaseType,
+  onUploadSslFile,
+  isSslFileUploading = false,
 }: {
   config: Record<string, string>;
   onChange: (key: string, value: string) => void;
   databaseType: "POSTGRESQL" | "MYSQL" | "MARIADB" | "SQLSERVER" | "ORACLEDB";
+  onUploadSslFile?: (file: File, field: TCdcSslField) => Promise<string | undefined>;
+  isSslFileUploading?: boolean;
 }) {
   const isPostgres = databaseType === "POSTGRESQL";
   const isSqlServer = databaseType === "SQLSERVER";
@@ -1181,6 +1425,18 @@ function DatabaseConnectionStep({
           onChange={(value) => onChange("database.schema", value)}
           placeholder={isPostgres ? "public" : isSqlServer ? "dbo" : "ORACLE_SINK"}
           tooltip={showTooltips ? "Schema or owner where the destination table exists." : undefined}
+        />
+      )}
+      {isPostgres && (
+        <SslConnectionFields
+          config={config}
+          onChange={onChange}
+          onUploadSslFile={onUploadSslFile}
+          isSslFileUploading={isSslFileUploading}
+          databaseLabel="PostgreSQL"
+          rootCertificatePlaceholder="/data/ssl/db/postgresql-ssl/ca.crt"
+          clientCertificatePlaceholder="/data/ssl/db/postgresql-ssl/client.crt"
+          clientKeyPlaceholder="/data/ssl/db/postgresql-ssl/client-key.pem"
         />
       )}
       <ExtraFields>
@@ -1263,6 +1519,7 @@ function PostgreSqlWriteStep({
       />
       <DestinationInput
         label="Primary Key Fields"
+        optional
         value={config["primary.key.fields"] ?? ""}
         onChange={(value) => onChange("primary.key.fields", value)}
         placeholder="id"
@@ -1614,6 +1871,19 @@ function DestinationInput({
   );
 }
 
+function getSslFileValidationError(file: File) {
+  if (file.size > MAX_SSL_FILE_SIZE_BYTES) {
+    return "SSL file must be 1MB or smaller.";
+  }
+
+  const fileName = file.name.toLowerCase();
+  if (!SSL_FILE_EXTENSIONS.some((extension) => fileName.endsWith(extension))) {
+    return `Unsupported SSL file format. Use ${SSL_FILE_EXTENSIONS.join(", ")}.`;
+  }
+
+  return "";
+}
+
 function DestinationField({
   label,
   required,
@@ -1674,7 +1944,7 @@ function DestinationStepper({
   }%`;
 
   return (
-    <div className="relative mt-2 mb-6 flex items-start overflow-hidden py-2">
+    <div className="relative mt-2 mb-6 flex shrink-0 items-start overflow-visible py-2">
       <div
         className="bg-muted absolute top-5 h-0.5"
         style={{ left: lineStart, width: lineWidth }}

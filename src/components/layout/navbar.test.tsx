@@ -3,16 +3,22 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AuthUser } from "@/lib/auth";
+import { setStoredAuth } from "@/lib/auth";
 import { useAuthStore } from "@/store/auth-store";
 import { useThemeStore } from "@/store/theme-store";
 
-const { useRouterStateMock } = vi.hoisted(() => ({
+const { useRouterStateMock, useLogoutMutationMock } = vi.hoisted(() => ({
   useRouterStateMock: vi.fn(),
+  useLogoutMutationMock: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
   useRouterState: useRouterStateMock,
+}));
+
+vi.mock("@/features/auth/auth.hooks", () => ({
+  useLogoutMutation: useLogoutMutationMock,
 }));
 
 import { Navbar } from "./navbar";
@@ -26,12 +32,17 @@ const user: AuthUser = {
   featureGroups: [],
 };
 
+const logoutMutation = { mutate: vi.fn() };
+
 beforeEach(() => {
   useRouterStateMock
     .mockReset()
     .mockImplementation(({ select }) => select({ location: { pathname: "/users" } }));
   useAuthStore.getState().logout();
   useAuthStore.getState().login(user);
+  setStoredAuth({ token: "access-token", refreshToken: "refresh-token", user });
+  useLogoutMutationMock.mockReset().mockReturnValue(logoutMutation);
+  logoutMutation.mutate.mockReset();
   useThemeStore.getState().setTheme("light");
 });
 
@@ -54,7 +65,7 @@ describe("Navbar", () => {
     expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
 
     fireEvent.click(screen.getByRole("menuitem", { name: "Log out" }));
-    expect(useAuthStore.getState().user).toBeNull();
+    expect(logoutMutation.mutate).toHaveBeenCalledWith({ refreshToken: "refresh-token" });
   });
 
   it("falls back to a generic breadcrumb for unknown routes", () => {

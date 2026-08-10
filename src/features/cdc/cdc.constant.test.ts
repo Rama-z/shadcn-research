@@ -96,6 +96,7 @@ describe("CDC constants", () => {
     expect(CLICKHOUSE_DESTINATION_DEFAULTS).toMatchObject({
       "destination.type": "database",
       port: "8123",
+      client_version: "V1",
       transforms: "unwrap",
     });
   });

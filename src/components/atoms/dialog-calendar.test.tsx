@@ -26,7 +26,9 @@ describe("dialog and calendar atoms", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Open dialog" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Confirmation");
-    fireEvent.click(screen.getByRole("dialog").querySelector('[data-slot="dialog-close"]')!);
+    const closeButton = screen.getByRole("dialog").querySelector('[data-slot="dialog-close"]')!;
+    expect(closeButton).toHaveClass("cursor-pointer");
+    fireEvent.click(closeButton);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 

@@ -12,6 +12,8 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuthStore } from "@/store/auth-store";
 import { useThemeStore } from "@/store/theme-store";
+import { useLogoutMutation } from "@/features/auth/auth.hooks";
+import { getStoredAuth } from "@/lib/auth";
 
 // ─── Route → Breadcrumb map ────────────────────────
 interface BreadcrumbEntry {
@@ -61,9 +63,15 @@ function Breadcrumb() {
 
 // ─── Navbar ─────────────────────────────────────────
 export function Navbar() {
-  const { user, logout } = useAuthStore();
+  const { user } = useAuthStore();
   const { theme, toggleTheme } = useThemeStore();
+  const logoutMutation = useLogoutMutation();
   const isDark = theme === "dark";
+
+  const handleLogout = () => {
+    const refreshToken = getStoredAuth()?.refreshToken;
+    logoutMutation.mutate(refreshToken ? { refreshToken } : undefined);
+  };
 
   return (
     <header className="border-border bg-card flex h-16 shrink-0 items-center gap-4 border-b px-6">
@@ -113,7 +121,7 @@ export function Navbar() {
               <Link to="/settings">Settings</Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={logout} className="text-destructive">
+            <DropdownMenuItem onClick={handleLogout} className="text-destructive">
               Log out
             </DropdownMenuItem>
           </DropdownMenuContent>

@@ -35,6 +35,8 @@ export type TAddConnectorModalProps = {
 
 export type TDatabaseConnectionStatus = "idle" | "testing" | "connected" | "failed";
 
+export type TCdcAvailabilityStatus = "idle" | "checking" | "available" | "unavailable" | "error";
+
 export type DestinationType = "" | "database" | "kafka";
 
 export type DestinationFormState = {
@@ -136,12 +138,7 @@ export type DatabaseAwareSourceModalProps = {
 };
 
 export type DestinationDatabaseType =
-  | "POSTGRESQL"
-  | "MYSQL"
-  | "MARIADB"
-  | "SQLSERVER"
-  | "ORACLEDB"
-  | "CLICKHOUSE";
+  "POSTGRESQL" | "MYSQL" | "MARIADB" | "SQLSERVER" | "ORACLEDB" | "CLICKHOUSE";
 
 export type DestinationStepKey = "identity" | "connection" | "write" | "inherited";
 
@@ -211,6 +208,11 @@ export type TCdcConnectionTestPayload = {
   databaseName: string;
   username: string;
   password: string;
+  ssl?: boolean;
+  sslMode?: string;
+  sslRootCert?: string;
+  sslCert?: string;
+  sslKey?: string;
 };
 
 export type TCdcConnectionTestResponse = {
@@ -218,6 +220,40 @@ export type TCdcConnectionTestResponse = {
   data?: {
     connected?: boolean;
     error?: string;
+  } | null;
+  error?: {
+    code?: string;
+    message?: string;
+  } | null;
+  message?: string;
+};
+
+export type TCdcAvailabilityResponse = {
+  success?: boolean;
+  data?: boolean;
+  error?: {
+    code?: string;
+    message?: string;
+  } | null;
+  message?: string;
+};
+
+export type TCdcSslUploadTarget =
+  | "CLICKHOUSE"
+  | "POSTGRESQL"
+  | "MYSQL"
+  | "MARIADB"
+  | "SQLSERVER"
+  | "ORACLE"
+  | "KAFKA_SOURCE"
+  | "KAFKA_TARGET";
+
+export type TCdcSslField = "sslRootCert" | "sslCert" | "sslKey";
+
+export type TCdcSslUploadResponse = {
+  success?: boolean;
+  data?: {
+    path?: string;
   } | null;
   error?: {
     code?: string;

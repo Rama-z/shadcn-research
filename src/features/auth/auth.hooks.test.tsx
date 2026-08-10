@@ -148,17 +148,19 @@ describe("auth hooks", () => {
 
   it("clears storage and auth state on standalone logout", async () => {
     localStorage.setItem("auth", JSON.stringify({ token: "access-token" }));
+    localStorage.setItem("token", "access-token");
     useAuthStore.getState().login(sessionUser);
     renderHook(() => useLogoutMutation());
     const options = mutationOptions[0];
-    if (!options?.mutationFn || !options.onSuccess)
+    if (!options?.mutationFn || !options.onSettled)
       throw new Error("Logout mutation options are missing");
 
     await options.mutationFn({ reason: "manual" });
-    await options.onSuccess({ status: 200 });
+    await options.onSettled();
 
     expect(logoutApiMock).toHaveBeenCalledWith({ reason: "manual" });
     expect(localStorage.getItem("auth")).toBeNull();
+    expect(localStorage.getItem("token")).toBeNull();
     expect(useAuthStore.getState()).toMatchObject({ user: null, isAuthenticated: false });
   });
 

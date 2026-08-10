@@ -119,9 +119,13 @@ describe("Axios authentication interceptors", () => {
       message: "Unauthorized",
     };
     localStorage.setItem("auth", JSON.stringify({ token: "expired" }));
+    plainPostMock.mockRejectedValueOnce(new Error("No cookie session"));
 
     await expect(responseInterceptor(error)).rejects.toBe(error);
-    expect(plainPostMock).not.toHaveBeenCalled();
+    expect(plainPostMock).toHaveBeenCalledWith(API_ENDPOINTS.AUTH.RE_REQUEST_TOKEN, null, {
+      baseURL: "https://api.example",
+      withCredentials: true,
+    });
   });
 
   it("refreshes a 401 request, updates storage, and retries the original request", async () => {
@@ -141,6 +145,7 @@ describe("Axios authentication interceptors", () => {
     expect(plainPostMock).toHaveBeenCalledWith(API_ENDPOINTS.AUTH.RE_REQUEST_TOKEN, null, {
       baseURL: "https://api.example",
       params: { refreshToken: "refresh" },
+      withCredentials: true,
     });
     expect(originalRequest.headers.Authorization).toBe("Bearer fresh-token");
     expect(originalRequest.url).toBe("/check-session?bearerToken=fresh-token");
@@ -149,6 +154,7 @@ describe("Axios authentication interceptors", () => {
       token: "fresh-token",
       refreshToken: "fresh-refresh",
     });
+    expect(localStorage.getItem("token")).toBe("fresh-token");
   });
 
   it("queues concurrent 401 requests behind a single refresh request", async () => {

@@ -21,7 +21,7 @@ import { queryClient } from "@/lib/query-client.ts";
 import { checkSession } from "@/features/auth/auth.api";
 import { useAuthStore } from "@/store/auth-store";
 import { Metadata } from "@/features/metadata/components/metadata.tsx";
-import { canAccessPath, getStoredAuth, setStoredAuth } from "@/lib/auth";
+import { canAccessPath, clearStoredAuth, getStoredAuth, setStoredAuth } from "@/lib/auth";
 
 // ─── Root Route ─────────────────────────────────────
 const rootRoute = createRootRoute({
@@ -54,7 +54,7 @@ const layoutRoute = createRoute({
       useAuthStore.getState().login(sessionUser);
     } catch {
       // Session is no longer valid — clear auth and redirect to login
-      localStorage.removeItem("auth");
+      clearStoredAuth();
       useAuthStore.getState().logout();
     }
   },
