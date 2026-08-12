@@ -34,10 +34,12 @@ import type {
   SourceField,
   SourceStep,
   TCdcAvailabilityStatus,
+  TCdcSslField,
   TDatabaseConnectionStatus,
 } from "../cdc.types";
 import OptionsIcon from "./option-icon";
 import { ResetFormPopover } from "./reset-form-popover";
+import { SslFileUploadField } from "./ssl-file-upload-field";
 
 /**
  * Source-creation scaffold with database-specific steps.
@@ -76,6 +78,8 @@ export function DatabaseAwareSourceConnectorModal({
     stepCompletion,
     isFormComplete,
     databaseConnectionFieldsFilled,
+    uploadSslFile,
+    isUploadingSslFile,
     databaseOptions: sourceDatabaseOptions,
     hasAvailabilityConflict,
     publicationAvailabilityStatus,
@@ -271,6 +275,8 @@ export function DatabaseAwareSourceConnectorModal({
                       config={config}
                       onChange={updateConfig}
                       readOnly={Boolean(editConnectorName)}
+                      onUploadSslFile={uploadSslFile}
+                      isSslFileUploading={isUploadingSslFile}
                     />
                   ) : databaseType === "SQLSERVER" ? (
                     <SqlServerConnectionStep config={config} onChange={updateConfig} />
@@ -362,9 +368,7 @@ export function DatabaseAwareSourceConnectorModal({
                 <Button
                   className="bg-general-primary text-primary-foreground"
                   disabled={
-                    !editConnectorName &&
-                    (!stepCompletion[step - 1] ||
-                      (step === steps.length && hasAvailabilityConflict))
+                    !stepCompletion[step - 1] || (step === steps.length && hasAvailabilityConflict)
                   }
                   onClick={handleNext}
                 >
@@ -383,11 +387,18 @@ function PostgreSqlConnectionStep({
   config,
   onChange,
   readOnly = false,
+  onUploadSslFile,
+  isSslFileUploading = false,
 }: {
   config: Record<string, string>;
   onChange: (key: string, value: string) => void;
   readOnly?: boolean;
+  onUploadSslFile?: (file: File, field: TCdcSslField) => Promise<string | undefined>;
+  isSslFileUploading?: boolean;
 }) {
+  const sslMode = config["database.sslmode"] ?? "disable";
+  const sslEnabled = sslMode !== "disable";
+
   return (
     <div className="space-y-4">
       <DraftInput
@@ -428,6 +439,130 @@ function PostgreSqlConnectionStep({
         placeholder="source_db"
         tooltip="Database or service name used as the source context for CDC."
       />
+      <DraftField
+        label="Use SSL"
+        optional
+        tooltip="Enable SSL for the PostgreSQL source connection. Certificate paths are read from the Kafka Connect server."
+      >
+        <button
+          type="button"
+          role="switch"
+          aria-label="Use SSL"
+          aria-checked={sslEnabled}
+          onClick={() =>
+            onChange(
+              "database.sslmode",
+              sslEnabled ? "disable" : sslMode === "disable" ? "prefer" : sslMode
+            )
+          }
+          className={cn(
+            "flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-left transition-colors",
+            sslEnabled
+              ? "border-red-400 bg-red-50/70"
+              : "border-border bg-muted/20 hover:bg-muted/40"
+          )}
+        >
+          <span className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className={cn(
+                "relative inline-flex h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors",
+                sslEnabled ? "bg-red-500" : "bg-muted-foreground/40"
+              )}
+            >
+              <span
+                className={cn(
+                  "h-5 w-5 rounded-full bg-white shadow-sm transition-transform",
+                  sslEnabled ? "translate-x-5" : "translate-x-0"
+                )}
+              />
+            </span>
+            <span className="text-sm font-medium">
+              {sslEnabled ? "SSL enabled" : "SSL disabled"}
+            </span>
+          </span>
+          <span className="text-muted-foreground text-xs">{sslEnabled ? "On" : "Off"}</span>
+        </button>
+      </DraftField>
+      {sslEnabled && (
+        <div className="border-border/80 bg-muted/10 space-y-4 rounded-lg border border-dashed p-4">
+          <div>
+            <p className="text-foreground text-sm font-semibold">SSL Certificates</p>
+            <p className="text-muted-foreground mt-1 text-xs">
+              Each certificate or key is optional. Upload only the files required by PostgreSQL.
+            </p>
+          </div>
+          <DraftField
+            label="SSL Mode"
+            optional
+            tooltip="Controls how strictly PostgreSQL validates the SSL connection."
+          >
+            <SelectDropdown
+              value={sslMode}
+              onChange={(value) => onChange("database.sslmode", value)}
+              options={[
+                { value: "disable", label: "disable" },
+                { value: "allow", label: "allow" },
+                { value: "prefer", label: "prefer" },
+                { value: "require", label: "require" },
+                { value: "verify-ca", label: "verify-ca" },
+                { value: "verify-full", label: "verify-full" },
+              ]}
+            />
+          </DraftField>
+          <SslFileUploadField
+            field="sslRootCert"
+            label="Upload SSL Root Certificate"
+            path={config["database.sslrootcert"] ?? ""}
+            onUploadSslFile={onUploadSslFile}
+            isUploading={isSslFileUploading}
+            optional
+          />
+          <DraftInput
+            label="SSL Root Certificate"
+            optional
+            readOnly
+            value={config["database.sslrootcert"] ?? ""}
+            onChange={() => undefined}
+            placeholder="/data/ssl/db/postgresql-ssl/ca.crt"
+            tooltip="Path to the PostgreSQL CA/root certificate on the Kafka Connect server."
+          />
+          <SslFileUploadField
+            field="sslCert"
+            label="Upload SSL Client Certificate"
+            path={config["database.sslcert"] ?? ""}
+            onUploadSslFile={onUploadSslFile}
+            isUploading={isSslFileUploading}
+            optional
+          />
+          <DraftInput
+            label="SSL Client Certificate"
+            optional
+            readOnly
+            value={config["database.sslcert"] ?? ""}
+            onChange={() => undefined}
+            placeholder="/data/ssl/db/postgresql-ssl/client.crt"
+            tooltip="Path to the PostgreSQL client certificate on the Kafka Connect server."
+          />
+          <SslFileUploadField
+            field="sslKey"
+            label="Upload SSL Client Key"
+            path={config["database.sslkey"] ?? ""}
+            onUploadSslFile={onUploadSslFile}
+            isUploading={isSslFileUploading}
+            optional
+          />
+          <DraftInput
+            label="SSL Client Key"
+            optional
+            readOnly
+            value={config["database.sslkey"] ?? ""}
+            onChange={() => undefined}
+            placeholder="/data/ssl/db/postgresql-ssl/client-key.pem"
+            tooltip="Path to the PostgreSQL client private key on the Kafka Connect server."
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -18,6 +18,7 @@ import { EstablishedTable } from "./established-table";
 type Row = {
   id: number;
   name: string;
+  filename: string;
   completion: number;
   status: string;
   duration: number;
@@ -28,6 +29,12 @@ type Row = {
 
 const columns: TTableColumn<Row>[] = [
   { key: "name", label: "Name", sortable: true },
+  {
+    key: "filename",
+    label: "Filename",
+    className: "w-[220px] max-w-[220px]",
+    cellVariant: "truncatedText" as const,
+  },
   { key: "completion", label: "Completion", cellVariant: "completionBar" as const },
   { key: "status", label: "Status", cellVariant: "connectorStatus" as const },
   { key: "duration", label: "Duration", format: "duration" as const },
@@ -43,6 +50,7 @@ const columns: TTableColumn<Row>[] = [
 const row: Row = {
   id: 1,
   name: "Connector A",
+  filename: "daily-network-quality-report-2026-01-02-region-jawa.csv",
   completion: 84,
   status: "running",
   duration: 125000,
@@ -120,6 +128,19 @@ describe("EstablishedTable", () => {
     expect(props.onRefresh).toHaveBeenCalledOnce();
     expect(props.handleOpenChange).toHaveBeenCalledWith(true);
     expect(props.setCurrentPage).toHaveBeenCalledWith(2);
+  });
+
+  it("truncates long text and shows its full value in a tooltip", async () => {
+    const props = createProps();
+    render(<EstablishedTable {...props} />);
+
+    const filename = screen.getByText(row.filename);
+    expect(filename).toHaveClass("truncate", "w-[220px]");
+
+    fireEvent.focus(filename);
+
+    expect(await screen.findByRole("tooltip")).toHaveClass("bg-general-background");
+    expect(screen.getByRole("tooltip")).toHaveTextContent(row.filename);
   });
 
   it("opens table options and applies column visibility", () => {

@@ -16,6 +16,7 @@ import {
 
 import { cn } from "@/lib";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import * as Components from "@/components";
 import { TFilterOptions, TFilters, TTableColumn } from "@/shared";
 
@@ -191,6 +192,24 @@ export function EstablishedTable<D>({
       return <MoreHorizontal className="text-muted-foreground h-5 w-5" />;
     }
 
+    if (col.cellVariant === "truncatedText") {
+      const textValue =
+        typeof value === "string" && value.trim() === "" ? "-" : String(value ?? "-");
+
+      return (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="block w-[220px] max-w-[220px] truncate" tabIndex={0}>
+              {textValue}
+            </span>
+          </TooltipTrigger>
+          <TooltipContent className="bg-general-background max-w-sm break-all">
+            {textValue}
+          </TooltipContent>
+        </Tooltip>
+      );
+    }
+
     if (col.format === "date") {
       return formatDate(value as number);
     }
@@ -297,21 +316,22 @@ export function EstablishedTable<D>({
           isCollapsed ? "w-[calc(100vw-11.9rem)]" : "w-[calc(100vw-22.5rem)]"
         )}
       >
-        <Components.Table>
-          <Components.TableHeader>
-            <Components.TableRow className="hover:bg-transparent">
-              {visibleColumns?.map((col) => (
-                <Components.TableHead key={col.key as string} className={col.className}>
-                  <SortableHeader
-                    label={col.label}
-                    sortKey={col.key as string}
-                    currentSort={props?.sort as { key: string; dir: "asc" | "desc" | null }}
-                    onSort={props?.handleSort}
-                    sortable={col?.sortable}
-                  />
-                </Components.TableHead>
-              ))}
-              {/* <Components.TableHead>
+        <TooltipProvider delayDuration={150}>
+          <Components.Table>
+            <Components.TableHeader>
+              <Components.TableRow className="hover:bg-transparent">
+                {visibleColumns?.map((col) => (
+                  <Components.TableHead key={col.key as string} className={col.className}>
+                    <SortableHeader
+                      label={col.label}
+                      sortKey={col.key as string}
+                      currentSort={props?.sort as { key: string; dir: "asc" | "desc" | null }}
+                      onSort={props?.handleSort}
+                      sortable={col?.sortable}
+                    />
+                  </Components.TableHead>
+                ))}
+                {/* <Components.TableHead>
                 <SortableHeader
                   label="Completion"
                   sortKey="completion"
@@ -319,57 +339,64 @@ export function EstablishedTable<D>({
                   onSort={handleSort}
                 />
               </Components.TableHead> */}
-            </Components.TableRow>
-          </Components.TableHeader>
-          <Components.TableBody>
-            {isLoading ? (
-              <Components.TableRow>
-                <Components.TableCell
-                  colSpan={visibleColumns?.length}
-                  className="text-center"
-                  style={{ height: `${props.rowsPerPage * 48.05}px` }}
-                >
-                  <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-3 px-6 text-sm">
-                    <Loader2 className="text-general-foreground h-6 w-6 animate-spin" />
-                    <span>Loading data...</span>
-                  </div>
-                </Components.TableCell>
               </Components.TableRow>
-            ) : props?.data?.length === 0 ? (
-              <Components.TableRow>
-                <Components.TableCell colSpan={visibleColumns?.length} className="h-80 text-center">
-                  <div className="flex h-full flex-col items-center justify-center px-6">
-                    <div className="bg-muted mb-5 flex h-12 w-12 items-center justify-center rounded-lg">
-                      {hasSearchQuery ? (
-                        <SearchX className="text-general-foreground h-6 w-6" />
-                      ) : (
-                        <Folder className="text-general-foreground h-6 w-6" />
-                      )}
+            </Components.TableHeader>
+            <Components.TableBody>
+              {isLoading ? (
+                <Components.TableRow>
+                  <Components.TableCell
+                    colSpan={visibleColumns?.length}
+                    className="text-center"
+                    style={{ height: `${props.rowsPerPage * 48.05}px` }}
+                  >
+                    <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-3 px-6 text-sm">
+                      <Loader2 className="text-general-foreground h-6 w-6 animate-spin" />
+                      <span>Loading data...</span>
                     </div>
-                    <p className="text-general-foreground text-md font-semibold">
-                      {hasSearchQuery ? "We couldn't find a match" : "It's a bit empty here"}
-                    </p>
-                    <p className="text-muted-foreground max-w-s mt-2 text-sm leading-6">
-                      {hasSearchQuery
-                        ? "Your search didn't return any matches. Take a moment to review your typing or try using more general terms to see more results."
-                        : "There's currently no data associated with this workspace."}
-                    </p>
-                  </div>
-                </Components.TableCell>
-              </Components.TableRow>
-            ) : (
-              props?.data?.map((row) => (
-                <Components.TableRow key={(row as { id: number }).id}>
-                  {visibleColumns?.map((col) => (
-                    <Components.TableCell key={col.key as string} className="h-12 text-sm">
-                      {renderCellValue(row, col)}
-                    </Components.TableCell>
-                  ))}
+                  </Components.TableCell>
                 </Components.TableRow>
-              ))
-            )}
-          </Components.TableBody>
-        </Components.Table>
+              ) : props?.data?.length === 0 ? (
+                <Components.TableRow>
+                  <Components.TableCell
+                    colSpan={visibleColumns?.length}
+                    className="h-80 text-center"
+                  >
+                    <div className="flex h-full flex-col items-center justify-center px-6">
+                      <div className="bg-muted mb-5 flex h-12 w-12 items-center justify-center rounded-lg">
+                        {hasSearchQuery ? (
+                          <SearchX className="text-general-foreground h-6 w-6" />
+                        ) : (
+                          <Folder className="text-general-foreground h-6 w-6" />
+                        )}
+                      </div>
+                      <p className="text-general-foreground text-md font-semibold">
+                        {hasSearchQuery ? "We couldn't find a match" : "It's a bit empty here"}
+                      </p>
+                      <p className="text-muted-foreground max-w-s mt-2 text-sm leading-6">
+                        {hasSearchQuery
+                          ? "Your search didn't return any matches. Take a moment to review your typing or try using more general terms to see more results."
+                          : "There's currently no data associated with this workspace."}
+                      </p>
+                    </div>
+                  </Components.TableCell>
+                </Components.TableRow>
+              ) : (
+                props?.data?.map((row) => (
+                  <Components.TableRow key={(row as { id: number }).id}>
+                    {visibleColumns?.map((col) => (
+                      <Components.TableCell
+                        key={col.key as string}
+                        className={cn("h-12 text-sm", col.className)}
+                      >
+                        {renderCellValue(row, col)}
+                      </Components.TableCell>
+                    ))}
+                  </Components.TableRow>
+                ))
+              )}
+            </Components.TableBody>
+          </Components.Table>
+        </TooltipProvider>
 
         {/* ── Pagination ────────────────────────────────────── */}
         <Pagination

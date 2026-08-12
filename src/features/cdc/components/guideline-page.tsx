@@ -218,6 +218,45 @@ function QueryPanel({ query, searchQuery, copied, onCopy }: QueryPanelProps) {
   );
 }
 
+async function copyTextToClipboard(text: string) {
+  let clipboardError: unknown;
+
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.clipboard?.writeText === "function") {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+  } catch (error) {
+    // Continue with the legacy fallback when the browser blocks the modern API.
+    clipboardError = error;
+  }
+
+  if (typeof document !== "undefined" && document.body) {
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    textArea.setAttribute("readonly", "");
+    textArea.style.position = "fixed";
+    textArea.style.top = "0";
+    textArea.style.left = "-9999px";
+    textArea.style.opacity = "0";
+    document.body.appendChild(textArea);
+
+    try {
+      textArea.focus();
+      textArea.select();
+      textArea.setSelectionRange(0, text.length);
+
+      if (document.execCommand("copy")) return;
+    } finally {
+      textArea.remove();
+    }
+  }
+
+  throw clipboardError instanceof Error
+    ? clipboardError
+    : new Error("Clipboard access is not available in this browser");
+}
+
 type UserGuideDetailDialogProps = {
   category: string;
   detail: GuidelineDetail | null;
@@ -3060,10 +3099,8 @@ export default function GuidelinePage() {
   };
 
   const handleCopyQuery = async (guideId: string, query: string) => {
-    if (!navigator.clipboard) return;
-
     try {
-      await navigator.clipboard.writeText(query);
+      await copyTextToClipboard(query);
       setCopiedQueryId(guideId);
     } catch {
       setCopiedQueryId(null);

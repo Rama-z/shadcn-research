@@ -216,6 +216,7 @@ export const SOURCE_DATABASE_DEFAULTS: Partial<Record<SourceDatabaseType, Record
   {
     POSTGRESQL: {
       "database.port": "5432",
+      "database.sslmode": "disable",
       "snapshot.mode": "initial",
       "publication.name": "dbz_publication",
       "plugin.name": "pgoutput",

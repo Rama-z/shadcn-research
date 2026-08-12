@@ -5,7 +5,8 @@ export type TTableColumn<C> = {
   label: string;
   className?: string;
   render?: (row: C) => ReactNode;
-  cellVariant?: "completionBar" | "connectorLink" | "connectorStatus" | "connectorAction";
+  cellVariant?:
+    "completionBar" | "connectorLink" | "connectorStatus" | "connectorAction" | "truncatedText";
   format?: "date" | "date-utc" | "duration";
   /** Set to `false` to disable sorting on this column. Defaults to `true`. */
   sortable?: boolean;

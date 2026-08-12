@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,6 +27,8 @@ const { sourceHookMock, destinationHookMock, sourceState, destinationState } = v
     stepCompletion: [false, false, false, false],
     isFormComplete: false,
     databaseConnectionFieldsFilled: false,
+    uploadSslFile: vi.fn(),
+    isUploadingSslFile: false,
     databaseOptions: [
       { value: "POSTGRESQL", label: "PostgreSQL", icon: "PG", iconColor: "#172554" },
       { value: "MYSQL", label: "MySQL", icon: "MY", iconColor: "#172554" },
@@ -194,6 +196,7 @@ function resetSourceState() {
   sourceState.stepCompletion = [false, false, false, false];
   sourceState.isFormComplete = false;
   sourceState.databaseConnectionFieldsFilled = false;
+  sourceState.isUploadingSslFile = false;
   sourceState.hasAvailabilityConflict = false;
   sourceState.publicationAvailabilityStatus = "idle";
   sourceState.slotAvailabilityStatus = "idle";
@@ -205,6 +208,7 @@ function resetSourceState() {
     sourceState.setShowPreview,
     sourceState.setConfirmationOpen,
     sourceState.updateConfig,
+    sourceState.uploadSslFile,
     sourceState.selectDatabase,
     sourceState.reset,
     sourceState.runConnectionTest,
@@ -317,6 +321,33 @@ describe("database-aware CDC source modal", () => {
     expect(sourceState.handleCreate).toHaveBeenCalledOnce();
   });
 
+  it("keeps the source edit modal on Step 2 until the connection test succeeds", () => {
+    const onOpenChange = vi.fn();
+    sourceState.databaseType = "POSTGRESQL";
+    sourceState.step = 2;
+    sourceState.activeStep = { key: "connection", label: "Connection" };
+    sourceState.stepCompletion = [true, false, false, false];
+    const view = render(
+      <DatabaseAwareSourceConnectorModal
+        open
+        onOpenChange={onOpenChange}
+        editConnectorName="postgres-source"
+      />
+    );
+
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+
+    sourceState.stepCompletion = [true, true, false, false];
+    view.rerender(
+      <DatabaseAwareSourceConnectorModal
+        open
+        onOpenChange={onOpenChange}
+        editConnectorName="postgres-source"
+      />
+    );
+    expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
+  });
+
   it("guards closing a source form with unsaved data", () => {
     const onOpenChange = vi.fn();
     sourceState.databaseType = "POSTGRESQL";
@@ -423,6 +454,35 @@ describe("database-aware CDC source modal", () => {
     expect(screen.getByRole("combobox", { name: "Select handling mode" })).toBeInTheDocument();
   });
 
+  it("renders PostgreSQL source SSL controls and uploads certificate paths", async () => {
+    const onOpenChange = vi.fn();
+    sourceState.databaseType = "POSTGRESQL";
+    sourceState.activeStep = { key: "connection", label: "Connection" };
+    sourceState.config = {
+      "database.sslmode": "prefer",
+      "database.sslrootcert": "/data/ssl/db/postgresql-ssl/ca.crt",
+    };
+    sourceState.databaseConnectionFieldsFilled = true;
+    sourceState.uploadSslFile.mockResolvedValue("/data/ssl/db/postgresql-ssl/uploaded-client.crt");
+
+    render(<DatabaseAwareSourceConnectorModal open onOpenChange={onOpenChange} />);
+
+    expect(screen.getByRole("switch", { name: "Use SSL" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("switch", { name: "Use SSL" }));
+    expect(sourceState.updateConfig).toHaveBeenCalledWith("database.sslmode", "disable");
+
+    const sslFile = new File(["client certificate"], "client.crt", {
+      type: "application/x-x509-user-cert",
+    });
+    fireEvent.change(screen.getByLabelText("Upload SSL Client Certificate upload input"), {
+      target: { files: [sslFile] },
+    });
+
+    await waitFor(() => {
+      expect(sourceState.uploadSslFile).toHaveBeenCalledWith(sslFile, "sslCert");
+    });
+  });
+
   it("shows availability feedback for PostgreSQL publication and slot names", () => {
     const onOpenChange = vi.fn();
     sourceState.databaseType = "POSTGRESQL";
@@ -514,6 +574,33 @@ describe("database-aware CDC destination modal", () => {
     expect(destinationState.handleCreate).toHaveBeenCalledOnce();
   });
 
+  it("keeps the destination edit modal on Step 2 until the connection test succeeds", () => {
+    const onOpenChange = vi.fn();
+    destinationState.databaseType = "POSTGRESQL";
+    destinationState.step = 2;
+    destinationState.activeStep = { key: "connection", label: "Connection" };
+    destinationState.stepCompletion = [true, false, false, false];
+    const view = render(
+      <DatabaseAwareDestinationConnectorModal
+        open
+        onOpenChange={onOpenChange}
+        editConnectorName="postgres-sink"
+      />
+    );
+
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+
+    destinationState.stepCompletion = [true, true, false, false];
+    view.rerender(
+      <DatabaseAwareDestinationConnectorModal
+        open
+        onOpenChange={onOpenChange}
+        editConnectorName="postgres-sink"
+      />
+    );
+    expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
+  });
+
   it("renders independent SSL uploads for a PostgreSQL destination", () => {
     const onOpenChange = vi.fn();
     destinationState.databaseType = "POSTGRESQL";
@@ -561,6 +648,12 @@ describe("database-aware CDC destination modal", () => {
     expect(
       screen.getByPlaceholderText("/data/ssl/db/postgresql-ssl/client-key.pem")
     ).toHaveAttribute("readonly");
+    expect(
+      screen.getByLabelText("Upload SSL Root Certificate upload input").closest("label")
+    ).toHaveTextContent("(Optional)");
+    expect(
+      screen.getByPlaceholderText("/data/ssl/db/postgresql-ssl/ca.crt").closest("label")
+    ).toHaveTextContent("(Optional)");
 
     const sslFile = new File(["root certificate"], "ca.crt", {
       type: "application/x-x509-ca-cert",
@@ -656,6 +749,9 @@ describe("database-aware CDC destination modal", () => {
     expect(screen.getByPlaceholderText("/data/ssl/db/clickhouse-ssl/client.crt")).toHaveAttribute(
       "readonly"
     );
+    expect(
+      screen.getByLabelText("Upload SSL Root Certificate upload input").closest("label")
+    ).toHaveTextContent("(Optional)");
     const sslUploads = [
       {
         label: "Upload SSL Root Certificate",

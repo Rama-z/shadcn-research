@@ -652,6 +652,75 @@ describe("CDC query and mutation hooks", () => {
     });
   });
 
+  it("uses PostgreSQL source SSL keys for connection tests, uploads, and connector config", async () => {
+    const onOpenChange = vi.fn();
+    const { result } = renderHook(() =>
+      useDatabaseAwareSourceConnectorModal({ open: true, onOpenChange })
+    );
+
+    act(() => {
+      result.current.selectDatabase("POSTGRESQL");
+      result.current.updateConfig("name", "postgres-ssl-source");
+      result.current.updateConfig("tasks.max", "1");
+      result.current.updateConfig("database.hostname", "source.internal");
+      result.current.updateConfig("database.port", "5432");
+      result.current.updateConfig("database.user", "cdc");
+      result.current.updateConfig("database.password", "secret");
+      result.current.updateConfig("database.dbname", "orders");
+      result.current.updateConfig("database.sslmode", "verify-full");
+      result.current.updateConfig("database.sslcert", "/data/ssl/db/postgresql-ssl/client.crt");
+      result.current.updateConfig("database.sslkey", "/data/ssl/db/postgresql-ssl/client-key.pem");
+      result.current.updateConfig("schema.include.list", "public");
+      result.current.updateConfig("table.include.list", "public.orders");
+      result.current.updateConfig("slot.name", "orders_slot");
+    });
+
+    const sslFile = new File(["root certificate"], "ca.crt", {
+      type: "application/x-x509-ca-cert",
+    });
+    const uploadedSslPath = "/data/ssl/db/postgresql-ssl/uploaded-ca.crt";
+    uploadCdcSslFileMock.mockResolvedValueOnce(uploadedSslPath);
+    await act(async () => {
+      await expect(result.current.uploadSslFile(sslFile, "sslRootCert")).resolves.toBe(
+        uploadedSslPath
+      );
+    });
+
+    expect(uploadCdcSslFileMock).toHaveBeenCalledWith(sslFile, "POSTGRESQL");
+    expect(result.current.config["database.sslrootcert"]).toBe(uploadedSslPath);
+
+    await act(async () => {
+      await result.current.runConnectionTest();
+    });
+    expect(testCdcDatabaseConnectionMock).toHaveBeenCalledWith({
+      type: "POSTGRESQL",
+      host: "source.internal",
+      port: 5432,
+      databaseName: "orders",
+      username: "cdc",
+      password: "secret",
+      ssl: true,
+      sslMode: "verify-full",
+      sslRootCert: uploadedSslPath,
+      sslCert: "/data/ssl/db/postgresql-ssl/client.crt",
+      sslKey: "/data/ssl/db/postgresql-ssl/client-key.pem",
+    });
+    expect(result.current.isFormComplete).toBe(true);
+
+    await act(async () => {
+      await result.current.handleCreate();
+    });
+    expect(createCdcSourceConnectorMock).toHaveBeenCalledWith({
+      name: "postgres-ssl-source",
+      config: expect.objectContaining({
+        "database.sslmode": "verify-full",
+        "database.sslrootcert": uploadedSslPath,
+        "database.sslcert": "/data/ssl/db/postgresql-ssl/client.crt",
+        "database.sslkey": "/data/ssl/db/postgresql-ssl/client-key.pem",
+      }),
+    });
+  });
+
   it("blocks PostgreSQL source preview when a slot or publication is unavailable", async () => {
     vi.useFakeTimers();
     checkCdcSlotAvailabilityMock.mockResolvedValueOnce(false);
@@ -712,9 +781,93 @@ describe("CDC query and mutation hooks", () => {
     expect(hook.result.current.config.name).toBe("mysql-source");
     expect(hook.result.current.profile?.label).toBe("MySQL DB");
     expect(hook.result.current.databaseConnectionFieldsFilled).toBe(true);
+    expect(hook.result.current.databaseConnectionStatus).toBe("idle");
+    expect(hook.result.current.stepCompletion[1]).toBe(false);
     expect(hook.result.current.initialConfig).toMatchObject({
       "connector.class": "io.debezium.connector.mysql.MySqlConnector",
     });
+
+    await act(async () => {
+      await hook.result.current.runConnectionTest();
+    });
+    expect(hook.result.current.databaseConnectionStatus).toBe("connected");
+    expect(hook.result.current.stepCompletion[1]).toBe(true);
+  });
+
+  it("requires a successful database connection test before editing a destination", async () => {
+    const editConfig = {
+      name: "postgres-sink",
+      config: {
+        name: "postgres-sink",
+        "connector.class": "io.debezium.connector.jdbc.JdbcSinkConnector",
+        "tasks.max": "1",
+        "source.connector.name": "source-one",
+        topics: "source-one.public.orders",
+        "connection.url": "jdbc:postgresql://target.internal:5432/warehouse",
+        "connection.username": "sink",
+        "connection.password": "secret",
+        "table.name.format": "public.orders",
+        "insert.mode": "upsert",
+      },
+    };
+    const hook = renderHook(() =>
+      useDatabaseAwareDestinationConnectorModal({
+        open: true,
+        onOpenChange: vi.fn(),
+        editConnectorName: "postgres-sink",
+        editSourceName: "source-one",
+      })
+    );
+    connectorConfigResponse = editConfig;
+    hook.rerender();
+
+    await waitFor(() => expect(hook.result.current.databaseType).toBe("POSTGRESQL"));
+    expect(hook.result.current.connectionStatus).toBe("idle");
+    expect(hook.result.current.stepCompletion[1]).toBe(false);
+    expect(hook.result.current.isFormComplete).toBe(false);
+
+    await act(async () => {
+      await hook.result.current.runConnectionTest();
+    });
+    expect(hook.result.current.connectionStatus).toBe("connected");
+    expect(hook.result.current.stepCompletion[1]).toBe(true);
+    expect(hook.result.current.isFormComplete).toBe(true);
+  });
+
+  it("requires a successful Kafka connection test before editing a Kafka destination", async () => {
+    const editConfig = {
+      name: "mirror-sink",
+      config: {
+        name: "mirror-sink",
+        "connector.class": "org.apache.kafka.connect.mirror.MirrorSourceConnector",
+        "tasks.max": "1",
+        "source.connector.name": "source-one",
+        topics: "source-one.public.orders",
+        "target.cluster.bootstrap.servers": "broker.internal:9092",
+        "target.cluster.security.protocol": "PLAINTEXT",
+        "target.cluster.alias": "target",
+      },
+    };
+    const hook = renderHook(() =>
+      useDatabaseAwareDestinationConnectorModal({
+        open: true,
+        onOpenChange: vi.fn(),
+        editConnectorName: "mirror-sink",
+        editSourceName: "source-one",
+      })
+    );
+    connectorConfigResponse = editConfig;
+    hook.rerender();
+
+    await waitFor(() => expect(hook.result.current.isKafkaDestination).toBe(true));
+    expect(hook.result.current.kafkaConnectionStatus).toBe("idle");
+    expect(hook.result.current.stepCompletion[1]).toBe(false);
+
+    await act(async () => {
+      await hook.result.current.runKafkaConnectionTest();
+    });
+    expect(hook.result.current.kafkaConnectionStatus).toBe("connected");
+    expect(hook.result.current.stepCompletion[1]).toBe(true);
   });
 
   it("creates a database-aware PostgreSQL destination with a JDBC URL", async () => {
@@ -825,6 +978,45 @@ describe("CDC query and mutation hooks", () => {
     });
   });
 
+  it("allows PostgreSQL SSL with only the certificate paths that are needed", async () => {
+    const { result } = renderHook(() =>
+      useDatabaseAwareDestinationConnectorModal({ open: true, onOpenChange: vi.fn() })
+    );
+
+    act(() => {
+      result.current.updateConfig("source.connector.name", "source-one");
+      result.current.updateConfig("topics", "source-one.public.orders");
+      result.current.updateConfig("name", "postgres-partial-ssl");
+      result.current.updateConfig("database.host", "target.internal");
+      result.current.updateConfig("database.port", "5432");
+      result.current.updateConfig("database.name", "warehouse");
+      result.current.updateConfig("connection.username", "sink");
+      result.current.updateConfig("connection.password", "secret");
+      result.current.updateConfig("ssl", "true");
+      result.current.updateConfig("sslMode", "require");
+      result.current.updateConfig("sslRootCert", "/data/ssl/db/postgresql-ssl/ca.crt");
+      result.current.updateConfig("table.name.format", "orders");
+      result.current.updateConfig("insert.mode", "upsert");
+    });
+
+    await act(async () => {
+      await result.current.runConnectionTest();
+    });
+
+    expect(testCdcDatabaseConnectionMock).toHaveBeenCalledWith({
+      type: "POSTGRESQL",
+      host: "target.internal",
+      port: 5432,
+      databaseName: "warehouse",
+      username: "sink",
+      password: "secret",
+      ssl: true,
+      sslMode: "require",
+      sslRootCert: "/data/ssl/db/postgresql-ssl/ca.crt",
+    });
+    expect(result.current.isFormComplete).toBe(true);
+  });
+
   it("builds the ClickHouse destination payload and validates its connection fields", async () => {
     const onOpenChange = vi.fn();
     const { result } = renderHook(() =>
@@ -922,6 +1114,44 @@ describe("CDC query and mutation hooks", () => {
       }),
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("allows ClickHouse SSL with only one certificate path", async () => {
+    const { result } = renderHook(() =>
+      useDatabaseAwareDestinationConnectorModal({ open: true, onOpenChange: vi.fn() })
+    );
+
+    act(() => {
+      result.current.selectDatabase("CLICKHOUSE");
+      result.current.updateConfig("source.connector.name", "source-one");
+      result.current.updateConfig("topics", "source-one.public.orders");
+      result.current.updateConfig("name", "clickhouse-partial-ssl");
+      result.current.updateConfig("hostname", "clickhouse.internal");
+      result.current.updateConfig("port", "8123");
+      result.current.updateConfig("database", "warehouse");
+      result.current.updateConfig("username", "sink");
+      result.current.updateConfig("password", "secret");
+      result.current.updateConfig("ssl", "true");
+      result.current.updateConfig("sslRootCert", "/data/ssl/db/clickhouse-ssl/ca.crt");
+      result.current.updateConfig("clickhouse.target.table", "orders");
+    });
+
+    await act(async () => {
+      await result.current.runConnectionTest();
+    });
+
+    expect(testCdcDatabaseConnectionMock).toHaveBeenCalledWith({
+      type: "CLICKHOUSE",
+      host: "clickhouse.internal",
+      port: 8123,
+      databaseName: "warehouse",
+      username: "sink",
+      password: "secret",
+      ssl: true,
+      sslMode: "STRICT",
+      sslRootCert: "/data/ssl/db/clickhouse-ssl/ca.crt",
+    });
+    expect(result.current.isFormComplete).toBe(true);
   });
 
   it("normalizes Kafka security settings and creates a database-aware Kafka destination", async () => {

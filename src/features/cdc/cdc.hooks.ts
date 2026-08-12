@@ -751,8 +751,10 @@ export function useDatabaseAwareSourceConnectorModal({
   const [showPreview, setShowPreview] = useState(false);
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const connectionTestMutation = useCdcConnectionTestMutation();
+  const sslUploadMutation = useCdcSslUploadMutation();
   const sourceConnectorMutation = useCdcSourceConnectorMutation();
   const updateSourceConnectorMutation = useUpdateCdcSourceConnectorMutation();
+  const [isUploadingSslFile, setIsUploadingSslFile] = useState(false);
   const { data: editConfigData } = useCdcConnectorConfig(
     { name: editConnectorName ?? "", connectUrl: "" },
     open && Boolean(editConnectorName)
@@ -768,6 +770,7 @@ export function useDatabaseAwareSourceConnectorModal({
     setExistingDatabasePassword(existingPassword);
     setConfig({ ...editConfigData.config, name: editConfigData.name });
     setInitialConfig({ ...editConfigData.config, name: editConfigData.name });
+    setDatabaseConnectionStatus("idle");
     setStep(1);
   } else if (!open && loadedEditConfig) {
     setLoadedEditConfig(undefined);
@@ -841,7 +844,7 @@ export function useDatabaseAwareSourceConnectorModal({
       Boolean(editConnectorName)
     );
 
-    if (item.key === "connection" && !editConnectorName) {
+    if (item.key === "connection") {
       return isComplete && databaseConnectionStatus === "connected";
     }
 
@@ -909,6 +912,9 @@ export function useDatabaseAwareSourceConnectorModal({
     setDatabaseConnectionStatus("testing");
 
     try {
+      const sslMode = databaseType === "POSTGRESQL" ? config["database.sslmode"] : undefined;
+      const sslEnabled = Boolean(sslMode && sslMode !== "disable");
+
       await connectionTestMutation.mutateAsync({
         type: databaseType,
         host: config["database.hostname"] ?? "",
@@ -921,6 +927,21 @@ export function useDatabaseAwareSourceConnectorModal({
               : (config["database.dbname"] ?? ""),
         username: config["database.user"] ?? "",
         password: databasePassword,
+        ...(databaseType === "POSTGRESQL"
+          ? {
+              ssl: sslEnabled,
+              ...(sslEnabled
+                ? {
+                    sslMode,
+                    ...(config["database.sslrootcert"]
+                      ? { sslRootCert: config["database.sslrootcert"] }
+                      : {}),
+                    ...(config["database.sslcert"] ? { sslCert: config["database.sslcert"] } : {}),
+                    ...(config["database.sslkey"] ? { sslKey: config["database.sslkey"] } : {}),
+                  }
+                : {}),
+            }
+          : {}),
       });
       setDatabaseConnectionStatus("connected");
       toast.success("Database connection test succeeded");
@@ -930,8 +951,34 @@ export function useDatabaseAwareSourceConnectorModal({
     }
   };
 
+  const uploadSslFile = async (file: File, field: TCdcSslField) => {
+    const sourceField = {
+      sslRootCert: "database.sslrootcert",
+      sslCert: "database.sslcert",
+      sslKey: "database.sslkey",
+    }[field];
+
+    setIsUploadingSslFile(true);
+
+    try {
+      const path = await sslUploadMutation.mutateAsync({ file, target: "POSTGRESQL" });
+      setConfig((current) => ({
+        ...current,
+        [sourceField]: path,
+      }));
+      setDatabaseConnectionStatus("idle");
+      toast.success("SSL file uploaded successfully");
+      return path;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to upload SSL file");
+      return undefined;
+    } finally {
+      setIsUploadingSslFile(false);
+    }
+  };
+
   const handleNext = () => {
-    if (step === 2 && !editConnectorName && databaseConnectionStatus !== "connected") {
+    if (step === 2 && databaseConnectionStatus !== "connected") {
       toast.error("Run a successful database connection test before continuing");
       return;
     }
@@ -960,6 +1007,20 @@ export function useDatabaseAwareSourceConnectorModal({
       "connector.class": sourceConfig["connector.class"] ?? getSourceConnectorClass(databaseType),
       ...sourceConfig,
     };
+    if (databaseType === "POSTGRESQL") {
+      const sslMode = nextConfig["database.sslmode"] ?? "disable";
+      nextConfig["database.sslmode"] = sslMode;
+
+      if (sslMode === "disable") {
+        delete nextConfig["database.sslrootcert"];
+        delete nextConfig["database.sslcert"];
+        delete nextConfig["database.sslkey"];
+      } else {
+        for (const key of ["database.sslrootcert", "database.sslcert", "database.sslkey"]) {
+          if (!nextConfig[key]?.trim()) delete nextConfig[key];
+        }
+      }
+    }
     if (editConnectorName && !nextConfig["database.password"]) {
       if (existingDatabasePassword) {
         nextConfig["database.password"] = existingDatabasePassword;
@@ -1014,6 +1075,8 @@ export function useDatabaseAwareSourceConnectorModal({
     stepCompletion,
     isFormComplete,
     databaseConnectionFieldsFilled,
+    uploadSslFile,
+    isUploadingSslFile,
     databaseOptions,
     hasAvailabilityConflict,
     publicationAvailabilityStatus,
@@ -1212,7 +1275,7 @@ export function useDatabaseAwareDestinationConnectorModal({
       existingKafkaConfig
     );
 
-    if (item.key === "connection" && !editConnectorName) {
+    if (item.key === "connection") {
       const connectionTestSucceeded = isKafkaDestination
         ? kafkaConnectionStatus === "connected"
         : connectionStatus === "connected";
@@ -1308,9 +1371,9 @@ export function useDatabaseAwareDestinationConnectorModal({
               ...(config.ssl === "true"
                 ? {
                     sslMode: config.sslMode ?? (isClickHouse ? "STRICT" : "prefer"),
-                    sslRootCert: config.sslRootCert ?? "",
-                    sslCert: config.sslCert ?? "",
-                    sslKey: config.sslKey ?? "",
+                    ...(config.sslRootCert ? { sslRootCert: config.sslRootCert } : {}),
+                    ...(config.sslCert ? { sslCert: config.sslCert } : {}),
+                    ...(config.sslKey ? { sslKey: config.sslKey } : {}),
                   }
                 : {}),
             }
@@ -1452,6 +1515,9 @@ export function useDatabaseAwareDestinationConnectorModal({
         delete clickHouseConfig.sslMode;
       } else {
         clickHouseConfig.sslMode = clickHouseConfig.sslMode ?? "STRICT";
+        for (const key of ["sslRootCert", "sslCert", "sslKey"]) {
+          if (!clickHouseConfig[key]?.trim()) delete clickHouseConfig[key];
+        }
       }
       const clickHousePayload = {
         name: config.name ?? "",
@@ -1735,24 +1801,15 @@ function isDestinationStepComplete(
     );
   }
   if (stepKey === "connection") {
-    const sslFieldsRequired = databaseType === "POSTGRESQL" && config.ssl === "true";
     const keys =
       databaseType === "CLICKHOUSE"
-        ? [
-            "hostname",
-            "port",
-            "database",
-            "username",
-            "password",
-            ...(config.ssl === "true" ? ["sslRootCert", "sslCert", "sslKey"] : []),
-          ]
+        ? ["hostname", "port", "database", "username", "password"]
         : [
             "database.host",
             "database.port",
             "database.name",
             "connection.username",
             "connection.password",
-            ...(sslFieldsRequired ? ["sslRootCert", "sslCert", "sslKey"] : []),
           ];
     return hasConfiguredValues(config, keys);
   }

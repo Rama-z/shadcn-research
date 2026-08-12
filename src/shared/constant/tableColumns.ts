@@ -66,7 +66,12 @@ export const ReferenceCmZteColumns: TTableColumn<TCmZteData>[] = [
 
 export const DataQualityTimelinessColumn: TTableColumn<TTimelinessData>[] = [
   { key: "timestamp", label: "Timestamp", format: "date" },
-  { key: "filename", label: "Filename" },
+  {
+    key: "filename",
+    label: "Filename",
+    className: "w-[220px] max-w-[220px]",
+    cellVariant: "truncatedText",
+  },
   { key: "ipSource", label: "IP Address" },
   { key: "region", label: "Region" },
   { key: "vendor", label: "Vendor" },
@@ -81,7 +86,12 @@ export const DataQualityTimelinessColumn: TTableColumn<TTimelinessData>[] = [
 
 export const DataQualityValidityColumn: TTableColumn<TValidityData>[] = [
   { key: "timestamp", label: "Timestamp", format: "date" },
-  { key: "filename", label: "Filename" },
+  {
+    key: "filename",
+    label: "Filename",
+    className: "w-[220px] max-w-[220px]",
+    cellVariant: "truncatedText",
+  },
   { key: "ipSource", label: "IP Address" },
   { key: "region", label: "Region" },
   { key: "vendor", label: "Vendor" },
@@ -94,7 +104,12 @@ export const DataQualityValidityColumn: TTableColumn<TValidityData>[] = [
 
 export const DataQualityCompletenessColumn: TTableColumn<TCompletenessData>[] = [
   { key: "timestamp", label: "Timestamp", format: "date" },
-  { key: "filename", label: "Filename" },
+  {
+    key: "filename",
+    label: "Filename",
+    className: "w-[220px] max-w-[220px]",
+    cellVariant: "truncatedText",
+  },
   { key: "ipSource", label: "IP Address" },
   { key: "region", label: "Region" },
   { key: "vendor", label: "Vendor" },

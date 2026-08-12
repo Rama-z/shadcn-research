@@ -9,17 +9,7 @@ import {
 import SelectDropdown from "@/components/composite/select-dropdown";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import {
-  Check,
-  ChevronDown,
-  ChevronUp,
-  CloudUpload,
-  Eye,
-  EyeOff,
-  FileCheck2,
-  Info,
-  Loader2,
-} from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Eye, EyeOff, Info } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -37,6 +27,7 @@ import type {
 } from "../cdc.types";
 import OptionsIcon from "./option-icon";
 import { ResetFormPopover } from "./reset-form-popover";
+import { SslFileUploadField } from "./ssl-file-upload-field";
 
 /**
  * The database-aware destination modal is shared by the connector list and
@@ -47,10 +38,6 @@ function hasConfigChanges(initialConfig: Record<string, string>, config: Record<
 
   return [...keys].some((key) => (initialConfig[key] ?? "") !== (config[key] ?? ""));
 }
-
-const SSL_FILE_EXTENSIONS = [".jks", ".p12", ".pfx", ".pem", ".crt", ".cer", ".key"] as const;
-const SSL_FILE_ACCEPT = SSL_FILE_EXTENSIONS.join(",");
-const MAX_SSL_FILE_SIZE_BYTES = 1024 * 1024;
 
 export function DatabaseAwareDestinationConnectorModal({
   open,
@@ -420,9 +407,6 @@ export function DatabaseAwareDestinationConnectorModal({
                     config.database,
                     config.username,
                     config.password,
-                    ...(config.ssl === "true"
-                      ? [config.sslRootCert, config.sslCert, config.sslKey]
-                      : []),
                   ].every(Boolean)}
                   onRunTest={() => void runConnectionTest()}
                 />
@@ -466,9 +450,6 @@ export function DatabaseAwareDestinationConnectorModal({
                     config["database.name"],
                     config["connection.username"],
                     config["connection.password"],
-                    ...(databaseType === "POSTGRESQL" && config.ssl === "true"
-                      ? [config.sslRootCert, config.sslCert, config.sslKey]
-                      : []),
                   ].every(Boolean)}
                   onRunTest={() => void runConnectionTest()}
                 />
@@ -530,7 +511,7 @@ export function DatabaseAwareDestinationConnectorModal({
             </Button>
             <Button
               className="bg-general-primary text-primary-foreground"
-              disabled={!editConnectorName && !stepCompletion[step - 1]}
+              disabled={!stepCompletion[step - 1]}
               onClick={() => {
                 if (step === steps.length) setShowPreview(true);
                 else setStep((value) => value + 1);
@@ -1110,11 +1091,12 @@ function SslConnectionFields({
           <div>
             <p className="text-foreground text-sm font-semibold">SSL Certificates</p>
             <p className="text-muted-foreground mt-1 text-xs">
-              Upload a separate SSL file for each certificate and key path.
+              Each certificate or key is optional. Upload only the files required by your database.
             </p>
           </div>
           <DestinationField
             label="SSL Mode"
+            optional
             tooltip={`Controls how strictly ${databaseLabel} validates the SSL connection.`}
           >
             <SelectDropdown
@@ -1129,9 +1111,11 @@ function SslConnectionFields({
             path={config.sslRootCert ?? ""}
             onUploadSslFile={onUploadSslFile}
             isUploading={isSslFileUploading}
+            optional
           />
           <DestinationInput
             label="SSL Root Certificate"
+            optional
             readOnly
             value={config.sslRootCert ?? ""}
             onChange={() => undefined}
@@ -1144,9 +1128,11 @@ function SslConnectionFields({
             path={config.sslCert ?? ""}
             onUploadSslFile={onUploadSslFile}
             isUploading={isSslFileUploading}
+            optional
           />
           <DestinationInput
             label="SSL Client Certificate"
+            optional
             readOnly
             value={config.sslCert ?? ""}
             onChange={() => undefined}
@@ -1159,9 +1145,11 @@ function SslConnectionFields({
             path={config.sslKey ?? ""}
             onUploadSslFile={onUploadSslFile}
             isUploading={isSslFileUploading}
+            optional
           />
           <DestinationInput
             label="SSL Client Key"
+            optional
             readOnly
             value={config.sslKey ?? ""}
             onChange={() => undefined}
@@ -1171,147 +1159,6 @@ function SslConnectionFields({
         </div>
       )}
     </>
-  );
-}
-
-function SslFileUploadField({
-  field,
-  label,
-  path,
-  onUploadSslFile,
-  isUploading = false,
-}: {
-  field: TCdcSslField;
-  label: string;
-  path: string;
-  onUploadSslFile?: (file: File, field: TCdcSslField) => Promise<string | undefined>;
-  isUploading?: boolean;
-}) {
-  const sslFileInputRef = useRef<HTMLInputElement>(null);
-  const [isDraggingSslFile, setIsDraggingSslFile] = useState(false);
-  const [uploadedSslFileName, setUploadedSslFileName] = useState("");
-  const [sslUploadError, setSslUploadError] = useState("");
-  const hasConfiguredSslPath = Boolean(path.trim());
-
-  const handleSslFile = async (file: File) => {
-    const validationError = getSslFileValidationError(file);
-    if (validationError) {
-      setSslUploadError(validationError);
-      setUploadedSslFileName("");
-      return;
-    }
-
-    if (!onUploadSslFile) {
-      setSslUploadError("SSL file upload is unavailable");
-      return;
-    }
-
-    setSslUploadError("");
-    const uploadedPath = await onUploadSslFile(file, field);
-    if (uploadedPath) {
-      setUploadedSslFileName(file.name);
-    } else {
-      setSslUploadError("Unable to upload SSL file. Please try again.");
-    }
-  };
-
-  const handleSslFileInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (file) void handleSslFile(file);
-  };
-
-  const handleSslFileDrop = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setIsDraggingSslFile(false);
-    if (!isUploading) {
-      const file = event.dataTransfer.files[0];
-      if (file) void handleSslFile(file);
-    }
-  };
-
-  const handleSslFileKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if ((event.key === "Enter" || event.key === " ") && !isUploading) {
-      event.preventDefault();
-      sslFileInputRef.current?.click();
-    }
-  };
-
-  return (
-    <DestinationField
-      label={label}
-      required
-      tooltip="Upload a certificate, key, or keystore file to the server used by Kafka Connect."
-    >
-      <div
-        role="button"
-        tabIndex={isUploading ? -1 : 0}
-        aria-label={label}
-        aria-disabled={isUploading}
-        onClick={() => {
-          if (!isUploading) sslFileInputRef.current?.click();
-        }}
-        onKeyDown={handleSslFileKeyDown}
-        onDragOver={(event) => {
-          event.preventDefault();
-          if (!isUploading) setIsDraggingSslFile(true);
-        }}
-        onDragLeave={() => setIsDraggingSslFile(false)}
-        onDrop={handleSslFileDrop}
-        className={cn(
-          "border-border/80 flex min-h-40 flex-col items-center justify-center rounded-lg border-2 border-dashed px-5 py-6 text-center transition-colors",
-          isDraggingSslFile
-            ? "border-red-400 bg-red-50/70"
-            : "bg-background hover:border-red-300 hover:bg-red-50/30",
-          isUploading && "cursor-wait opacity-70"
-        )}
-      >
-        <input
-          ref={sslFileInputRef}
-          type="file"
-          className="sr-only"
-          aria-label={`${label} upload input`}
-          accept={SSL_FILE_ACCEPT}
-          disabled={isUploading}
-          onChange={handleSslFileInputChange}
-        />
-        <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-950 text-white shadow-sm">
-          {isUploading ? (
-            <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
-          ) : uploadedSslFileName || hasConfiguredSslPath ? (
-            <FileCheck2 className="h-6 w-6" aria-hidden="true" />
-          ) : (
-            <CloudUpload className="h-6 w-6" aria-hidden="true" />
-          )}
-        </span>
-        <p className="text-foreground text-sm font-semibold">
-          {isUploading
-            ? "Uploading SSL file..."
-            : uploadedSslFileName ||
-              (hasConfiguredSslPath ? "SSL path configured" : "Choose a file or drag and drop")}
-        </p>
-        <p className="text-muted-foreground mt-1 text-xs">
-          {uploadedSslFileName
-            ? "The uploaded server path is applied to the field below."
-            : "Max. size up to 1MB"}
-        </p>
-        <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-          {SSL_FILE_EXTENSIONS.map((extension) => (
-            <span
-              key={extension}
-              className="bg-muted text-muted-foreground rounded-full px-2.5 py-1 text-[11px] font-medium"
-            >
-              {extension.slice(1)}
-            </span>
-          ))}
-        </div>
-      </div>
-      {sslUploadError && (
-        <p className="text-destructive text-xs font-medium" role="alert">
-          {sslUploadError}
-        </p>
-      )}
-    </DestinationField>
   );
 }
 
@@ -1869,19 +1716,6 @@ function DestinationInput({
       </div>
     </DestinationField>
   );
-}
-
-function getSslFileValidationError(file: File) {
-  if (file.size > MAX_SSL_FILE_SIZE_BYTES) {
-    return "SSL file must be 1MB or smaller.";
-  }
-
-  const fileName = file.name.toLowerCase();
-  if (!SSL_FILE_EXTENSIONS.some((extension) => fileName.endsWith(extension))) {
-    return `Unsupported SSL file format. Use ${SSL_FILE_EXTENSIONS.join(", ")}.`;
-  }
-
-  return "";
 }
 
 function DestinationField({
