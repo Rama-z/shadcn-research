@@ -882,6 +882,22 @@ function PostgreSqlSnapshotStep({
             ]}
           />
         </DraftField>
+        <DraftField
+          label="Publication Autocreate Mode"
+          optional
+          tooltip="Controls whether Debezium automatically creates the PostgreSQL publication for all tables, filtered tables, or not at all."
+        >
+          <SelectDropdown
+            value={config["publication.autocreate.mode"] ?? "filtered"}
+            onChange={(value) => onChange("publication.autocreate.mode", value)}
+            placeholder="Select publication autocreate mode"
+            options={[
+              { value: "all_tables", label: "all_tables" },
+              { value: "filtered", label: "filtered" },
+              { value: "disabled", label: "disabled" },
+            ]}
+          />
+        </DraftField>
       </ExtraFieldsSection>
     </div>
   );
@@ -1154,6 +1170,7 @@ function SourceDraftPreview({
     ["Table Include List", config["table.include.list"]],
     ["Snapshot Mode", config["snapshot.mode"]],
     ["Publication Name", config["publication.name"]],
+    ["Publication Autocreate Mode", config["publication.autocreate.mode"]],
   ] as const;
 
   return (

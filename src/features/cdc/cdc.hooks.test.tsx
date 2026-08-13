@@ -610,6 +610,7 @@ describe("CDC query and mutation hooks", () => {
       config: expect.objectContaining({
         "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
         "database.port": "5432",
+        "publication.autocreate.mode": "filtered",
         "table.include.list": "public.orders",
       }),
     });
@@ -1164,7 +1165,28 @@ describe("CDC query and mutation hooks", () => {
     act(() => result.current.updateConfig("target.cluster.security.protocol", "SASL_SSL"));
     expect(result.current.config["target.cluster.sasl.mechanism"]).toBe("PLAIN");
     expect(result.current.config["target.cluster.ssl.truststore.type"]).toBe("JKS");
-    expect(result.current.config["ui.use_mtls"]).toBe("false");
+    expect(result.current.config["ui.use_mtls"]).toBe("true");
+
+    const truststoreFile = new File(["truststore"], "kafka.truststore.jks", {
+      type: "application/octet-stream",
+    });
+    const uploadedTruststorePath = "/data/ssl/kafka-target/kafka.truststore.jks";
+    uploadCdcSslFileMock.mockResolvedValueOnce(uploadedTruststorePath);
+    await act(async () => {
+      await expect(
+        result.current.uploadSslFile(
+          truststoreFile,
+          "sslRootCert",
+          "KAFKA_TARGET",
+          "target.cluster.ssl.truststore.location"
+        )
+      ).resolves.toBe(uploadedTruststorePath);
+    });
+    expect(uploadCdcSslFileMock).toHaveBeenCalledWith(truststoreFile, "KAFKA_TARGET");
+    expect(result.current.config["target.cluster.ssl.truststore.location"]).toBe(
+      uploadedTruststorePath
+    );
+    expect(result.current.config.sslRootCert).toBeUndefined();
 
     act(() => result.current.updateConfig("target.cluster.security.protocol", "PLAINTEXT"));
     expect(result.current.config["target.cluster.sasl.mechanism"]).toBeUndefined();

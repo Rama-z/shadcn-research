@@ -39,6 +39,12 @@ function hasConfigChanges(initialConfig: Record<string, string>, config: Record<
   return [...keys].some((key) => (initialConfig[key] ?? "") !== (config[key] ?? ""));
 }
 
+function getKafkaSslConfigField(field: TCdcSslField) {
+  return field === "sslRootCert"
+    ? "target.cluster.ssl.truststore.location"
+    : "target.cluster.ssl.keystore.location";
+}
+
 export function DatabaseAwareDestinationConnectorModal({
   open,
   onOpenChange,
@@ -109,6 +115,8 @@ export function DatabaseAwareDestinationConnectorModal({
       databaseType === "ORACLEDB" ||
       databaseType === "CLICKHOUSE");
   const isKafkaEditMode = Boolean(editConnectorName) && isKafkaDestination;
+  const uploadKafkaSslFile = (file: File, field: TCdcSslField) =>
+    uploadSslFile(file, field, "KAFKA_TARGET", getKafkaSslConfigField(field));
 
   const hasUnsavedChanges = hasConfigChanges(initialConfig, config);
   const handleOpenChange = (nextOpen: boolean) => {
@@ -390,6 +398,8 @@ export function DatabaseAwareDestinationConnectorModal({
               connectionStatus={kafkaConnectionStatus}
               canRunTest={isKafkaConnectionComplete}
               onRunTest={() => void runKafkaConnectionTest()}
+              onUploadSslFile={uploadKafkaSslFile}
+              isSslFileUploading={isUploadingSslFile}
             />
           )}
           {isKafkaDestination && activeStep?.key === "write" && (
@@ -618,6 +628,8 @@ function KafkaTargetDestinationStep({
   connectionStatus,
   canRunTest,
   onRunTest,
+  onUploadSslFile,
+  isSslFileUploading,
 }: {
   config: Record<string, string>;
   onChange: (key: string, value: string) => void;
@@ -625,6 +637,8 @@ function KafkaTargetDestinationStep({
   connectionStatus: "idle" | "testing" | "connected" | "failed";
   canRunTest: boolean;
   onRunTest: () => void;
+  onUploadSslFile: (file: File, field: TCdcSslField) => Promise<string | undefined>;
+  isSslFileUploading: boolean;
 }) {
   return (
     <div className="space-y-4">
@@ -657,7 +671,13 @@ function KafkaTargetDestinationStep({
         placeholder="1"
         tooltip="Number of parallel tasks used by the Kafka destination connector."
       />
-      <KafkaSecurityCertificateFields config={config} onChange={onChange} isEditMode={isEditMode} />
+      <KafkaSecurityCertificateFields
+        config={config}
+        onChange={onChange}
+        isEditMode={isEditMode}
+        onUploadSslFile={onUploadSslFile}
+        isSslFileUploading={isSslFileUploading}
+      />
     </div>
   );
 }
@@ -666,10 +686,14 @@ function KafkaSecurityCertificateFields({
   config,
   onChange,
   isEditMode,
+  onUploadSslFile,
+  isSslFileUploading,
 }: {
   config: Record<string, string>;
   onChange: (key: string, value: string) => void;
   isEditMode: boolean;
+  onUploadSslFile: (file: File, field: TCdcSslField) => Promise<string | undefined>;
+  isSslFileUploading: boolean;
 }) {
   const securityProtocol = config["target.cluster.security.protocol"] ?? "PLAINTEXT";
   const usesSasl = securityProtocol === "SASL_PLAINTEXT" || securityProtocol === "SASL_SSL";
@@ -742,12 +766,22 @@ function KafkaSecurityCertificateFields({
 
       {usesSsl && (
         <>
+          <SslFileUploadField
+            field="sslRootCert"
+            label="Upload SSL Truststore"
+            path={config["target.cluster.ssl.truststore.location"] ?? ""}
+            onUploadSslFile={onUploadSslFile}
+            isUploading={isSslFileUploading}
+            optional
+            tooltip="Upload the target Kafka truststore file to the Kafka Connect server."
+          />
           <DestinationInput
             label="Target SSL Truststore Location"
             optional
             value={config["target.cluster.ssl.truststore.location"] ?? ""}
             onChange={(value) => onChange("target.cluster.ssl.truststore.location", value)}
             placeholder="/etc/kafka/secrets/kafka.client.truststore.jks"
+            readOnly
             tooltip="Path to the truststore file reachable by Kafka Connect."
           />
           <DestinationInput
@@ -779,7 +813,7 @@ function KafkaSecurityCertificateFields({
             tooltip="Enable this when the target Kafka cluster requires Kafka Connect to present a client certificate."
           >
             <SelectDropdown
-              value={config["ui.use_mtls"] ?? "false"}
+              value={config["ui.use_mtls"] ?? "true"}
               onChange={(value) => onChange("ui.use_mtls", value)}
               options={[
                 { value: "false", label: "False" },
@@ -790,11 +824,20 @@ function KafkaSecurityCertificateFields({
 
           {usesMtls && (
             <>
+              <SslFileUploadField
+                field="sslCert"
+                label="Upload SSL Client Keystore"
+                path={config["target.cluster.ssl.keystore.location"] ?? ""}
+                onUploadSslFile={onUploadSslFile}
+                isUploading={isSslFileUploading}
+                tooltip="Upload the target Kafka client keystore file to the Kafka Connect server."
+              />
               <DestinationInput
                 label="Target SSL Keystore Location"
                 value={config["target.cluster.ssl.keystore.location"] ?? ""}
                 onChange={(value) => onChange("target.cluster.ssl.keystore.location", value)}
                 placeholder="/etc/kafka/secrets/kafka.client.keystore.jks"
+                readOnly
                 tooltip="Path to the client keystore file reachable by Kafka Connect."
               />
               <DestinationField

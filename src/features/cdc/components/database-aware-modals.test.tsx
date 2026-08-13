@@ -438,6 +438,16 @@ describe("database-aware CDC source modal", () => {
     expect(sourceState.updateConfig).toHaveBeenCalledWith("snapshot.mode", "initial");
     fireEvent.click(screen.getByRole("button", { name: "Additional fields" }));
     expect(screen.getByRole("combobox", { name: "Select plugin" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("combobox", { name: "Select publication autocreate mode" })
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "Select publication autocreate mode" }), {
+      target: { value: "disabled" },
+    });
+    expect(sourceState.updateConfig).toHaveBeenCalledWith(
+      "publication.autocreate.mode",
+      "disabled"
+    );
 
     sourceState.databaseType = "MYSQL";
     view.rerender(<DatabaseAwareSourceConnectorModal open onOpenChange={onOpenChange} />);
@@ -855,6 +865,64 @@ describe("database-aware CDC destination modal", () => {
     view.rerender(<DatabaseAwareDestinationConnectorModal open onOpenChange={onOpenChange} />);
     expect(screen.getByPlaceholderText("1521")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("XEPDB1")).toBeInTheDocument();
+  });
+
+  it("uploads Kafka truststore and client keystore files", async () => {
+    const onOpenChange = vi.fn();
+    destinationState.isKafkaDestination = true;
+    destinationState.activeStep = { key: "connection", label: "Connection" };
+    destinationState.config = {
+      "destination.type": "kafka",
+      "target.cluster.security.protocol": "SASL_SSL",
+      "ui.use_mtls": "true",
+      "target.cluster.ssl.truststore.type": "JKS",
+      "target.cluster.ssl.keystore.type": "JKS",
+    };
+
+    render(<DatabaseAwareDestinationConnectorModal open onOpenChange={onOpenChange} />);
+
+    expect(
+      screen.getByPlaceholderText("/etc/kafka/secrets/kafka.client.truststore.jks")
+    ).toHaveAttribute("readonly");
+    expect(
+      screen.getByPlaceholderText("/etc/kafka/secrets/kafka.client.keystore.jks")
+    ).toHaveAttribute("readonly");
+
+    const truststoreFile = new File(["truststore"], "kafka.truststore.jks", {
+      type: "application/octet-stream",
+    });
+    destinationState.uploadSslFile.mockResolvedValueOnce(
+      "/data/ssl/kafka-target/kafka.truststore.jks"
+    );
+    fireEvent.change(screen.getByLabelText("Upload SSL Truststore upload input"), {
+      target: { files: [truststoreFile] },
+    });
+    await waitFor(() => {
+      expect(destinationState.uploadSslFile).toHaveBeenCalledWith(
+        truststoreFile,
+        "sslRootCert",
+        "KAFKA_TARGET",
+        "target.cluster.ssl.truststore.location"
+      );
+    });
+
+    const keystoreFile = new File(["keystore"], "kafka.keystore.jks", {
+      type: "application/octet-stream",
+    });
+    destinationState.uploadSslFile.mockResolvedValueOnce(
+      "/data/ssl/kafka-target/kafka.keystore.jks"
+    );
+    fireEvent.change(screen.getByLabelText("Upload SSL Client Keystore upload input"), {
+      target: { files: [keystoreFile] },
+    });
+    await waitFor(() => {
+      expect(destinationState.uploadSslFile).toHaveBeenCalledWith(
+        keystoreFile,
+        "sslCert",
+        "KAFKA_TARGET",
+        "target.cluster.ssl.keystore.location"
+      );
+    });
   });
 
   it("clears a destination form when closing with unsaved data", () => {

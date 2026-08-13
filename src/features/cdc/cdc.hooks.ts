@@ -768,8 +768,15 @@ export function useDatabaseAwareSourceConnectorModal({
     setLoadedEditConfig(editConfigData);
     setDatabaseType(type);
     setExistingDatabasePassword(existingPassword);
-    setConfig({ ...editConfigData.config, name: editConfigData.name });
-    setInitialConfig({ ...editConfigData.config, name: editConfigData.name });
+    const editSourceConfig: Record<string, string> = {
+      ...editConfigData.config,
+      name: editConfigData.name,
+    };
+    if (type === "POSTGRESQL" && !editSourceConfig["publication.autocreate.mode"]) {
+      editSourceConfig["publication.autocreate.mode"] = "filtered";
+    }
+    setConfig(editSourceConfig);
+    setInitialConfig(editSourceConfig);
     setDatabaseConnectionStatus("idle");
     setStep(1);
   } else if (!open && loadedEditConfig) {
@@ -1007,6 +1014,10 @@ export function useDatabaseAwareSourceConnectorModal({
       "connector.class": sourceConfig["connector.class"] ?? getSourceConnectorClass(databaseType),
       ...sourceConfig,
     };
+    if (databaseType === "POSTGRESQL") {
+      nextConfig["publication.autocreate.mode"] =
+        nextConfig["publication.autocreate.mode"] ?? "filtered";
+    }
     if (databaseType === "POSTGRESQL") {
       const sslMode = nextConfig["database.sslmode"] ?? "disable";
       nextConfig["database.sslmode"] = sslMode;
@@ -1390,7 +1401,8 @@ export function useDatabaseAwareDestinationConnectorModal({
   const uploadSslFile = async (
     file: File,
     field: TCdcSslField,
-    target: TCdcSslUploadTarget = "CLICKHOUSE"
+    target: TCdcSslUploadTarget = "CLICKHOUSE",
+    configField: string = field
   ) => {
     setIsUploadingSslFile(true);
 
@@ -1398,9 +1410,10 @@ export function useDatabaseAwareDestinationConnectorModal({
       const path = await sslUploadMutation.mutateAsync({ file, target });
       setConfig((current) => ({
         ...current,
-        [field]: path,
+        [configField]: path,
       }));
-      setConnectionStatus("idle");
+      if (target === "KAFKA_TARGET") setKafkaConnectionStatus("idle");
+      else setConnectionStatus("idle");
       toast.success("SSL file uploaded successfully");
       return path;
     } catch (error) {
@@ -1977,7 +1990,7 @@ function normalizeKafkaSecurityConfiguration(
   if (usesSsl) {
     if (applyDefaults) {
       normalizedConfig["target.cluster.ssl.truststore.type"] ??= "JKS";
-      normalizedConfig["ui.use_mtls"] ??= "false";
+      normalizedConfig["ui.use_mtls"] ??= "true";
       normalizedConfig["target.cluster.ssl.endpoint.identification.algorithm"] ??= "https";
       if (normalizedConfig["ui.use_mtls"] === "true") {
         normalizedConfig["target.cluster.ssl.keystore.type"] ??= "JKS";

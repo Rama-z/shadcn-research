@@ -219,6 +219,7 @@ export const SOURCE_DATABASE_DEFAULTS: Partial<Record<SourceDatabaseType, Record
       "database.sslmode": "disable",
       "snapshot.mode": "initial",
       "publication.name": "dbz_publication",
+      "publication.autocreate.mode": "filtered",
       "plugin.name": "pgoutput",
       "tombstones.on.delete": "false",
     },
@@ -423,6 +424,7 @@ export const KAFKA_DESTINATION_DEFAULTS: Record<string, string> = {
   "key.converter": "org.apache.kafka.connect.json.JsonConverter",
   "value.converter": "org.apache.kafka.connect.json.JsonConverter",
   "target.cluster.security.protocol": "PLAINTEXT",
+  "ui.use_mtls": "true",
 };
 
 export const DESTINATION_STEPPER_TOOLTIPS: Partial<Record<DestinationStepKey, string>> = {

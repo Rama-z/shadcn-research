@@ -92,6 +92,7 @@ describe("CDC constants", () => {
     expect(KAFKA_DESTINATION_DEFAULTS).toMatchObject({
       "destination.type": "kafka",
       "connector.class": "org.apache.kafka.connect.mirror.MirrorSourceConnector",
+      "ui.use_mtls": "true",
     });
     expect(CLICKHOUSE_DESTINATION_DEFAULTS).toMatchObject({
       "destination.type": "database",
