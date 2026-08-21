@@ -51,6 +51,7 @@ import {
   cdcConnectorsQueryOptions,
   cdcKeys,
 } from "./cdc.query";
+import { isKafkaBootstrapServersValid } from "./cdc.utils";
 import type {
   AddDestinationConnectorModalProps,
   DatabaseAwareDestinationModalProps,
@@ -1733,18 +1734,6 @@ function hasConfiguredValues(config: Record<string, string>, keys: string[]) {
   return keys.every((key) => Boolean(config[key]?.trim()));
 }
 
-function isKafkaBootstrapServersValid(value?: string) {
-  if (!value?.trim()) return false;
-
-  return value.split(",").every((broker) => {
-    const match = broker.trim().match(/^(\[[^\]]+\]|[^,\s:]+):(\d+)$/);
-    if (!match) return false;
-
-    const port = Number(match[2]);
-    return port >= 1 && port <= 65_535;
-  });
-}
-
 function isSourceStepComplete(
   stepKey: SourceStepKey,
   databaseType: SourceDatabaseType | "",
@@ -1992,7 +1981,7 @@ function normalizeKafkaSecurityConfiguration(
   if (usesSsl) {
     if (applyDefaults) {
       normalizedConfig["target.cluster.ssl.truststore.type"] ??= "JKS";
-      normalizedConfig["ui.use_mtls"] ??= "true";
+      normalizedConfig["ui.use_mtls"] ||= KAFKA_DESTINATION_DEFAULTS["ui.use_mtls"] ?? "true";
       normalizedConfig["target.cluster.ssl.endpoint.identification.algorithm"] ??= "https";
       if (normalizedConfig["ui.use_mtls"] === "true") {
         normalizedConfig["target.cluster.ssl.keystore.type"] ??= "JKS";

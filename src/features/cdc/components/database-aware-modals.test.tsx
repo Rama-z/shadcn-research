@@ -971,6 +971,129 @@ describe("database-aware CDC destination modal", () => {
     });
   });
 
+  it("toggles Kafka SSL to plaintext and restores the previous SSL mode", () => {
+    const onOpenChange = vi.fn();
+    destinationState.isKafkaDestination = true;
+    destinationState.activeStep = { key: "connection", label: "Connection" };
+    destinationState.config = {
+      "destination.type": "kafka",
+      "target.cluster.security.protocol": "SASL_SSL",
+    };
+
+    const view = render(
+      <DatabaseAwareDestinationConnectorModal open onOpenChange={onOpenChange} />
+    );
+
+    const sslToggle = screen.getByRole("switch", { name: "Use SSL" });
+    expect(sslToggle).toHaveAttribute("aria-checked", "true");
+
+    const enabledSecurityModeSelect = screen.getAllByRole("combobox")[0];
+    fireEvent.click(enabledSecurityModeSelect);
+    expect(screen.getByRole("option", { name: "PLAINTEXT" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "SSL" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "SASL_PLAINTEXT" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "SASL_SSL" })).toBeInTheDocument();
+    fireEvent.click(enabledSecurityModeSelect);
+
+    fireEvent.click(sslToggle);
+    expect(destinationState.updateConfig).toHaveBeenLastCalledWith(
+      "target.cluster.security.protocol",
+      "PLAINTEXT"
+    );
+
+    destinationState.config = {
+      "destination.type": "kafka",
+      "target.cluster.security.protocol": "PLAINTEXT",
+    };
+    view.rerender(<DatabaseAwareDestinationConnectorModal open onOpenChange={onOpenChange} />);
+
+    const securityModeSelect = screen.getAllByRole("combobox")[0];
+    fireEvent.click(securityModeSelect);
+    expect(screen.getByRole("option", { name: "PLAINTEXT" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "SSL" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "SASL_PLAINTEXT" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "SASL_SSL" })).not.toBeInTheDocument();
+
+    expect(screen.getByRole("switch", { name: "Use SSL" })).toHaveAttribute(
+      "aria-checked",
+      "false"
+    );
+    fireEvent.click(screen.getByRole("switch", { name: "Use SSL" }));
+    expect(destinationState.updateConfig).toHaveBeenLastCalledWith(
+      "target.cluster.security.protocol",
+      "SASL_SSL"
+    );
+  });
+
+  it("defaults Kafka mTLS to true when SSL is enabled without a saved value", () => {
+    const onOpenChange = vi.fn();
+    destinationState.isKafkaDestination = true;
+    destinationState.activeStep = { key: "connection", label: "Connection" };
+    destinationState.config = {
+      "destination.type": "kafka",
+      "target.cluster.security.protocol": "SASL_SSL",
+    };
+
+    render(<DatabaseAwareDestinationConnectorModal open onOpenChange={onOpenChange} />);
+
+    expect(screen.getByText("True")).toBeInTheDocument();
+    expect(screen.getByLabelText("Upload SSL Client Keystore upload input")).toBeInTheDocument();
+  });
+
+  it("keeps SASL_PLAINTEXT distinct from PLAINTEXT", () => {
+    const onOpenChange = vi.fn();
+    destinationState.isKafkaDestination = true;
+    destinationState.activeStep = { key: "connection", label: "Connection" };
+    destinationState.config = {
+      "destination.type": "kafka",
+      "target.cluster.security.protocol": "SASL_SSL",
+    };
+
+    const view = render(
+      <DatabaseAwareDestinationConnectorModal open onOpenChange={onOpenChange} />
+    );
+    const securityModeSelect = screen.getAllByRole("combobox")[0];
+
+    fireEvent.change(securityModeSelect, { target: { value: "SASL_PLAINTEXT" } });
+    expect(destinationState.updateConfig).toHaveBeenLastCalledWith(
+      "target.cluster.security.protocol",
+      "SASL_PLAINTEXT"
+    );
+
+    destinationState.config = {
+      "destination.type": "kafka",
+      "target.cluster.security.protocol": "SASL_PLAINTEXT",
+    };
+    view.rerender(<DatabaseAwareDestinationConnectorModal open onOpenChange={onOpenChange} />);
+    expect(screen.getByText("SASL_PLAINTEXT")).toBeInTheDocument();
+  });
+
+  it("explains the required Kafka bootstrap server format when it is invalid", () => {
+    const onOpenChange = vi.fn();
+    destinationState.isKafkaDestination = true;
+    destinationState.activeStep = { key: "connection", label: "Connection" };
+    destinationState.config = {
+      "destination.type": "kafka",
+      "target.cluster.bootstrap.servers": "kafka1",
+    };
+
+    const view = render(
+      <DatabaseAwareDestinationConnectorModal open onOpenChange={onOpenChange} />
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Use host:port format and separate multiple brokers with commas"
+    );
+
+    destinationState.config = {
+      "destination.type": "kafka",
+      "target.cluster.bootstrap.servers": "kafka1:9092,kafka2:9092",
+    };
+    view.rerender(<DatabaseAwareDestinationConnectorModal open onOpenChange={onOpenChange} />);
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("clears a destination form when closing with unsaved data", () => {
     const onOpenChange = vi.fn();
     destinationState.config = { "destination.type": "database", name: "draft-sink" };
