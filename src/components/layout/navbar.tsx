@@ -13,6 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuthStore } from "@/store/auth-store";
 import { useThemeStore } from "@/store/theme-store";
 import { useLogoutMutation } from "@/features/auth/auth.hooks";
+import { findMetadataSelection } from "@/features/metadata/components/metadata-data";
 import { getStoredAuth } from "@/lib/auth";
 
 // ─── Route → Breadcrumb map ────────────────────────
@@ -41,7 +42,13 @@ const routeBreadcrumbs: Record<string, BreadcrumbEntry> = {
 
 function Breadcrumb() {
   const location = useRouterState({ select: (s) => s.location });
-  const entry = routeBreadcrumbs[location.pathname] ?? { page: "Page" };
+  const metadataDetailId = location.pathname.match(/^\/metadata\/([^/]+)$/)?.[1];
+  const metadataSelection = metadataDetailId
+    ? findMetadataSelection(decodeURIComponent(metadataDetailId))
+    : undefined;
+  const entry = metadataSelection
+    ? { category: ["Data Management", "Metadata"], page: metadataSelection.row.metric }
+    : (routeBreadcrumbs[location.pathname] ?? { page: "Page" });
   const categories = Array.isArray(entry.category)
     ? entry.category
     : entry.category

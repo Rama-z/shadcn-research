@@ -1,4 +1,10 @@
-import { createRouter, createRoute, createRootRoute, Outlet, redirect } from "@tanstack/react-router";
+import {
+  createRouter,
+  createRoute,
+  createRootRoute,
+  Outlet,
+  redirect,
+} from "@tanstack/react-router";
 
 import DashboardPage from "@/features/dashboard/components/dashboard-page";
 import CDCConnectorPage from "@/features/cdc/components/cdc-connector-page";
@@ -21,6 +27,7 @@ import { queryClient } from "@/lib/query-client.ts";
 import { checkSession } from "@/features/auth/auth.api";
 import { useAuthStore } from "@/store/auth-store";
 import { Metadata } from "@/features/metadata/components/metadata.tsx";
+import { MetadataDetailPage } from "@/features/metadata/components/metadata-detail-page.tsx";
 import { canAccessPath, clearStoredAuth, getStoredAuth, setStoredAuth } from "@/lib/auth";
 
 // ─── Root Route ─────────────────────────────────────
@@ -97,6 +104,13 @@ const metadataRoute = createRoute({
   path: "/metadata",
   beforeLoad: () => guardRouteAccess("/metadata"),
   component: Metadata,
+});
+
+const metadataDetailRoute = createRoute({
+  getParentRoute: () => layoutRoute,
+  path: "/metadata/$metadataId",
+  beforeLoad: () => guardRouteAccess("/metadata"),
+  component: MetadataDetailPage,
 });
 
 // ─── Reference Route ────────────────────────────────
@@ -191,6 +205,7 @@ const routeTree = rootRoute.addChildren([
     dashboardRoute,
     dataQualityRoute,
     metadataRoute,
+    metadataDetailRoute,
     referenceRoute,
     activityLogRoute,
     featureManagementRoute,

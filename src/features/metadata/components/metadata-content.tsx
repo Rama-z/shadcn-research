@@ -1,3 +1,6 @@
+import { ArrowUpDown, ChevronLeft, ChevronRight, Folder, Search } from "lucide-react";
+import { useMemo, useState, type KeyboardEvent } from "react";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -15,258 +18,373 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ArrowUpDown, ListFilter, MoreHorizontal, Search } from "lucide-react";
-import React, { useState } from "react";
-import { MetadataFilterSheet, type MetadataFilters } from "./metadata-filter-sheet";
-import { EMPTY_METADATA_FILTERS } from "@/shared/constant/filterContent";
+import { cn } from "@/lib/utils";
+import { METADATA_GROUPS, type MetadataGroup, type MetadataRow } from "./metadata-data";
 
-type SortDir = "asc" | "desc" | null;
+const DEFAULT_PAGE_SIZE = 15;
+const PAGE_SIZE_OPTIONS = [10, 15, 20];
 
-interface DataQualityRow {
-  id: number;
-  date: string;
-  ipAddress: string;
-  region: string;
-  vendor: string;
-  neType: string;
-  technology: string;
-  rules: string;
-  totalFiles: number;
-  category: string;
-  completion: number;
-} // ─── Completion bar sub-component ───────────────────
-function CompletionBar({ value }: { value: number }) {
+function MetadataPagination({
+  groupName,
+  page,
+  pageCount,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+}: {
+  groupName: string;
+  page: number;
+  pageCount: number;
+  pageSize: number;
+  onPageChange: (nextPage: number) => void;
+  onPageSizeChange: (nextPageSize: number) => void;
+}) {
   return (
-    <div className="flex items-center gap-2">
-      <div className="bg-muted h-2 w-24 overflow-hidden rounded-full">
-        <div
-          className="bg-general-primary h-full rounded-full transition-all"
-          style={{ width: `${value}%` }}
-        />
+    <div className="border-border flex h-[68px] items-center justify-between border-t px-4">
+      <div className="flex items-center gap-2 text-sm">
+        <span>Rows per page</span>
+        <Select onValueChange={(value) => onPageSizeChange(Number(value))} value={String(pageSize)}>
+          <SelectTrigger aria-label={`Rows per page for ${groupName}`} className="h-9 w-[70px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PAGE_SIZE_OPTIONS.map((option) => (
+              <SelectItem key={option} value={String(option)}>
+                {option}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
-      <span className="text-muted-foreground text-xs">{value}%</span>
+
+      <div className="flex items-center gap-1">
+        <Button
+          aria-label={`Previous page for ${groupName}`}
+          className="h-9 w-[34px]"
+          disabled={page === 1}
+          onClick={() => onPageChange(page - 1)}
+          size="icon-sm"
+          variant="ghost"
+        >
+          <ChevronLeft aria-hidden="true" />
+        </Button>
+
+        <Button
+          aria-current="page"
+          aria-label={`Page ${page} of ${pageCount} for ${groupName}`}
+          className="h-9 w-[34px]"
+          size="icon-sm"
+          variant="outline-solid"
+        >
+          {page}
+        </Button>
+
+        <Button
+          aria-label={`Next page for ${groupName}`}
+          className="h-9 w-[34px]"
+          disabled={page === pageCount}
+          onClick={() => onPageChange(page + 1)}
+          size="icon-sm"
+          variant="ghost"
+        >
+          <ChevronRight aria-hidden="true" />
+        </Button>
+
+        <span className="text-muted-foreground ml-2 min-w-16 text-center text-sm">
+          Page {page} of {pageCount}
+        </span>
+      </div>
     </div>
   );
 }
 
-// ─── Sortable header sub-component ──────────────────
-function SortableHeader({
-  label,
-  sortKey,
-  onSort,
+function MetadataRowNavigation({
+  row,
+  onOpen,
 }: {
-  label: string;
-  sortKey: string;
-  currentSort: { key: string; dir: SortDir };
-  onSort: (key: string) => void;
+  row: MetadataRow;
+  onOpen?: (row: MetadataRow) => void;
 }) {
   return (
-    <button
-      className="text-foreground hover:text-foreground/80 flex items-center gap-1 font-medium transition-colors"
-      onClick={() => onSort(sortKey)}
+    <div className="flex items-center justify-end">
+      <Button
+        aria-label={`Open ${row.metric}`}
+        className="text-muted-foreground hover:bg-muted hover:text-foreground"
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpen?.(row);
+        }}
+        size="icon-xs"
+        title={`Open ${row.metric}`}
+        variant="ghost"
+      >
+        <ChevronRight aria-hidden="true" />
+      </Button>
+    </div>
+  );
+}
+
+function MetadataTable({
+  group,
+  onRowOpen,
+}: {
+  group: MetadataGroup;
+  onRowOpen?: (row: MetadataRow) => void;
+}) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const pageCount = Math.max(1, Math.ceil(group.rows.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const firstRowIndex = (currentPage - 1) * pageSize;
+  const rows = group.rows.slice(firstRowIndex, firstRowIndex + pageSize);
+
+  const handlePageSizeChange = (nextPageSize: number) => {
+    setPageSize(nextPageSize);
+    setPage(1);
+  };
+
+  const handleRowKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, row: MetadataRow) => {
+    if (!onRowOpen || (event.key !== "Enter" && event.key !== " ")) {
+      return;
+    }
+
+    event.preventDefault();
+    onRowOpen(row);
+  };
+
+  return (
+    <div className="bg-card" data-testid={`metadata-table-${group.id}`}>
+      <Table className="table-fixed">
+        <colgroup>
+          <col style={{ width: "calc((100% - 68px) / 2)" }} />
+          <col style={{ width: "calc((100% - 68px) / 2)" }} />
+          <col className="w-[68px]" />
+        </colgroup>
+        <TableHeader>
+          <TableRow className="h-12 hover:bg-transparent">
+            <TableHead className="h-12 px-4 text-sm font-medium">
+              <span className="flex items-center gap-1">
+                Metric
+                <ArrowUpDown aria-hidden="true" className="text-muted-foreground h-3.5 w-3.5" />
+              </span>
+            </TableHead>
+            <TableHead className="h-12 px-4 text-sm font-medium">
+              <span className="flex items-center gap-1">
+                Technology
+                <ArrowUpDown aria-hidden="true" className="text-muted-foreground h-3.5 w-3.5" />
+              </span>
+            </TableHead>
+            <TableHead className="h-12 w-[68px] px-2">
+              <span className="sr-only">Actions</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow
+              aria-label={`Open ${row.metric}`}
+              className={cn("h-[60px] hover:bg-transparent", onRowOpen && "cursor-pointer")}
+              data-testid={`metadata-row-${row.id}`}
+              key={row.id}
+              onClick={() => onRowOpen?.(row)}
+              onKeyDown={(event) => handleRowKeyDown(event, row)}
+              role={onRowOpen ? "link" : undefined}
+              tabIndex={onRowOpen ? 0 : undefined}
+            >
+              <TableCell className="h-[60px] px-4 py-2">
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-foreground text-sm leading-5 font-medium">
+                    {row.metric}
+                  </span>
+                  <span className="text-muted-foreground text-xs leading-4">{row.identifier}</span>
+                </div>
+              </TableCell>
+              <TableCell className="h-[60px] px-4 py-2 text-sm">{row.technology}</TableCell>
+              <TableCell className="h-[60px] w-[68px] px-2 py-2">
+                <MetadataRowNavigation onOpen={onRowOpen} row={row} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+
+      <MetadataPagination
+        groupName={group.name}
+        onPageChange={setPage}
+        onPageSizeChange={handlePageSizeChange}
+        page={currentPage}
+        pageCount={pageCount}
+        pageSize={pageSize}
+      />
+    </div>
+  );
+}
+
+function MetadataGroupRow({
+  group,
+  isExpanded,
+  onRowOpen,
+  onToggle,
+}: {
+  group: MetadataGroup;
+  isExpanded: boolean;
+  onRowOpen?: (row: MetadataRow) => void;
+  onToggle: () => void;
+}) {
+  const contentId = `${group.id}-categories`;
+
+  return (
+    <div className="last:border-b-0">
+      <button
+        aria-label={`${group.name} ${group.categories.length} Categories`}
+        aria-controls={contentId}
+        aria-expanded={isExpanded}
+        className="hover:bg-muted/40 focus-visible:bg-muted/40 flex min-h-[60px] w-full items-center gap-3 px-5 text-left transition-colors focus-visible:outline-none"
+        onClick={onToggle}
+        type="button"
+      >
+        <ChevronRight
+          aria-hidden="true"
+          className={cn(
+            "text-general-primary h-4 w-4 shrink-0 transition-transform duration-200",
+            isExpanded && "rotate-90"
+          )}
+        />
+        <span className="text-foreground text-sm font-semibold">{group.name}</span>
+        <span className="bg-general-secondary text-general-primary inline-flex h-5 items-center rounded-md px-2 text-xs font-semibold">
+          {group.categories.length} Categories
+        </span>
+      </button>
+
+      <div className={cn(!isExpanded && "hidden")} id={contentId}>
+        {isExpanded && <MetadataTable group={group} onRowOpen={onRowOpen} />}
+      </div>
+    </div>
+  );
+}
+
+function MetadataEmptyState() {
+  return (
+    <div
+      className="flex min-h-[640px] flex-col items-center justify-center px-6 text-center lg:min-h-[calc(100vh-260px)]"
+      data-testid="metadata-empty-state"
     >
-      {label}
-      <ArrowUpDown className="text-muted-foreground h-3.5 w-3.5" />
-    </button>
+      <div className="bg-muted mb-5 flex h-12 w-12 items-center justify-center rounded-lg">
+        <Folder aria-hidden="true" className="text-general-foreground h-6 w-6" />
+      </div>
+      <p className="text-general-foreground text-base font-semibold">It's a bit empty here</p>
+      <p className="text-muted-foreground mt-2 max-w-[360px] text-sm leading-6">
+        There's currently no data associated with this workspace.
+      </p>
+    </div>
   );
 }
 
 export function MetadataContent({
-  // columns,
-  sort,
-  handleSort,
-  searchQuery,
-  setSearchQuery,
-  currentPage,
-  setCurrentPage,
-  rowsPerPage,
-  setRowsPerPage,
-  getPageNumbers,
-  pagedData,
-  totalPages,
+  onRowOpen,
 }: {
-  data: DataQualityRow[];
-  columns: { key: string; label: string; className?: string }[];
-  sort: { key: string; dir: SortDir };
-  handleSort: (key: string) => void;
-  searchQuery: string;
-  setSearchQuery: (value: string) => void;
-  currentPage: number;
-  setCurrentPage: (value: number) => void;
-  rowsPerPage: number;
-  setRowsPerPage: (value: number) => void;
-  getPageNumbers: () => (number | "ellipsis")[];
-  pagedData: DataQualityRow[];
-  totalPages: number;
-}) {
-  // ─── Filter sheet state ─────────────────────────────
-  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
-  const [filters, setFilters] = useState<MetadataFilters>(EMPTY_METADATA_FILTERS);
+  onRowOpen?: (row: MetadataRow) => void;
+} = {}) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
 
-  const columns: { key: keyof DataQualityRow; label: string; className?: string }[] = [
-    { key: "date", label: "Date" },
-    { key: "ipAddress", label: "IP Address" },
-    { key: "region", label: "Region" },
-    { key: "vendor", label: "Vendor" },
-    { key: "neType", label: "NE Type", className: "w-20" },
-    { key: "technology", label: "Technology" },
-    { key: "rules", label: "Rules" },
-    { key: "totalFiles", label: "Total Files" },
-    { key: "category", label: "Category" },
-  ];
+  const visibleGroups = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase();
+
+    if (!query) {
+      return METADATA_GROUPS;
+    }
+
+    return METADATA_GROUPS.flatMap((group) => {
+      if (group.name.toLocaleLowerCase().includes(query)) {
+        return [group];
+      }
+
+      const matchingCategories = group.categories.filter((category) =>
+        category.name.toLocaleLowerCase().includes(query)
+      );
+      const matchingRows = group.rows.filter((row) =>
+        [row.metric, row.identifier, row.technology].some((value) =>
+          value.toLocaleLowerCase().includes(query)
+        )
+      );
+
+      if (matchingCategories.length === 0 && matchingRows.length === 0) {
+        return [];
+      }
+
+      return [
+        {
+          ...group,
+          categories: matchingCategories.length > 0 ? matchingCategories : group.categories,
+          rows: matchingRows.length > 0 ? matchingRows : group.rows,
+        },
+      ];
+    });
+  }, [searchQuery]);
+
+  const hasNoSearchResults = searchQuery.trim().length > 0 && visibleGroups.length === 0;
+
+  const toggleGroup = (groupId: string) => {
+    setExpandedGroups((current) => {
+      const next = new Set(current);
+
+      if (next.has(groupId)) {
+        next.delete(groupId);
+      } else {
+        next.add(groupId);
+      }
+
+      return next;
+    });
+  };
 
   return (
-    <div>
-      {/* ── Toolbar: Search + Filter ─────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
-        <div className="relative max-w-sm min-w-[200px] flex-1">
-          <Input
-            placeholder="IP Address or Total Files..."
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="pr-9"
-          />
-          <Search className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2" />
-        </div>
-        <Button
-          variant="outline"
-          size="default"
-          className="gap-2"
-          onClick={() => setFilterSheetOpen(true)}
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-6">
+        <h1
+          className="text-general-foreground text-xl font-semibold tracking-[-0.01em]"
+          id="metadata-page-title"
         >
-          <ListFilter className="h-4 w-4" />
-          Filter
-        </Button>
-      </div>
+          Metadata
+        </h1>
 
-      {/* ── Table ────────────────────────────────────── */}
-      <div className="border-border mx-6 overflow-hidden rounded-xl border">
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              {columns.map((col) => (
-                <TableHead key={col.key} className={col.className}>
-                  <SortableHeader
-                    label={col.label}
-                    sortKey={col.key}
-                    currentSort={sort}
-                    onSort={handleSort}
-                  />
-                </TableHead>
-              ))}
-              <TableHead>
-                <SortableHeader
-                  label="Completion"
-                  sortKey="completion"
-                  currentSort={sort}
-                  onSort={handleSort}
-                />
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {pagedData.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length + 1}
-                  className="text-muted-foreground h-24 text-center"
-                >
-                  No results found.
-                </TableCell>
-              </TableRow>
-            ) : (
-              pagedData.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>
-                    <CompletionBar value={row.completion} />
-                  </TableCell>
-                  {columns.map((col) => (
-                    <TableCell key={col.key} className="text-sm">
-                      {row[col.key as keyof typeof row]}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
+        <div className="relative w-full max-w-[320px]">
+          <Input
+            aria-label="Search metadata"
+            aria-invalid={hasNoSearchResults}
+            className={cn(
+              "h-9 pr-9 text-sm shadow-2xs",
+              hasNoSearchResults &&
+                "border-general-destructive focus-visible:border-general-destructive focus-visible:ring-general-destructive/20"
             )}
-          </TableBody>
-        </Table>
-      </div>
-
-      {/* ── Pagination ───────────────────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
-        {/* Rows per page */}
-        <div className="flex items-center gap-2">
-          <span className="text-foreground text-sm font-medium">Rows per page</span>
-          <Select
-            value={String(rowsPerPage)}
-            onValueChange={(val) => {
-              setRowsPerPage(Number(val));
-              setCurrentPage(1);
-            }}
-          >
-            <SelectTrigger className="h-8 w-[70px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[5, 10, 20, 50].map((n) => (
-                <SelectItem key={n} value={String(n)}>
-                  {n}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Page navigation */}
-        <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={currentPage <= 1}
-            onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-          >
-            Previous
-          </Button>
-
-          {getPageNumbers().map((page, idx) =>
-            page === "ellipsis" ? (
-              <Button key={`e-${idx}`} variant="ghost" size="sm" disabled>
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            ) : (
-              <Button
-                key={page}
-                variant={page === currentPage ? "outline-solid" : "ghost"}
-                size="sm"
-                onClick={() => setCurrentPage(page)}
-                className={page === currentPage ? "border-border shadow-2xs" : ""}
-              >
-                {page}
-              </Button>
-            )
-          )}
-
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={currentPage >= totalPages}
-            onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-          >
-            Next
-          </Button>
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Search by vendor, technology or NE type..."
+            value={searchQuery}
+          />
+          <Search
+            aria-hidden="true"
+            className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2"
+          />
         </div>
       </div>
 
-      {/* ── Filter Sheet ─────────────────────────────── */}
-      <MetadataFilterSheet
-        open={filterSheetOpen}
-        onOpenChange={setFilterSheetOpen}
-        filters={filters}
-        onApply={setFilters}
-      />
-    </div>
+      <div className="border-border bg-card overflow-hidden rounded-xl border">
+        {visibleGroups.length > 0 ? (
+          visibleGroups.map((group) => (
+            <div className="border-border border-b last:border-b-0" key={group.id}>
+              <MetadataGroupRow
+                group={group}
+                isExpanded={expandedGroups.has(group.id)}
+                onRowOpen={onRowOpen}
+                onToggle={() => toggleGroup(group.id)}
+              />
+            </div>
+          ))
+        ) : (
+          <MetadataEmptyState />
+        )}
+      </div>
+    </>
   );
 }

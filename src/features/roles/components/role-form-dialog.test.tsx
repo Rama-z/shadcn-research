@@ -149,4 +149,28 @@ describe("RoleFormDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it("keeps local project features available and submits Metadata when the backend returns other features", async () => {
+    const onOpenChange = vi.fn();
+
+    render(<RoleFormDialog open onOpenChange={onOpenChange} />);
+
+    const metadataCheckbox = screen.getByRole("checkbox", { name: /Read Metadata/ });
+    expect(metadataCheckbox).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Create Metadata/ })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Update Metadata/ })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Delete Metadata/ })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Role name"), {
+      target: { value: "Metadata Viewer" },
+    });
+    fireEvent.click(metadataCheckbox);
+    fireEvent.click(screen.getByRole("button", { name: "Save role" }));
+
+    await waitFor(() => {
+      expect(mutations.create.mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ featuresId: [22] })
+      );
+    });
+  });
 });
