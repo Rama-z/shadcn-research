@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { ChevronLeft, ListFilter, Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import {
   Dialog,
@@ -29,16 +29,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { EMPTY_METADATA_FILTERS } from "@/shared/constant/filterContent";
-import { findMetadataSelection } from "./metadata-data";
+import { useMetadataBreadcrumbStore } from "@/store/metadata-breadcrumb-store";
+import { useMetadataFetcher } from "../metadata.hooks";
+import { DEFAULT_METADATA_QUERY_PARAMS } from "../metadata.query";
+import {
+  findMetadataSelection,
+  metadataGroupsFromResponse,
+  type MetadataGroup,
+  type MetadataReferenceRow,
+} from "./metadata-data";
 import { MetadataFilterSheet, type MetadataFilters } from "./metadata-filter-sheet";
 
-interface MetadataDetailRow {
-  id: string;
-  description: string;
-  source: string;
-  field: string;
-  type: string;
-}
+type MetadataDetailRow = MetadataReferenceRow;
 
 const METADATA_DETAIL_ROWS: MetadataDetailRow[] = [
   { id: "detail-1", description: "Cell Availability", source: "Huawei", field: "4G", type: "PM" },
@@ -365,11 +367,13 @@ function MetadataDetailTable({
 export function MetadataDetailView({
   metadataId,
   onBack,
+  groups,
 }: {
   metadataId: string;
   onBack: () => void;
+  groups?: MetadataGroup[];
 }) {
-  const selection = findMetadataSelection(metadataId);
+  const selection = findMetadataSelection(metadataId, groups);
   const [isMetadataFormOpen, setIsMetadataFormOpen] = useState(false);
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
   const [pendingSave, setPendingSave] = useState<{
@@ -377,7 +381,9 @@ export function MetadataDetailView({
     values: MetadataFormValues;
   } | null>(null);
   const [pendingDeleteRow, setPendingDeleteRow] = useState<MetadataDetailRow | null>(null);
-  const [detailRows, setDetailRows] = useState(METADATA_DETAIL_ROWS);
+  const [detailRows, setDetailRows] = useState<MetadataDetailRow[]>(() =>
+    groups ? (selection?.row.references ?? []) : METADATA_DETAIL_ROWS
+  );
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [filters, setFilters] = useState<MetadataFilters>(EMPTY_METADATA_FILTERS);
   const [searchQuery, setSearchQuery] = useState("");
@@ -611,9 +617,64 @@ export function MetadataDetailView({
 export function MetadataDetailPage() {
   const navigate = useNavigate();
   const { metadataId = "" } = useParams({ strict: false }) as { metadataId?: string };
+  const clearMetadataBreadcrumb = useMetadataBreadcrumbStore((state) => state.clearBreadcrumb);
+  const setMetadataBreadcrumb = useMetadataBreadcrumbStore((state) => state.setBreadcrumb);
+  const metadataQuery = useMetadataFetcher({ params: DEFAULT_METADATA_QUERY_PARAMS });
+  const metadataGroups = metadataGroupsFromResponse(metadataQuery.data);
+  const resolvedMetadataLabel = findMetadataSelection(metadataId, metadataGroups)?.row.metric;
+
+  useEffect(() => {
+    if (metadataQuery.isLoading) {
+      return;
+    }
+
+    if (resolvedMetadataLabel) {
+      setMetadataBreadcrumb(metadataId, resolvedMetadataLabel);
+    } else {
+      clearMetadataBreadcrumb(metadataId);
+    }
+  }, [
+    clearMetadataBreadcrumb,
+    metadataId,
+    metadataQuery.isLoading,
+    resolvedMetadataLabel,
+    setMetadataBreadcrumb,
+  ]);
+
+  useEffect(
+    () => () => {
+      clearMetadataBreadcrumb(metadataId);
+    },
+    [clearMetadataBreadcrumb, metadataId]
+  );
+
+  if (metadataQuery.isLoading) {
+    return (
+      <section aria-labelledby="metadata-detail-page-title" className="min-h-full">
+        <div className="flex items-center gap-2">
+          <Button
+            aria-label="Back to metadata"
+            onClick={() => void navigate({ to: "/metadata" })}
+            size="icon-sm"
+            variant="ghost"
+          >
+            <ChevronLeft aria-hidden="true" />
+          </Button>
+          <h1
+            className="text-general-foreground text-xl font-semibold"
+            id="metadata-detail-page-title"
+          >
+            Metadata
+          </h1>
+        </div>
+        <div className="text-muted-foreground py-12 text-center text-sm">Loading metadata...</div>
+      </section>
+    );
+  }
 
   return (
     <MetadataDetailView
+      groups={metadataGroups}
       metadataId={metadataId}
       onBack={() => {
         void navigate({ to: "/metadata" });

@@ -3,6 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import { MetadataContent } from "./metadata-content";
 
+function openMetadataSearch() {
+  fireEvent.click(screen.getByRole("button", { name: /Open metadata search/ }));
+
+  return screen.getByRole("textbox", { name: "Search metadata" });
+}
+
 describe("MetadataContent", () => {
   it("renders the metadata groups from the design", () => {
     render(<MetadataContent />);
@@ -31,7 +37,7 @@ describe("MetadataContent", () => {
     expect(screen.getByText("Rows per page")).toBeInTheDocument();
     expect(screen.queryByTestId("metadata-category-list")).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Search metadata" }), {
+    fireEvent.change(openMetadataSearch(), {
       target: { value: "syslog" },
     });
 
@@ -42,7 +48,7 @@ describe("MetadataContent", () => {
   it("renders the empty preview when a search has no results", () => {
     render(<MetadataContent />);
 
-    const searchInput = screen.getByRole("textbox", { name: "Search metadata" });
+    const searchInput = openMetadataSearch();
     fireEvent.change(searchInput, { target: { value: "newmetadata" } });
 
     expect(screen.getByTestId("metadata-empty-state")).toBeInTheDocument();
@@ -64,5 +70,35 @@ describe("MetadataContent", () => {
     expect(onRowOpen).toHaveBeenCalledWith(
       expect.objectContaining({ id: "pm-ran-row-1", metric: "Huawei 4G" })
     );
+  });
+
+  it("expands on hover, pins on click, and collapses with Escape", () => {
+    render(<MetadataContent />);
+
+    const search = screen.getByTestId("metadata-expandable-search");
+    const trigger = screen.getByRole("button", { name: "Open metadata search" });
+
+    expect(screen.queryByRole("textbox", { name: "Search metadata" })).not.toBeInTheDocument();
+
+    fireEvent.mouseEnter(search);
+    expect(screen.getByRole("textbox", { name: "Search metadata" })).toBeInTheDocument();
+
+    fireEvent.mouseLeave(search);
+    expect(screen.queryByRole("textbox", { name: "Search metadata" })).not.toBeInTheDocument();
+
+    fireEvent.click(trigger);
+    const input = screen.getByRole("textbox", { name: "Search metadata" });
+
+    expect(input).toHaveFocus();
+    fireEvent.mouseLeave(search);
+    expect(screen.getByRole("textbox", { name: "Search metadata" })).toBeInTheDocument();
+
+    fireEvent.blur(input, { relatedTarget: document.body });
+    expect(screen.queryByRole("textbox", { name: "Search metadata" })).not.toBeInTheDocument();
+
+    fireEvent.click(trigger);
+    const reopenedInput = screen.getByRole("textbox", { name: "Search metadata" });
+    fireEvent.keyDown(reopenedInput, { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "Search metadata" })).not.toBeInTheDocument();
   });
 });

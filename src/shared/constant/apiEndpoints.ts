@@ -80,4 +80,7 @@ export const API_ENDPOINTS = {
     ISSUE: "v1/issuance/issue", // form license
     SIGN_DOWNLOAD: "/v1/issuance/sign/download",
   },
+  METADATA: {
+    GET_LIST: "/reference/api/v1/metadata-reference/search",
+  },
 };

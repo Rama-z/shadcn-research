@@ -1,5 +1,5 @@
 import { ArrowUpDown, ChevronLeft, ChevronRight, Folder, Search } from "lucide-react";
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -280,22 +280,146 @@ function MetadataEmptyState() {
   );
 }
 
+function MetadataLoadingState() {
+  return (
+    <div
+      aria-live="polite"
+      className="text-muted-foreground flex min-h-[640px] items-center justify-center px-6 text-sm lg:min-h-[calc(100vh-260px)]"
+      data-testid="metadata-loading-state"
+    >
+      Loading metadata...
+    </div>
+  );
+}
+
+function ExpandableMetadataSearch({
+  hasNoResults,
+  onChange,
+  value,
+}: {
+  hasNoResults: boolean;
+  onChange: (value: string) => void;
+  value: string;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isFocusedWithin, setIsFocusedWithin] = useState(false);
+  const [isPinnedOpen, setIsPinnedOpen] = useState(false);
+  const isExpanded = isHovered || isFocusedWithin || isPinnedOpen;
+
+  const openAndPin = () => {
+    setIsPinnedOpen(true);
+    inputRef.current?.focus();
+  };
+
+  const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (event.currentTarget.contains(event.relatedTarget)) {
+      return;
+    }
+
+    setIsFocusedWithin(false);
+    setIsPinnedOpen(false);
+  };
+
+  const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Escape") {
+      return;
+    }
+
+    setIsHovered(false);
+    setIsFocusedWithin(false);
+    setIsPinnedOpen(false);
+    event.currentTarget.blur();
+  };
+
+  return (
+    <div
+      className={cn(
+        "relative ml-auto h-9 max-w-full shrink-0 transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+        isExpanded ? "w-[320px]" : "w-9"
+      )}
+      data-testid="metadata-expandable-search"
+      onBlurCapture={handleBlur}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+    >
+      <Button
+        aria-hidden={isExpanded}
+        aria-label={
+          value.trim() ? `Open metadata search, current query: ${value}` : "Open metadata search"
+        }
+        className={cn(
+          "absolute top-0 right-0 z-10 h-9 w-9 transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none",
+          isExpanded && "pointer-events-none scale-95 opacity-0"
+        )}
+        onClick={openAndPin}
+        size="icon-sm"
+        tabIndex={isExpanded ? -1 : 0}
+        type="button"
+        variant="outline-solid"
+      >
+        <Search aria-hidden="true" />
+      </Button>
+
+      <Input
+        aria-hidden={!isExpanded}
+        aria-invalid={hasNoResults}
+        aria-label="Search metadata"
+        className={cn(
+          "h-9 w-full pr-9 text-sm shadow-2xs transition-[opacity,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          isExpanded ? "opacity-100" : "pointer-events-none opacity-0",
+          hasNoResults &&
+            "border-general-destructive focus-visible:border-general-destructive focus-visible:ring-general-destructive/20"
+        )}
+        onChange={(event) => onChange(event.target.value)}
+        onFocus={() => {
+          setIsFocusedWithin(true);
+          setIsPinnedOpen(true);
+        }}
+        onKeyDown={handleInputKeyDown}
+        placeholder="Search by vendor, technology or NE type..."
+        ref={inputRef}
+        tabIndex={isExpanded ? 0 : -1}
+        value={value}
+      />
+      <Search
+        aria-hidden="true"
+        className={cn(
+          "text-muted-foreground pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 transition-opacity duration-200 motion-reduce:transition-none",
+          isExpanded ? "opacity-100 delay-75" : "opacity-0"
+        )}
+      />
+    </div>
+  );
+}
+
 export function MetadataContent({
   onRowOpen,
+  groups,
+  isLoading = false,
+  onSearchChange,
+  searchQuery: controlledSearchQuery,
 }: {
   onRowOpen?: (row: MetadataRow) => void;
+  groups?: MetadataGroup[];
+  isLoading?: boolean;
+  onSearchChange?: (value: string) => void;
+  searchQuery?: string;
 } = {}) {
-  const [searchQuery, setSearchQuery] = useState("");
+  const [internalSearchQuery, setInternalSearchQuery] = useState("");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
+  const metadataGroups = groups ?? METADATA_GROUPS;
+  const searchQuery = controlledSearchQuery ?? internalSearchQuery;
+  const handleSearchChange = onSearchChange ?? setInternalSearchQuery;
 
   const visibleGroups = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase();
 
     if (!query) {
-      return METADATA_GROUPS;
+      return metadataGroups;
     }
 
-    return METADATA_GROUPS.flatMap((group) => {
+    return metadataGroups.flatMap((group) => {
       if (group.name.toLocaleLowerCase().includes(query)) {
         return [group];
       }
@@ -321,9 +445,10 @@ export function MetadataContent({
         },
       ];
     });
-  }, [searchQuery]);
+  }, [metadataGroups, searchQuery]);
 
-  const hasNoSearchResults = searchQuery.trim().length > 0 && visibleGroups.length === 0;
+  const hasNoSearchResults =
+    !isLoading && searchQuery.trim().length > 0 && visibleGroups.length === 0;
 
   const toggleGroup = (groupId: string) => {
     setExpandedGroups((current) => {
@@ -349,28 +474,17 @@ export function MetadataContent({
           Metadata
         </h1>
 
-        <div className="relative w-full max-w-[320px]">
-          <Input
-            aria-label="Search metadata"
-            aria-invalid={hasNoSearchResults}
-            className={cn(
-              "h-9 pr-9 text-sm shadow-2xs",
-              hasNoSearchResults &&
-                "border-general-destructive focus-visible:border-general-destructive focus-visible:ring-general-destructive/20"
-            )}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Search by vendor, technology or NE type..."
-            value={searchQuery}
-          />
-          <Search
-            aria-hidden="true"
-            className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2"
-          />
-        </div>
+        <ExpandableMetadataSearch
+          hasNoResults={hasNoSearchResults}
+          onChange={handleSearchChange}
+          value={searchQuery}
+        />
       </div>
 
       <div className="border-border bg-card overflow-hidden rounded-xl border">
-        {visibleGroups.length > 0 ? (
+        {isLoading ? (
+          <MetadataLoadingState />
+        ) : visibleGroups.length > 0 ? (
           visibleGroups.map((group) => (
             <div className="border-border border-b last:border-b-0" key={group.id}>
               <MetadataGroupRow

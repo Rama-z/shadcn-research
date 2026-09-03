@@ -78,7 +78,11 @@ function AuthGate() {
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
           <div className="flex h-14 w-14 animate-pulse items-center justify-center rounded-2xl bg-linear-to-br from-violet-600 to-indigo-600 shadow-lg shadow-violet-500/25">
-            <span className="text-2xl font-bold text-white">A</span>
+            <img
+              src="/assets/images/logo-telkomsel.png"
+              alt="Telkomsel Logo"
+              className="h-10 w-auto object-contain"
+            />
           </div>
           <p className="text-sm text-muted-foreground">Loading...</p>
         </div>
