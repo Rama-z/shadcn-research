@@ -759,7 +759,9 @@ export function useDatabaseAwareSourceConnectorModal({
     { name: editConnectorName ?? "", connectUrl: "" },
     open && Boolean(editConnectorName)
   );
-  const [loadedEditConfig, setLoadedEditConfig] = useState(editConfigData);
+  // Keep this separate from the query's cached data so a cached response on the
+  // first render still hydrates the edit form.
+  const [loadedEditConfig, setLoadedEditConfig] = useState<typeof editConfigData>();
 
   if (open && editConfigData && editConfigData !== loadedEditConfig) {
     const type = getSourceDatabaseTypeFromClass(editConfigData.config["connector.class"]);

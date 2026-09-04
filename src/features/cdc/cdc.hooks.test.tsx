@@ -121,6 +121,7 @@ type QueryOptionsRecord = {
   queryFn?: (...args: never[]) => unknown;
   enabled?: boolean;
   staleTime?: number;
+  refetchOnMount?: boolean | "always";
 };
 
 type MutationOptionsRecord = {
@@ -752,7 +753,7 @@ describe("CDC query and mutation hooks", () => {
     vi.useRealTimers();
   });
 
-  it("loads database-aware source edit data and preserves the selected database profile", async () => {
+  it("hydrates database-aware source edit data from a cached response", async () => {
     const editConfig = {
       name: "mysql-source",
       config: {
@@ -768,6 +769,7 @@ describe("CDC query and mutation hooks", () => {
         "snapshot.mode": "initial",
       },
     };
+    connectorConfigResponse = editConfig;
     const hook = renderHook(() =>
       useDatabaseAwareSourceConnectorModal({
         open: true,
@@ -775,8 +777,6 @@ describe("CDC query and mutation hooks", () => {
         editConnectorName: "mysql-source",
       })
     );
-    connectorConfigResponse = editConfig;
-    hook.rerender();
 
     await waitFor(() => expect(hook.result.current.databaseType).toBe("MYSQL"));
     expect(hook.result.current.config.name).toBe("mysql-source");

@@ -321,6 +321,52 @@ describe("database-aware CDC source modal", () => {
     expect(sourceState.handleCreate).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    {
+      databaseType: "POSTGRESQL",
+      databaseLabel: "Database Name",
+      databaseKey: "database.dbname",
+      databaseValue: "postgres_orders",
+    },
+    {
+      databaseType: "MYSQL",
+      databaseLabel: "Database Include List",
+      databaseKey: "database.include.list",
+      databaseValue: "mysql_inventory",
+    },
+    {
+      databaseType: "MARIADB",
+      databaseLabel: "Database Include List",
+      databaseKey: "database.include.list",
+      databaseValue: "mariadb_inventory",
+    },
+    {
+      databaseType: "SQLSERVER",
+      databaseLabel: "Database Names",
+      databaseKey: "database.names",
+      databaseValue: "sales_database",
+    },
+    {
+      databaseType: "ORACLEDB",
+      databaseLabel: "CDB / Database Name",
+      databaseKey: "database.dbname",
+      databaseValue: "oracle_cdb",
+    },
+  ] as const)("shows the database value in preview for $databaseType", (scenario) => {
+    sourceState.databaseType = scenario.databaseType;
+    sourceState.showPreview = true;
+    sourceState.isFormComplete = true;
+    sourceState.config = {
+      name: "source-preview",
+      [scenario.databaseKey]: scenario.databaseValue,
+    };
+
+    render(<DatabaseAwareSourceConnectorModal open onOpenChange={vi.fn()} />);
+
+    expect(screen.getByText(scenario.databaseLabel)).toBeInTheDocument();
+    expect(screen.getByText(scenario.databaseValue)).toBeInTheDocument();
+  });
+
   it("keeps the source edit modal on Step 2 until the connection test succeeds", () => {
     const onOpenChange = vi.fn();
     sourceState.databaseType = "POSTGRESQL";

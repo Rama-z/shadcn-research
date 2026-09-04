@@ -91,6 +91,8 @@ describe("CDC query options", () => {
     expect(getCdcConnectorDetailsMock).toHaveBeenCalledWith(detailsParams);
     expect(getCdcConnectorConfigMock).toHaveBeenCalledWith(configParams);
     expect(getCdcConnectorStatusMock).toHaveBeenCalledWith(statusParams);
+    expect(configOptions.staleTime).toBe(0);
+    expect(configOptions.refetchOnMount).toBe("always");
     expect(statusOptions.staleTime).toBe(0);
   });
 });
