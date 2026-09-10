@@ -14,10 +14,12 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   DESTINATION_DATABASE_PROFILES as DATABASE_PROFILES,
+  KAFKA_DESTINATION_DEFAULTS,
   DESTINATION_STEPPER_TOOLTIPS,
   KAFKA_STEPPER_TOOLTIPS,
 } from "../cdc.constant";
 import { useDatabaseAwareDestinationConnectorModal } from "../cdc.hooks";
+import { isKafkaBootstrapServersValid } from "../cdc.utils";
 import type {
   DatabaseAwareDestinationModalProps,
   DestinationDatabaseType,
@@ -43,6 +45,19 @@ function getKafkaSslConfigField(field: TCdcSslField) {
   return field === "sslRootCert"
     ? "target.cluster.ssl.truststore.location"
     : "target.cluster.ssl.keystore.location";
+}
+
+type KafkaSecurityProtocol = "PLAINTEXT" | "SSL" | "SASL_PLAINTEXT" | "SASL_SSL";
+
+const KAFKA_SECURITY_MODE_OPTIONS = [
+  { value: "PLAINTEXT", label: "PLAINTEXT" },
+  { value: "SSL", label: "SSL" },
+  { value: "SASL_PLAINTEXT", label: "SASL_PLAINTEXT" },
+  { value: "SASL_SSL", label: "SASL_SSL" },
+];
+
+function isKafkaSecurityProtocol(value: string): value is KafkaSecurityProtocol {
+  return KAFKA_SECURITY_MODE_OPTIONS.some((option) => option.value === value);
 }
 
 export function DatabaseAwareDestinationConnectorModal({
@@ -640,6 +655,10 @@ function KafkaTargetDestinationStep({
   onUploadSslFile: (file: File, field: TCdcSslField) => Promise<string | undefined>;
   isSslFileUploading: boolean;
 }) {
+  const bootstrapServers = config["target.cluster.bootstrap.servers"] ?? "";
+  const hasBootstrapServersFormatError =
+    Boolean(bootstrapServers.trim()) && !isKafkaBootstrapServersValid(bootstrapServers);
+
   return (
     <div className="space-y-4">
       <KafkaConnectionTest
@@ -662,6 +681,12 @@ function KafkaTargetDestinationStep({
         placeholder="kafka1:9092,kafka2:9092,kafka3:9092"
         tooltip="Kafka target broker address. You can enter one or multiple brokers separated by commas."
       />
+      {hasBootstrapServersFormatError && (
+        <p className="text-destructive -mt-2 text-xs font-medium" role="alert">
+          Use host:port format and separate multiple brokers with commas. Example:
+          kafka1:9092,kafka2:9092.
+        </p>
+      )}
       <DestinationInput
         label="Task Max"
         type="number"
@@ -698,10 +723,55 @@ function KafkaSecurityCertificateFields({
   const securityProtocol = config["target.cluster.security.protocol"] ?? "PLAINTEXT";
   const usesSasl = securityProtocol === "SASL_PLAINTEXT" || securityProtocol === "SASL_SSL";
   const usesSsl = securityProtocol === "SSL" || securityProtocol === "SASL_SSL";
-  const usesMtls = usesSsl && config["ui.use_mtls"] === "true";
+  const mtlsValue = config["ui.use_mtls"] || KAFKA_DESTINATION_DEFAULTS["ui.use_mtls"] || "true";
+  const usesMtls = usesSsl && mtlsValue === "true";
+  const initialSecurityProtocol = isKafkaSecurityProtocol(securityProtocol)
+    ? securityProtocol
+    : "PLAINTEXT";
+  const [sslToggleEnabled, setSslToggleEnabled] = useState(initialSecurityProtocol !== "PLAINTEXT");
+  const previousSecurityProtocolRef = useRef<KafkaSecurityProtocol>(
+    initialSecurityProtocol === "PLAINTEXT" ? "SSL" : initialSecurityProtocol
+  );
   const secretPlaceholder = isEditMode
     ? "Leave blank to keep the existing password"
     : "Enter password";
+
+  useEffect(() => {
+    if (config["destination.type"] !== "kafka") {
+      previousSecurityProtocolRef.current = "SSL";
+      return;
+    }
+
+    if (sslToggleEnabled && isKafkaSecurityProtocol(securityProtocol)) {
+      previousSecurityProtocolRef.current = securityProtocol;
+    }
+  }, [config, securityProtocol, sslToggleEnabled]);
+
+  const handleSecurityProtocolChange = (value: string) => {
+    if (isKafkaSecurityProtocol(value)) {
+      previousSecurityProtocolRef.current = value;
+    }
+
+    onChange("target.cluster.security.protocol", value);
+  };
+
+  const toggleSsl = () => {
+    if (sslToggleEnabled) {
+      if (isKafkaSecurityProtocol(securityProtocol)) {
+        previousSecurityProtocolRef.current = securityProtocol;
+      }
+      setSslToggleEnabled(false);
+      onChange("target.cluster.security.protocol", "PLAINTEXT");
+      return;
+    }
+
+    setSslToggleEnabled(true);
+    onChange("target.cluster.security.protocol", previousSecurityProtocolRef.current);
+  };
+
+  const securityModeOptions = sslToggleEnabled
+    ? KAFKA_SECURITY_MODE_OPTIONS
+    : [{ value: "PLAINTEXT", label: "PLAINTEXT" }];
 
   return (
     <section className="space-y-4 rounded-lg border p-4">
@@ -713,19 +783,55 @@ function KafkaSecurityCertificateFields({
       </div>
 
       <DestinationField
+        label="Use SSL"
+        optional
+        tooltip="Enable SSL for the target Kafka connection. The current SASL mode is preserved when SSL is toggled."
+      >
+        <button
+          type="button"
+          role="switch"
+          aria-label="Use SSL"
+          aria-checked={sslToggleEnabled}
+          onClick={toggleSsl}
+          className={cn(
+            "flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-left transition-colors",
+            sslToggleEnabled
+              ? "border-red-400 bg-red-50/70"
+              : "border-border bg-muted/20 hover:bg-muted/40"
+          )}
+        >
+          <span className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className={cn(
+                "relative inline-flex h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors",
+                sslToggleEnabled ? "bg-red-500" : "bg-muted-foreground/40"
+              )}
+            >
+              <span
+                className={cn(
+                  "h-5 w-5 rounded-full bg-white shadow-sm transition-transform",
+                  sslToggleEnabled ? "translate-x-5" : "translate-x-0"
+                )}
+              />
+            </span>
+            <span className="text-sm font-medium">
+              {sslToggleEnabled ? "SSL enabled" : "SSL disabled"}
+            </span>
+          </span>
+          <span className="text-muted-foreground text-xs">{sslToggleEnabled ? "On" : "Off"}</span>
+        </button>
+      </DestinationField>
+
+      <DestinationField
         label="Target Kafka Security Mode"
         required
-        tooltip="Select PLAINTEXT, SSL, SASL_PLAINTEXT, or SASL_SSL for the target Kafka connection."
+        tooltip="When SSL is disabled, only PLAINTEXT is available. Enable SSL to access all Kafka security modes."
       >
         <SelectDropdown
           value={securityProtocol}
-          onChange={(value) => onChange("target.cluster.security.protocol", value)}
-          options={[
-            { value: "PLAINTEXT", label: "PLAINTEXT" },
-            { value: "SSL", label: "SSL" },
-            { value: "SASL_PLAINTEXT", label: "SASL_PLAINTEXT" },
-            { value: "SASL_SSL", label: "SASL_SSL" },
-          ]}
+          onChange={handleSecurityProtocolChange}
+          options={securityModeOptions}
         />
       </DestinationField>
 
@@ -813,7 +919,7 @@ function KafkaSecurityCertificateFields({
             tooltip="Enable this when the target Kafka cluster requires Kafka Connect to present a client certificate."
           >
             <SelectDropdown
-              value={config["ui.use_mtls"] ?? "true"}
+              value={mtlsValue}
               onChange={(value) => onChange("ui.use_mtls", value)}
               options={[
                 { value: "false", label: "False" },

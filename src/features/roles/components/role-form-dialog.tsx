@@ -15,8 +15,16 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LOCAL_PROJECT_FEATURES } from "@/features/access-control/access-control.constants";
-import { useGroupedFeatures, useRoleFeatures, useRoleMutations } from "@/features/access-control/access-control.hooks";
-import type { FeatureGroupResponse, RoleDto, RoleRequest } from "@/features/access-control/access-control.types";
+import {
+  useGroupedFeatures,
+  useRoleFeatures,
+  useRoleMutations,
+} from "@/features/access-control/access-control.hooks";
+import type {
+  FeatureGroupResponse,
+  RoleDto,
+  RoleRequest,
+} from "@/features/access-control/access-control.types";
 
 type RoleFormDialogProps = {
   open: boolean;
@@ -26,7 +34,9 @@ type RoleFormDialogProps = {
 
 const ROLE_NAME_MAX_LENGTH = 50;
 
-const getGrantedFeatureIds = (groups?: Array<Record<string, Array<{ featureId: string; isGranted: boolean }>>>) =>
+const getGrantedFeatureIds = (
+  groups?: Array<Record<string, Array<{ featureId: string; isGranted: boolean }>>>
+) =>
   groups
     ?.flatMap((group) => Object.values(group).flat())
     .filter((feature) => feature.isGranted)
@@ -34,20 +44,64 @@ const getGrantedFeatureIds = (groups?: Array<Record<string, Array<{ featureId: s
     .filter(Number.isFinite) ?? [];
 
 const localFeatureGroups: FeatureGroupResponse[] = Object.entries(
-  LOCAL_PROJECT_FEATURES.reduce<Record<string, FeatureGroupResponse["features"]>>((groups, feature) => {
-    groups[feature.category] = [
-      ...(groups[feature.category] ?? []),
-      {
-        id: feature.id,
-        featureName: feature.featureName,
-        description: feature.description ?? undefined,
-        category: feature.category,
-      },
-    ];
+  LOCAL_PROJECT_FEATURES.reduce<Record<string, FeatureGroupResponse["features"]>>(
+    (groups, feature) => {
+      groups[feature.category] = [
+        ...(groups[feature.category] ?? []),
+        {
+          id: feature.id,
+          featureName: feature.featureName,
+          description: feature.description ?? undefined,
+          category: feature.category,
+        },
+      ];
 
-    return groups;
-  }, {})
+      return groups;
+    },
+    {}
+  )
 ).map(([category, features]) => ({ category, features }));
+
+const mergeFeatureGroups = (remoteGroups?: FeatureGroupResponse[]) => {
+  if (!remoteGroups?.length) {
+    return localFeatureGroups;
+  }
+
+  const mergedGroups = remoteGroups.map((group) => ({
+    ...group,
+    features: [...group.features],
+  }));
+  const groupsByCategory = new Map(mergedGroups.map((group) => [group.category, group]));
+
+  localFeatureGroups.forEach((localGroup) => {
+    const existingGroup = groupsByCategory.get(localGroup.category);
+
+    if (!existingGroup) {
+      const localGroupCopy = {
+        ...localGroup,
+        features: [...localGroup.features],
+      };
+      mergedGroups.push(localGroupCopy);
+      groupsByCategory.set(localGroup.category, localGroupCopy);
+      return;
+    }
+
+    localGroup.features.forEach((localFeature) => {
+      const isAlreadyRegistered = existingGroup.features.some(
+        (remoteFeature) =>
+          remoteFeature.id === localFeature.id ||
+          remoteFeature.featureName.trim().toLowerCase() ===
+            localFeature.featureName.trim().toLowerCase()
+      );
+
+      if (!isAlreadyRegistered) {
+        existingGroup.features.push(localFeature);
+      }
+    });
+  });
+
+  return mergedGroups;
+};
 
 export function RoleFormDialog({ open, role, onOpenChange }: RoleFormDialogProps) {
   const isEdit = Boolean(role?.id);
@@ -62,8 +116,7 @@ export function RoleFormDialog({ open, role, onOpenChange }: RoleFormDialogProps
   const mutations = useRoleMutations();
 
   const groupedFeatures = useMemo(() => {
-    const remoteGroups = featureGroupsResponse?.data;
-    return remoteGroups?.length ? remoteGroups : localFeatureGroups;
+    return mergeFeatureGroups(featureGroupsResponse?.data);
   }, [featureGroupsResponse?.data]);
 
   const grantedFeatureIds = useMemo(
@@ -146,7 +199,10 @@ export function RoleFormDialog({ open, role, onOpenChange }: RoleFormDialogProps
               />
             </div>
             <label className="flex items-center gap-2 text-sm md:col-span-2">
-              <Checkbox checked={isActive} onCheckedChange={(checked) => setIsActive(Boolean(checked))} />
+              <Checkbox
+                checked={isActive}
+                onCheckedChange={(checked) => setIsActive(Boolean(checked))}
+              />
               Active role
             </label>
           </div>
@@ -154,14 +210,16 @@ export function RoleFormDialog({ open, role, onOpenChange }: RoleFormDialogProps
           <div className="flex items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-semibold">Features</h3>
-              <p className="text-muted-foreground text-sm">Select the feature access granted to this role.</p>
+              <p className="text-muted-foreground text-sm">
+                Select the feature access granted to this role.
+              </p>
             </div>
             <Badge variant="secondary">{featuresId.length} selected</Badge>
           </div>
 
           <div className="grid max-h-[42vh] gap-3 overflow-y-auto rounded-lg border p-3 md:grid-cols-2">
             {groupedFeatures.map((group) => (
-              <div key={group.category} className="rounded-lg border bg-muted/20 p-4">
+              <div key={group.category} className="bg-muted/20 rounded-lg border p-4">
                 <div className="mb-3 text-sm font-semibold">{group.category}</div>
                 <div className="grid gap-2">
                   {group.features.map((feature) => (
@@ -173,7 +231,9 @@ export function RoleFormDialog({ open, role, onOpenChange }: RoleFormDialogProps
                       <span className="grid gap-0.5">
                         <span>{feature.featureName}</span>
                         {feature.description && (
-                          <span className="text-muted-foreground text-xs">{feature.description}</span>
+                          <span className="text-muted-foreground text-xs">
+                            {feature.description}
+                          </span>
                         )}
                       </span>
                     </label>
@@ -196,7 +256,11 @@ export function RoleFormDialog({ open, role, onOpenChange }: RoleFormDialogProps
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={!name.trim() || !featuresId.length || isPending}>
-            {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            {isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4" />
+            )}
             Save role
           </Button>
         </DialogFooter>

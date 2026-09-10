@@ -22,6 +22,30 @@ describe("access-control constants and feature matching", () => {
         (feature) => feature.featureKey === feature.featureKey.toUpperCase()
       )
     ).toBe(true);
+    expect(LOCAL_PROJECT_FEATURES).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          featureKey: "READ_METADATA",
+          featureName: "Read Metadata",
+          action: "READ",
+        }),
+        expect.objectContaining({
+          featureKey: "CREATE_METADATA",
+          featureName: "Create Metadata",
+          action: "CREATE",
+        }),
+        expect.objectContaining({
+          featureKey: "UPDATE_METADATA",
+          featureName: "Update Metadata",
+          action: "UPDATE",
+        }),
+        expect.objectContaining({
+          featureKey: "DELETE_METADATA",
+          featureName: "Delete Metadata",
+          action: "DELETE",
+        }),
+      ])
+    );
   });
 
   it("normalizes feature identifiers and keys consistently", () => {

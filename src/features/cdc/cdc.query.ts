@@ -43,6 +43,9 @@ export function cdcConnectorConfigQueryOptions(params: TCdcConnectorConfigParams
   return queryOptions({
     queryKey: cdcKeys.connectorConfig(params),
     queryFn: () => getCdcConnectorConfig(params),
+    // Edit forms must reflect the current connector configuration every time they are opened.
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 }
 

@@ -1156,38 +1156,111 @@ function SourceDraftPreview({
   databaseType: SourceDatabaseType | "";
   config: Record<string, string>;
 }) {
-  const previewItems = [
-    ["Database Type", DATABASE_PROFILES[databaseType as SourceDatabaseType]?.label ?? "-"],
-    ["Connector Name", config.name],
-    ["Connector Class", config["connector.class"]],
-    ["Task Max", config["tasks.max"]],
+  const previewSections = getSourcePreviewSections(databaseType, config);
+
+  return (
+    <div className="divide-border max-h-[62vh] divide-y overflow-y-auto py-2">
+      {previewSections.map((section) => (
+        <section key={section.title} className="space-y-3 py-5 first:pt-2">
+          <h3 className="text-foreground text-sm font-semibold">{section.title}</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {section.items.map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <p className="text-muted-foreground text-xs">{label}</p>
+                <p className="text-foreground truncate pt-1 text-sm font-medium">{value || "-"}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+type SourcePreviewItem = readonly [label: string, value: string | undefined];
+
+type SourcePreviewSection = {
+  title: string;
+  items: SourcePreviewItem[];
+};
+
+function getSourcePreviewSections(
+  databaseType: SourceDatabaseType | "",
+  config: Record<string, string>
+): SourcePreviewSection[] {
+  const databaseConnectionItems: SourcePreviewItem[] = [
     ["Database Hostname", config["database.hostname"]],
     ["Database Port", config["database.port"]],
     ["Database Username", config["database.user"]],
     ["Database Password", config["database.password"] ? "••••••••••••" : ""],
-    ["Database Name", config["database.dbname"]],
-    ["Schema Include List", config["schema.include.list"]],
-    ["Table Include List", config["table.include.list"]],
-    ["Snapshot Mode", config["snapshot.mode"]],
-    ["Publication Name", config["publication.name"]],
-    ["Publication Autocreate Mode", config["publication.autocreate.mode"]],
-  ] as const;
+  ];
 
-  return (
-    <div className="divide-border max-h-[62vh] divide-y overflow-y-auto py-2">
-      <section className="space-y-3 py-5 first:pt-2">
-        <h3 className="text-foreground text-sm font-semibold">Source Connector Configuration</h3>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {previewItems.map(([label, value]) => (
-            <div key={label} className="min-w-0">
-              <p className="text-muted-foreground text-xs">{label}</p>
-              <p className="text-foreground truncate pt-1 text-sm font-medium">{value || "-"}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-    </div>
+  if (databaseType === "MYSQL" || databaseType === "MARIADB") {
+    databaseConnectionItems.push(["Database Include List", config["database.include.list"]]);
+  } else if (databaseType === "SQLSERVER") {
+    databaseConnectionItems.push(
+      ["Database Names", config["database.names"]],
+      ["Database Encrypt", config["database.encrypt"]]
+    );
+  } else if (databaseType === "ORACLEDB") {
+    databaseConnectionItems.push(
+      ["CDB / Database Name", config["database.dbname"]],
+      ["PDB Name", config["database.pdb.name"]]
+    );
+  } else {
+    databaseConnectionItems.push(
+      ["Database Name", config["database.dbname"]],
+      ["SSL Mode", config["database.sslmode"]],
+      ["SSL Root Certificate", config["database.sslrootcert"]],
+      ["SSL Client Certificate", config["database.sslcert"]],
+      ["SSL Client Key", config["database.sslkey"]]
+    );
+  }
+
+  const sourceScopeItems: SourcePreviewItem[] = [];
+
+  if (databaseType !== "MYSQL" && databaseType !== "MARIADB") {
+    sourceScopeItems.push(["Schema Include List", config["schema.include.list"]]);
+  }
+
+  sourceScopeItems.push(
+    ["Table Include List", config["table.include.list"]],
+    ["Snapshot Include Collection List", config["snapshot.include.collection.list"]]
   );
+
+  const captureItems: SourcePreviewItem[] = [["Snapshot Mode", config["snapshot.mode"]]];
+
+  if (databaseType === "POSTGRESQL") {
+    captureItems.push(
+      ["Publication Name", config["publication.name"]],
+      ["Slot Name", config["slot.name"]],
+      ["Plugin Name", config["plugin.name"]],
+      ["Tombstones On Delete", config["tombstones.on.delete"]],
+      ["Publication Autocreate Mode", config["publication.autocreate.mode"]]
+    );
+  } else if (databaseType === "ORACLEDB") {
+    captureItems.push(
+      ["Tombstones On Delete", config["tombstones.on.delete"]],
+      ["Decimal Handling Mode", config["decimal.handling.mode"]]
+    );
+  } else {
+    captureItems.push(["Tombstones On Delete", config["tombstones.on.delete"]]);
+  }
+
+  return [
+    {
+      title: "Source Connector Configuration",
+      items: [
+        ["Database Type", DATABASE_PROFILES[databaseType as SourceDatabaseType]?.label ?? "-"],
+        ["Connector Name", config.name],
+        ["Connector Class", config["connector.class"]],
+        ["Task Max", config["tasks.max"]],
+      ],
+    },
+    { title: "Database Connection", items: databaseConnectionItems },
+    { title: "Source Object Scope", items: sourceScopeItems },
+    { title: "CDC / Snapshot", items: captureItems },
+  ];
 }
 
 function DatabaseConnectionStatusBanner({
@@ -1201,11 +1274,11 @@ function DatabaseConnectionStatusBanner({
 }) {
   if (status === "connected") {
     return (
-      <div className="flex items-center gap-4 rounded-lg border border-teal-400 bg-teal-50/70 px-4 py-4">
-        <CircleCheck className="h-6 w-6 shrink-0 text-teal-500" />
+      <div className="flex items-center gap-4 rounded-lg border border-teal-400 bg-teal-50/70 px-4 py-4 dark:border-teal-500/70 dark:bg-teal-950/60">
+        <CircleCheck className="h-6 w-6 shrink-0 text-teal-500 dark:text-teal-300" />
         <div>
           <p className="text-foreground text-sm font-semibold">Database Connected</p>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-muted-foreground text-sm dark:text-teal-100/85">
             The database connection is active and responding normally
           </p>
         </div>
@@ -1215,12 +1288,12 @@ function DatabaseConnectionStatusBanner({
 
   if (status === "failed") {
     return (
-      <div className="flex items-center justify-between rounded-lg border border-red-400 bg-red-50/70 px-4 py-3">
+      <div className="flex items-center justify-between rounded-lg border border-red-400 bg-red-50/70 px-4 py-3 dark:border-red-500/70 dark:bg-red-950/60">
         <div className="flex items-center gap-3">
-          <AlertTriangle className="h-5 w-5 shrink-0 text-red-500" />
+          <AlertTriangle className="h-5 w-5 shrink-0 text-red-500 dark:text-red-300" />
           <div>
             <p className="text-foreground text-sm font-semibold">Database Connection Failed</p>
-            <p className="text-muted-foreground text-xs">
+            <p className="text-muted-foreground text-xs dark:text-red-100/85">
               Check the host, port, database, username, and password, then run the test again
             </p>
           </div>
@@ -1228,7 +1301,7 @@ function DatabaseConnectionStatusBanner({
         <Button
           variant="outline"
           size="sm"
-          className="shrink-0 text-xs"
+          className="shrink-0 text-xs dark:border-red-300/60 dark:bg-red-950/40 dark:text-red-50 dark:hover:bg-red-900/70 dark:disabled:opacity-75"
           disabled={!canRunTest}
           onClick={onRunTest}
         >
@@ -1241,12 +1314,12 @@ function DatabaseConnectionStatusBanner({
   const isTesting = status === "testing";
 
   return (
-    <div className="flex items-center justify-between rounded-lg border border-blue-400 bg-blue-50/60 px-4 py-3">
+    <div className="flex items-center justify-between rounded-lg border border-blue-400 bg-blue-50/60 px-4 py-3 dark:border-blue-500/70 dark:bg-blue-950/60">
       <div className="flex items-center gap-3">
-        <Link2 className="h-5 w-5 shrink-0 text-blue-500" />
+        <Link2 className="h-5 w-5 shrink-0 text-blue-500 dark:text-blue-300" />
         <div>
           <p className="text-foreground text-sm font-semibold">Database Connection Test</p>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground text-xs dark:text-blue-100/85">
             Run a connection test to ensure the database is reachable
           </p>
         </div>
@@ -1254,7 +1327,7 @@ function DatabaseConnectionStatusBanner({
       <Button
         variant="outline"
         size="sm"
-        className="shrink-0 text-xs"
+        className="shrink-0 text-xs dark:border-blue-300/60 dark:bg-blue-900/50 dark:text-blue-50 dark:hover:bg-blue-800/70 dark:disabled:opacity-75"
         disabled={!canRunTest || isTesting}
         onClick={onRunTest}
       >
@@ -1455,9 +1528,9 @@ function SourceStepper({
 
   return (
     <div className="relative mt-2 mb-6 flex shrink-0 items-start overflow-visible py-2">
-      <div className="bg-muted absolute top-5 left-[10%] h-0.5 w-[80%]" />
+      <div className="bg-muted absolute top-5 left-[10%] h-0.5 w-[80%] dark:bg-neutral-700" />
       <div
-        className="absolute top-5 left-[10%] h-0.5 bg-red-500 transition-all duration-300"
+        className="absolute top-5 left-[10%] h-0.5 bg-red-500 transition-all duration-300 dark:bg-red-400"
         style={{ width: progressWidth }}
       />
       {steps.map((step, index) => {
@@ -1469,17 +1542,17 @@ function SourceStepper({
             type="button"
             disabled={!completed}
             onClick={() => onStepChange(stepNumber)}
-            className="flex w-full min-w-0 cursor-pointer flex-col items-center gap-2 rounded-md text-center transition-opacity outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:opacity-100"
+            className="flex w-full min-w-0 cursor-pointer flex-col items-center gap-2 rounded-md text-center transition-opacity outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:opacity-100 dark:focus-visible:ring-red-400 dark:disabled:opacity-100"
             aria-current={stepNumber === currentStep ? "step" : undefined}
           >
             <span
               className={cn(
                 "flex h-6 w-6 items-center justify-center rounded-full transition-colors",
                 completed
-                  ? "bg-background border-2 border-red-500 text-red-500"
+                  ? "bg-background border-2 border-red-500 text-red-500 dark:border-red-400 dark:text-red-300"
                   : stepNumber === currentStep
-                    ? "bg-background border-2 border-red-500"
-                    : "bg-muted"
+                    ? "bg-background border-2 border-red-500 dark:border-red-400"
+                    : "bg-muted border border-neutral-300 dark:border-neutral-600 dark:bg-neutral-800"
               )}
             >
               {completed && <Check className="h-3.5 w-3.5" />}
@@ -1488,8 +1561,8 @@ function SourceStepper({
               className={cn(
                 "text-[10px] leading-[1.15] whitespace-pre-wrap",
                 stepNumber === currentStep
-                  ? "text-foreground font-semibold"
-                  : "text-muted-foreground/60"
+                  ? "text-foreground font-semibold dark:text-white"
+                  : "text-muted-foreground/60 dark:text-neutral-300"
               )}
             >
               {step.label}

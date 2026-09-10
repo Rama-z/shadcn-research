@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthUser } from "@/lib/auth";
 import { setStoredAuth } from "@/lib/auth";
 import { useAuthStore } from "@/store/auth-store";
+import { useMetadataBreadcrumbStore } from "@/store/metadata-breadcrumb-store";
 import { useThemeStore } from "@/store/theme-store";
 
 const { useRouterStateMock, useLogoutMutationMock } = vi.hoisted(() => ({
@@ -40,6 +41,7 @@ beforeEach(() => {
     .mockImplementation(({ select }) => select({ location: { pathname: "/users" } }));
   useAuthStore.getState().logout();
   useAuthStore.getState().login(user);
+  useMetadataBreadcrumbStore.getState().clearBreadcrumb();
   setStoredAuth({ token: "access-token", refreshToken: "refresh-token", user });
   useLogoutMutationMock.mockReset().mockReturnValue(logoutMutation);
   logoutMutation.mutate.mockReset();
@@ -75,5 +77,20 @@ describe("Navbar", () => {
     render(<Navbar />);
 
     expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("Page");
+  });
+
+  it("renders the API-backed label for a metadata detail route", () => {
+    useRouterStateMock.mockImplementation(({ select }) =>
+      select({ location: { pathname: "/metadata/624929" } })
+    );
+    useMetadataBreadcrumbStore.getState().setBreadcrumb("624929", "Huawei 4G");
+
+    render(<Navbar />);
+
+    const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(breadcrumb).toHaveTextContent("Data Management");
+    expect(breadcrumb).toHaveTextContent("Metadata");
+    expect(breadcrumb).toHaveTextContent("Huawei 4G");
+    expect(breadcrumb).not.toHaveTextContent("Page");
   });
 });

@@ -11,8 +11,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuthStore } from "@/store/auth-store";
+import { useMetadataBreadcrumbStore } from "@/store/metadata-breadcrumb-store";
 import { useThemeStore } from "@/store/theme-store";
 import { useLogoutMutation } from "@/features/auth/auth.hooks";
+import { findMetadataSelection } from "@/features/metadata/components/metadata-data";
 import { getStoredAuth } from "@/lib/auth";
 
 // ─── Route → Breadcrumb map ────────────────────────
@@ -41,7 +43,21 @@ const routeBreadcrumbs: Record<string, BreadcrumbEntry> = {
 
 function Breadcrumb() {
   const location = useRouterState({ select: (s) => s.location });
-  const entry = routeBreadcrumbs[location.pathname] ?? { page: "Page" };
+  const metadataDetailId = location.pathname.match(/^\/metadata\/([^/]+)$/)?.[1];
+  const decodedMetadataId = metadataDetailId ? decodeURIComponent(metadataDetailId) : undefined;
+  const storedMetadataId = useMetadataBreadcrumbStore((state) => state.metadataId);
+  const storedMetadataLabel = useMetadataBreadcrumbStore((state) => state.label);
+  const metadataSelection = decodedMetadataId
+    ? findMetadataSelection(decodedMetadataId)
+    : undefined;
+  const metadataLabel =
+    storedMetadataId === decodedMetadataId ? storedMetadataLabel : metadataSelection?.row.metric;
+  const entry = decodedMetadataId
+    ? {
+        category: ["Data Management", "Metadata"],
+        page: metadataLabel ?? "Metadata Detail",
+      }
+    : (routeBreadcrumbs[location.pathname] ?? { page: "Page" });
   const categories = Array.isArray(entry.category)
     ? entry.category
     : entry.category

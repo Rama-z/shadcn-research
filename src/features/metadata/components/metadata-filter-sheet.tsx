@@ -1,9 +1,7 @@
-import { useState, useCallback } from "react";
+import { useCallback, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
   SheetContent,
@@ -12,25 +10,24 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { EMPTY_METADATA_FILTERS } from "@/shared/constant/filterContent";
 
 // ─── Filter option definitions ──────────────────────
 const FILTER_OPTIONS = {
-  neName: {
-    label: "NE Name",
-    options: ["SkyWave", "Next Wave", "Virelia"],
+  source: {
+    label: "Source",
+    options: ["All", "RAW File", "ICAM"],
   },
-  neType: {
-    label: "NE Type",
-    options: ["Core", "Non-Core"],
-  },
-  vendor: {
-    label: "Vendor",
-    options: ["Ericsson", "Huawei", "ZTE"],
-  },
-  technology: {
-    label: "Technology",
-    options: ["2G", "4G", "5G"],
+  type: {
+    label: "Type",
+    options: ["All", "String", "Int"],
   },
 } as const;
 
@@ -38,10 +35,8 @@ const FILTER_OPTIONS = {
 export type FilterKey = keyof typeof FILTER_OPTIONS;
 
 export interface MetadataFilters {
-  neName: string[];
-  neType: string[];
-  vendor: string[];
-  technology: string[];
+  source: string[];
+  type: string[];
 }
 
 interface MetadataFilterSheetProps {
@@ -70,15 +65,11 @@ export function MetadataFilterSheet({
     [filters, onOpenChange]
   );
 
-  // Toggle a single checkbox value
-  const toggleValue = (key: FilterKey, value: string) => {
-    setDraft((prev) => {
-      const current = prev[key];
-      const next = current.includes(value)
-        ? current.filter((v) => v !== value)
-        : [...current, value];
-      return { ...prev, [key]: next };
-    });
+  const selectValue = (key: FilterKey, value: string) => {
+    setDraft((prev) => ({
+      ...prev,
+      [key]: value === "All" ? [] : [value],
+    }));
   };
 
   const handleReset = () => {
@@ -100,7 +91,7 @@ export function MetadataFilterSheet({
         showCloseButton
       >
         {/* ── Header ─────────────────────────────────── */}
-        <SheetHeader className="px-4 pb-0 pt-4">
+        <SheetHeader className="px-4 pt-4 pb-0">
           <SheetTitle className="text-base font-semibold">Filters</SheetTitle>
           <SheetDescription>Filter the data based on your preferences</SheetDescription>
         </SheetHeader>
@@ -108,39 +99,32 @@ export function MetadataFilterSheet({
         {/* ── Body ───────────────────────────────────── */}
         <div className="flex-1 overflow-y-auto px-4 py-4">
           <div className="flex flex-col gap-4">
-            {filterKeys.map((key, idx) => {
+            {filterKeys.map((key) => {
               const group = FILTER_OPTIONS[key];
               return (
-                <div key={key}>
-                  {/* Separator between groups */}
-                  {idx > 0 && <Separator className="mb-4" />}
-
-                  {/* Group label */}
-                  <Label className="mb-1 block text-sm font-medium text-foreground">
+                <div className="grid gap-2" key={key}>
+                  <Label className="text-foreground text-sm font-medium" htmlFor={`filter-${key}`}>
                     {group.label}
                   </Label>
-
-                  {/* Checkbox list */}
-                  <div className="mt-1 flex flex-col gap-1">
-                    {group.options.map((option) => {
-                      const checked = draft[key].includes(option);
-                      const id = `filter-${key}-${option}`;
-                      return (
-                        <label
-                          key={option}
-                          htmlFor={id}
-                          className="flex h-6 cursor-pointer items-center gap-2"
-                        >
-                          <Checkbox
-                            id={id}
-                            checked={checked}
-                            onCheckedChange={() => toggleValue(key, option)}
-                          />
-                          <span className="text-sm text-muted-foreground">{option}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
+                  <Select
+                    onValueChange={(value) => selectValue(key, value)}
+                    value={draft[key][0] ?? "All"}
+                  >
+                    <SelectTrigger
+                      aria-label={group.label}
+                      className="bg-primary-background h-9"
+                      id={`filter-${key}`}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="bg-primary-background">
+                      {group.options.map((option) => (
+                        <SelectItem key={option} value={option}>
+                          {option}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               );
             })}
@@ -154,7 +138,7 @@ export function MetadataFilterSheet({
           </Button>
           <Button
             size="lg"
-            className="bg-blue-950 text-neutral-50 hover:bg-blue-900"
+            className="bg-general-primary text-general-primary-foreground hover:bg-general-primary/90"
             onClick={handleApply}
           >
             Apply Filters
