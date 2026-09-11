@@ -8,6 +8,7 @@ import {
   TTimelinessData,
   TValidityData,
 } from "@/types";
+import type { TActivityLogEntry } from "@/features/activity-log/activity-log.types";
 import { TTableColumn } from "../types";
 
 export const Reference2GNetworkColumns: TTableColumn<T2GData>[] = [
@@ -133,4 +134,22 @@ export const CdcConnectorColumn: TTableColumn<TCdcConnectorData>[] = [
   { key: "topicKafka", label: "Topic Kafka", className: "min-w-[280px]" },
   { key: "status", label: "Connector Status", cellVariant: "connectorStatus" },
   { key: "action", label: "Action", cellVariant: "connectorAction", sortable: false },
+];
+
+export const ActivityLogColumns: TTableColumn<TActivityLogEntry>[] = [
+  { key: "username", label: "Username", sortable: true },
+  { key: "activityLog", label: "Activity", sortable: true },
+  {
+    key: "activityDate",
+    label: "Date",
+    sortable: true,
+    render: (row) => {
+      if (!row.activityDate) return "-";
+      const d = new Date(row.activityDate);
+      const day = String(d.getDate()).padStart(2, "0");
+      const month = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()];
+      const year = d.getFullYear();
+      return `${day} ${month} ${year}`;
+    },
+  },
 ];

@@ -83,4 +83,7 @@ export const API_ENDPOINTS = {
   METADATA: {
     GET_LIST: "/reference/api/v1/metadata-reference/search",
   },
+  ACTIVITY_LOG: {
+    GET_LIST: "/user/api/activities",
+  },
 };

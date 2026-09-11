@@ -287,3 +287,7 @@ export const EMPTY_DATA_VALIDITY_FILTERS: TFilters<typeof DATA_COMPLETENESS_FILT
   neType: [],
   region: [],
 };
+
+export const ACTIVITY_LOG_FILTER_OPTIONS = {} as const satisfies TFilterOptions;
+
+export const EMPTY_ACTIVITY_LOG_FILTERS: TFilters<typeof ACTIVITY_LOG_FILTER_OPTIONS> = {};
