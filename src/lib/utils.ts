@@ -21,7 +21,7 @@ export function formatNumber(number: number) {
   return new Intl.NumberFormat("id-ID").format(number);
 }
 
-import type { CrudFilter, CrudSort } from "@/types/data-provider";
+import type { CrudFilter, CrudSort } from "@/types/crud-query";
 
 export const generateSort = (sorters?: CrudSort[]) => {
   if (sorters && sorters.length > 0) {
@@ -43,7 +43,7 @@ export const generateSort = (sorters?: CrudSort[]) => {
 };
 
 export const generateFilter = (filters?: CrudFilter[]) => {
-  const query: { [key: string]: string } = {};
+  const query: Record<string, unknown> = {};
 
   if (filters) {
     filters.map((filter) => {

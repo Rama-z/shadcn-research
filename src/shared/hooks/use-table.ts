@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
-import { TFilters, TFilterOptions, TTableQueryParams } from "../types";
-import { TFilterKey } from "@/components/organisms/established-table/types";
+import type { TFilterOptions, TFilters } from "../types/filterTypes";
+import type { TTableQueryParams } from "../types/global-types";
+
+type TFilterKey<T> = keyof T;
 
 type SortDir = "asc" | "desc" | null;
 

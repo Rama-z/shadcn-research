@@ -1,15 +1,4 @@
 export const API_ENDPOINTS = {
-  AUTH: {
-    LOGIN: "/user/api/v1/public/login",
-    CHECK_SESSION: "/user/api/v1/public/check-session",
-    OTP_SEND: "/user/api/v1/public/auth/otp/send",
-    LOGOUT: "/user/api/v1/public/logout",
-    RE_REQUEST_TOKEN: "/user/api/v1/public/refresh",
-    OTP_VERIFY: "/user/api/v1/public/auth/otp/verify",
-    PASSWORD_FORGOT: "/user/api/v1/public/password/forgot",
-    PASSWORD_RESET_VERIFY: "/user/api/v1/public/password/reset/verify",
-    PASSWORD_RESET: "/user/api/v1/public/password/reset",
-  },
   ROLES: {
     GET_LIST: "user/api/v1/roles",
     GET_FEATURES: "user/api/v1/roles/features",
@@ -79,11 +68,5 @@ export const API_ENDPOINTS = {
   ISSUANCE: {
     ISSUE: "v1/issuance/issue", // form license
     SIGN_DOWNLOAD: "/v1/issuance/sign/download",
-  },
-  METADATA: {
-    GET_LIST: "/reference/api/v1/metadata-reference/search",
-  },
-  ACTIVITY_LOG: {
-    GET_LIST: "/user/api/activities",
   },
 };

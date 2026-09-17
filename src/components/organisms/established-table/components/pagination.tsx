@@ -1,6 +1,13 @@
 import { MoreHorizontal } from "lucide-react";
 
-import * as Components from "@/components";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 import { TPaginationProps } from "../types";
 
@@ -23,44 +30,44 @@ export function Pagination({
         <span className="text-sm font-medium text-foreground">
           Showing {startEntry} to {endEntry} of {totalData} entries
         </span>
-        <Components.Select
+        <Select
           value={String(rowsPerPage)}
           onValueChange={(val) => {
             setRowsPerPage(Number(val));
             setCurrentPage(1);
           }}
         >
-          <Components.SelectTrigger className="h-8 w-[70px]">
-            <Components.SelectValue />
-          </Components.SelectTrigger>
-          <Components.SelectContent className="bg-background">
+          <SelectTrigger className="h-8 w-[70px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent className="bg-background">
             {[5, 10, 20, 50].map((n) => (
-              <Components.SelectItem key={n} value={String(n)}>
+              <SelectItem key={n} value={String(n)}>
                 {n}
-              </Components.SelectItem>
+              </SelectItem>
             ))}
-          </Components.SelectContent>
-        </Components.Select>
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Page navigation */}
       <div className="flex items-center gap-1">
-        <Components.Button
+        <Button
           variant="ghost"
           size="sm"
           disabled={currentPage <= 1}
           onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
         >
           Previous
-        </Components.Button>
+        </Button>
 
         {getPageNumbers().map((page, idx) =>
           page === "ellipsis" ? (
-            <Components.Button key={`e-${idx}`} variant="ghost" size="sm" disabled>
+            <Button key={`e-${idx}`} variant="ghost" size="sm" disabled>
               <MoreHorizontal className="h-4 w-4" />
-            </Components.Button>
+            </Button>
           ) : (
-            <Components.Button
+            <Button
               key={`${page}-${idx}`}
               variant={page === currentPage ? "outline-solid" : "ghost"}
               size="sm"
@@ -68,18 +75,18 @@ export function Pagination({
               className={page === currentPage ? "shadow-2xs border-border" : ""}
             >
               {page}
-            </Components.Button>
+            </Button>
           )
         )}
 
-        <Components.Button
+        <Button
           variant="ghost"
           size="sm"
           disabled={currentPage >= totalPages}
           onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
         >
           Next
-        </Components.Button>
+        </Button>
       </div>
     </div>
   );

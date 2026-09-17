@@ -1,4 +1,4 @@
-import type { CrudFilter, CrudSort } from "@/types/data-provider";
+import type { CrudFilter, CrudSort } from "@/types/crud-query";
 
 export function generateSort(sorters: CrudSort[]): {
   _sort: string;

@@ -1,28 +1,16 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { Toaster } from "sonner";
-import { router } from "./routes/router.tsx";
-import { useAuthStore } from "@/store/auth-store";
-import { LoginForm } from "./features/auth/components/login-form.tsx";
-import { useEffect, useRef } from "react";
-import { checkSession } from "./features/auth/auth.api";
-import { clearStoredAuth, getStoredAuth, setStoredAuth } from "@/lib/auth";
+import { useEffect } from "react";
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 5 * 60 * 1000,
-      retry: 1,
-    },
-  },
-});
+import { auth, queryClient, router } from "@/app/bootstrap/composition-root";
+import { AuthProvider, useAuth } from "@/app/auth";
 
 import { useThemeStore } from "@/store/theme-store";
 
-function AuthGate() {
-  const { isAuthenticated, isLoading, login, logout, setLoading } = useAuthStore();
+function AppRouter() {
+  const { state } = useAuth();
   const { theme } = useThemeStore();
-  const hasAttemptedRefresh = useRef(false);
 
   useEffect(() => {
     // Initialize theme based on store preference
@@ -34,48 +22,12 @@ function AuthGate() {
   }, [theme]);
 
   useEffect(() => {
-    // Only attempt session check once on mount
-    if (hasAttemptedRefresh.current) return;
-    hasAttemptedRefresh.current = true;
+    if (state.status !== "restoring") void router.invalidate();
+  }, [state]);
 
-    // If already authenticated (shouldn't happen on fresh load, but guard anyway)
-    if (isAuthenticated) {
-      setLoading(false);
-      return;
-    }
-
-    // Check if we have auth data in localStorage
-    const authData = localStorage.getItem("auth");
-    if (!authData) {
-      // No stored auth at all — go straight to login
-      setLoading(false);
-      return;
-    }
-
-    // Validate the existing session via check-session API
-    checkSession()
-      .then((data) => {
-        // Session is still valid — restore it
-        const storedAuth = getStoredAuth();
-        if (storedAuth) {
-          setStoredAuth({
-            ...storedAuth,
-            user: data,
-          });
-        }
-        login(data);
-      })
-      .catch((error) => {
-        // Session invalid — clear stale data and show login
-        clearStoredAuth();
-        logout();
-        console.log("Session check failed:", error);
-      });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (isLoading) {
+  if (state.status === "restoring") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
+      <div className="bg-background flex min-h-screen items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <div className="flex h-14 w-14 animate-pulse items-center justify-center rounded-2xl bg-linear-to-br from-violet-600 to-indigo-600 shadow-lg shadow-violet-500/25">
             <img
@@ -84,14 +36,10 @@ function AuthGate() {
               className="h-10 w-auto object-contain"
             />
           </div>
-          <p className="text-sm text-muted-foreground">Loading...</p>
+          <p className="text-muted-foreground text-sm">Loading...</p>
         </div>
       </div>
     );
-  }
-
-  if (!isAuthenticated) {
-    return <LoginForm />;
   }
 
   return <RouterProvider router={router} />;
@@ -102,13 +50,15 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthGate />
-      <Toaster
-        theme={currentTheme}
-        position="bottom-right"
-        richColors
-        className="pointer-events-auto z-[1000000000]"
-      />
+      <AuthProvider service={auth.service}>
+        <AppRouter />
+        <Toaster
+          theme={currentTheme}
+          position="bottom-right"
+          richColors
+          className="pointer-events-auto z-[1000000000]"
+        />
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

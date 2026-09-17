@@ -1,5 +1,25 @@
 # React + TypeScript + Vite
 
+## Development toolchain
+
+Project menggunakan Node.js 24 LTS dan Yarn Classic 1.22.22. Dengan NVM, aktifkan versi yang tercatat sebelum memasang dependency:
+
+```bash
+nvm use
+yarn install --frozen-lockfile
+```
+
+Quality gate lokal sama dengan pipeline Jenkins:
+
+```bash
+yarn lint
+yarn test
+yarn architecture:check
+yarn build
+```
+
+Jangan memperbarui baseline arsitektur untuk meloloskan dependency baru. `yarn architecture:baseline` hanya digunakan ketika exception legacy benar-benar berkurang atau metadata migrasi diperbarui secara sengaja; review perubahan [`architecture/legacy-allowlist.json`](architecture/legacy-allowlist.json) bersama perubahan kodenya.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

@@ -28,6 +28,9 @@ pipeline {
                     node --version
                     yarn --version
                     docker version
+
+                    test "$(node -p "process.versions.node.split('.')[0]")" = '24'
+                    test "$(yarn --version)" = '1.22.22'
                 '''
 
                 script {
@@ -55,6 +58,24 @@ pipeline {
         stage('Install Dependencies') {
             steps {
                 sh 'yarn install --frozen-lockfile --non-interactive'
+            }
+        }
+
+        stage('Lint') {
+            steps {
+                sh 'yarn lint'
+            }
+        }
+
+        stage('Test') {
+            steps {
+                sh 'yarn test'
+            }
+        }
+
+        stage('Architecture Check') {
+            steps {
+                sh 'yarn architecture:check'
             }
         }
 

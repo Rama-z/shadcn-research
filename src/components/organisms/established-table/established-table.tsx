@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
 import {
   ListFilter,
   Search,
@@ -16,9 +15,19 @@ import {
 
 import { cn } from "@/lib";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import * as Components from "@/components";
-import { TFilterOptions, TFilters, TTableColumn } from "@/shared";
+import type { TFilterOptions, TFilters } from "@/shared/types/filterTypes";
+import type { TTableColumn } from "@/shared/types/global-types";
 
 import useEstablishedTable from "./hooks";
 import { TEstablishedTableProps, TFilterKey } from "./types";
@@ -140,34 +149,6 @@ export function EstablishedTable<D>({
       return Number.isFinite(numericValue) ? <CompletionBar value={numericValue} /> : "-";
     }
 
-    if (col.cellVariant === "connectorLink") {
-      const connectorName = String(value ?? "-");
-      const detailPath =
-        col.key === "sourceConnectorName" ? "/cdc-connector/source" : "/cdc-connector/destination";
-
-      if (connectorName === "-") {
-        return connectorName;
-      }
-
-      return detailPath === "/cdc-connector/source" ? (
-        <Link
-          to="/cdc-connector/source"
-          search={{ connector: connectorName }}
-          className="text-blue-500 hover:text-blue-600 hover:underline"
-        >
-          {connectorName}
-        </Link>
-      ) : (
-        <Link
-          to="/cdc-connector/destination"
-          search={{ connector: connectorName }}
-          className="text-blue-500 hover:text-blue-600 hover:underline"
-        >
-          {connectorName}
-        </Link>
-      );
-    }
-
     if (col.cellVariant === "connectorStatus") {
       const status = String(value ?? "");
       const isRunning = status.toLowerCase() === "running";
@@ -233,7 +214,7 @@ export function EstablishedTable<D>({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-3">
         <div className="relative max-w-sm min-w-[200px] flex-1">
-          <Components.Input
+          <Input
             placeholder="Type your keyword here"
             value={props?.searchQuery}
             onChange={(e) => {
@@ -246,7 +227,7 @@ export function EstablishedTable<D>({
         </div>
         <div className="flex items-center gap-2">
           {props.onRefresh && (
-            <Components.Button
+            <Button
               variant="outline"
               size="icon"
               onClick={props.onRefresh}
@@ -255,9 +236,9 @@ export function EstablishedTable<D>({
               title="Refresh data"
             >
               <RefreshCw className={cn("h-4 w-4", { "animate-spin": props.isRefreshing })} />
-            </Components.Button>
+            </Button>
           )}
-          <Components.Button
+          <Button
             variant="outline"
             size="default"
             className={cn("gap-2", { hidden: !showTableOptions })}
@@ -271,8 +252,8 @@ export function EstablishedTable<D>({
             >
               24
             </Badge> */}
-          </Components.Button>
-          <Components.Button
+          </Button>
+          <Button
             variant="outline"
             size="default"
             className="gap-2"
@@ -280,7 +261,7 @@ export function EstablishedTable<D>({
           >
             <ListFilter className="h-4 w-4" />
             Filter
-          </Components.Button>
+          </Button>
         </div>
       </div>
 
@@ -317,11 +298,11 @@ export function EstablishedTable<D>({
         )}
       >
         <TooltipProvider delayDuration={150}>
-          <Components.Table>
-            <Components.TableHeader>
-              <Components.TableRow className="hover:bg-transparent">
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
                 {visibleColumns?.map((col) => (
-                  <Components.TableHead key={col.key as string} className={col.className}>
+                  <TableHead key={col.key as string} className={col.className}>
                     <SortableHeader
                       label={col.label}
                       sortKey={col.key as string}
@@ -329,22 +310,22 @@ export function EstablishedTable<D>({
                       onSort={props?.handleSort}
                       sortable={col?.sortable}
                     />
-                  </Components.TableHead>
+                  </TableHead>
                 ))}
-                {/* <Components.TableHead>
+                {/* <TableHead>
                 <SortableHeader
                   label="Completion"
                   sortKey="completion"
                   currentSort={sort}
                   onSort={handleSort}
                 />
-              </Components.TableHead> */}
-              </Components.TableRow>
-            </Components.TableHeader>
-            <Components.TableBody>
+              </TableHead> */}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {isLoading ? (
-                <Components.TableRow>
-                  <Components.TableCell
+                <TableRow>
+                  <TableCell
                     colSpan={visibleColumns?.length}
                     className="text-center"
                     style={{ height: `${props.rowsPerPage * 48.05}px` }}
@@ -353,11 +334,11 @@ export function EstablishedTable<D>({
                       <Loader2 className="text-general-foreground h-6 w-6 animate-spin" />
                       <span>Loading data...</span>
                     </div>
-                  </Components.TableCell>
-                </Components.TableRow>
+                  </TableCell>
+                </TableRow>
               ) : props?.data?.length === 0 ? (
-                <Components.TableRow>
-                  <Components.TableCell
+                <TableRow>
+                  <TableCell
                     colSpan={visibleColumns?.length}
                     className="h-80 text-center"
                   >
@@ -378,24 +359,24 @@ export function EstablishedTable<D>({
                           : "There's currently no data associated with this workspace."}
                       </p>
                     </div>
-                  </Components.TableCell>
-                </Components.TableRow>
+                  </TableCell>
+                </TableRow>
               ) : (
                 props?.data?.map((row) => (
-                  <Components.TableRow key={(row as { id: number }).id}>
+                  <TableRow key={(row as { id: number }).id}>
                     {visibleColumns?.map((col) => (
-                      <Components.TableCell
+                      <TableCell
                         key={col.key as string}
                         className={cn("h-12 text-sm", col.className)}
                       >
                         {renderCellValue(row, col)}
-                      </Components.TableCell>
+                      </TableCell>
                     ))}
-                  </Components.TableRow>
+                  </TableRow>
                 ))
               )}
-            </Components.TableBody>
-          </Components.Table>
+            </TableBody>
+          </Table>
         </TooltipProvider>
 
         {/* ── Pagination ────────────────────────────────────── */}

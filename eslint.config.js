@@ -30,5 +30,75 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ["src/features/*/{domain,application}/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(react(?:-dom)?|@tanstack/|axios(?:/|$)|zustand(?:/|$)|sonner(?:/|$))",
+              message: "Domain and Application must remain framework-independent.",
+            },
+            {
+              regex: "(^|/)infrastructure(/|$)|(^|/)presentation(/|$)",
+              message: "Domain and Application cannot depend on outer feature layers.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/features/*/presentation/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^axios(?:/|$)|(^|/)infrastructure(/|$)",
+              message: "Presentation must use an Application contract instead of Infrastructure.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/features/*/infrastructure/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex:
+                "^(react(?:-dom)?|@tanstack/|zustand(?:/|$)|sonner(?:/|$))|(^|/)presentation(/|$)",
+              message: "Infrastructure cannot depend on Presentation or UI frameworks.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/shared/kernel/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex:
+                "^(react(?:-dom)?|@tanstack/|axios(?:/|$)|zustand(?:/|$)|sonner(?:/|$)|@/features/)",
+              message: "Shared kernel must remain framework-independent and feature-agnostic.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   eslintConfigPrettier
 );

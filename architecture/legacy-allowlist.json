@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-09-16T16:30:21+07:00",
+  "legacyFeatures": [],
+  "migratedFeatures": [
+    "access-control",
+    "activity-log",
+    "auth",
+    "cdc",
+    "dashboard",
+    "data-quality",
+    "metadata",
+    "reference"
+  ],
+  "violations": [],
+  "cycles": []
+}

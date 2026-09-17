@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { TFilterOptions, TFilters } from "@/shared";
+import type { TFilterOptions, TFilters } from "@/shared/types/filterTypes";
 import { useSidebarStore } from "@/store/sidebar-store";
 
 const useEstablishedTable = ({

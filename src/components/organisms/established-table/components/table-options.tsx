@@ -1,8 +1,17 @@
 import { useState, useCallback, useRef } from "react";
 import { GripVertical } from "lucide-react";
 
-import * as Components from "@/components";
-import { TTableColumn } from "@/shared";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import type { TTableColumn } from "@/shared/types/global-types";
 
 import { ITableOptionsProps } from "../types";
 
@@ -93,21 +102,21 @@ export function TableOptions<T>({ open, onOpenChange, columns, onApply }: ITable
   }
 
   return (
-    <Components.Sheet open={open} onOpenChange={handleOpenChange}>
-      <Components.SheetContent
+    <Sheet open={open} onOpenChange={handleOpenChange}>
+      <SheetContent
         side="right"
         className="m-5 flex h-[calc(100vh-2.5rem)] flex-col rounded-lg p-0 sm:max-w-md"
         showCloseButton
       >
         {/* ── Header ─────────────────────────────────── */}
-        <Components.SheetHeader className="px-6 pb-0 pt-6">
-          <Components.SheetTitle className="text-base font-semibold">
+        <SheetHeader className="px-6 pb-0 pt-6">
+          <SheetTitle className="text-base font-semibold">
             Configure Column
-          </Components.SheetTitle>
-          <Components.SheetDescription className="text-sm text-muted-foreground">
+          </SheetTitle>
+          <SheetDescription className="text-sm text-muted-foreground">
             Choose which column to display
-          </Components.SheetDescription>
-        </Components.SheetHeader>
+          </SheetDescription>
+        </SheetHeader>
 
         {/* ── Body ───────────────────────────────────── */}
         <div className="flex-1 overflow-y-auto px-6 py-4">
@@ -131,7 +140,7 @@ export function TableOptions<T>({ open, onOpenChange, columns, onApply }: ITable
                   <span className="flex-1 text-sm font-medium text-foreground">{item.label}</span>
 
                   {/* Visibility checkbox */}
-                  <Components.Checkbox
+                  <Checkbox
                     id={id}
                     checked={item.visible}
                     onCheckedChange={() => toggleColumn(item.key)}
@@ -144,19 +153,19 @@ export function TableOptions<T>({ open, onOpenChange, columns, onApply }: ITable
         </div>
 
         {/* ── Footer ─────────────────────────────────── */}
-        <Components.SheetFooter className="flex-row justify-end gap-4 border-t px-6 py-4">
-          <Components.Button variant="outline" size="lg" onClick={handleReset}>
+        <SheetFooter className="flex-row justify-end gap-4 border-t px-6 py-4">
+          <Button variant="outline" size="lg" onClick={handleReset}>
             Reset
-          </Components.Button>
-          <Components.Button
+          </Button>
+          <Button
             size="lg"
             className="bg-blue-950 text-neutral-50 hover:bg-blue-900"
             onClick={handleApply}
           >
             Apply
-          </Components.Button>
-        </Components.SheetFooter>
-      </Components.SheetContent>
-    </Components.Sheet>
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }

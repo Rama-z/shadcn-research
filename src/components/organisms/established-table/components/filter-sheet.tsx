@@ -1,6 +1,25 @@
-import * as Components from "@/components";
 import { X, ChevronDown, Loader2, SearchX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -21,19 +40,19 @@ export function FilterSheet({
   filterOptions,
 }: IFilterSheetProps) {
   return (
-    <Components.Sheet open={open} onOpenChange={handleOpenChange}>
-      <Components.SheetContent
+    <Sheet open={open} onOpenChange={handleOpenChange}>
+      <SheetContent
         side="right"
         className="m-5 flex h-[calc(100vh-2.5rem)] flex-col rounded-lg p-0 sm:max-w-md"
         showCloseButton
       >
         {/* ── Header ─────────────────────────────────── */}
-        <Components.SheetHeader className="px-4 pt-4 pb-0">
-          <Components.SheetTitle className="text-base font-semibold">Filters</Components.SheetTitle>
-          <Components.SheetDescription>
+        <SheetHeader className="px-4 pt-4 pb-0">
+          <SheetTitle className="text-base font-semibold">Filters</SheetTitle>
+          <SheetDescription>
             Filter the data based on your preferences
-          </Components.SheetDescription>
-        </Components.SheetHeader>
+          </SheetDescription>
+        </SheetHeader>
 
         {/* ── Body ───────────────────────────────────── */}
         <div className="flex-1 overflow-y-auto px-4 py-4">
@@ -47,19 +66,19 @@ export function FilterSheet({
               return (
                 <div key={key}>
                   {/* Separator between groups */}
-                  {idx > 0 && <Components.Separator className="mb-4" />}
+                  {idx > 0 && <Separator className="mb-4" />}
 
                   {/* Group label */}
-                  <Components.Label className="text-foreground mb-1 block text-sm font-medium">
+                  <Label className="text-foreground mb-1 block text-sm font-medium">
                     {group?.label}
-                  </Components.Label>
+                  </Label>
 
                   {variant === "dropdown" ? (
                     <div className="flex flex-col gap-2">
                       {group?.multiple ? (
                         <DropdownMenu modal={false}>
                           <DropdownMenuTrigger asChild>
-                            <Components.Button
+                            <Button
                               variant="outline"
                               className="text-muted-foreground bg-background hover:bg-background mt-2 h-9 w-full justify-between font-normal"
                             >
@@ -69,7 +88,7 @@ export function FilterSheet({
                                   : `Select ${group?.label}`}
                               </span>
                               <ChevronDown className="h-4 w-4 opacity-50" />
-                            </Components.Button>
+                            </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent
                             portal={false}
@@ -90,7 +109,7 @@ export function FilterSheet({
                                 onClick={(event) => event.stopPropagation()}
                                 onKeyDown={(event) => event.stopPropagation()}
                               >
-                                <Components.Input
+                                <Input
                                   value={group.searchValue ?? ""}
                                   onChange={(event) => group.onSearch?.(event.target.value)}
                                   placeholder={group.searchPlaceholder ?? `Search ${group.label}`}
@@ -156,21 +175,21 @@ export function FilterSheet({
                           </DropdownMenuContent>
                         </DropdownMenu>
                       ) : (
-                        <Components.Select
+                        <Select
                           value={selectedValue ?? ""}
                           onValueChange={(value) => toggleValue(key, value)}
                         >
-                          <Components.SelectTrigger className="mt-2 h-9 w-full">
-                            <Components.SelectValue placeholder={`Select ${group?.label}`} />
-                          </Components.SelectTrigger>
-                          <Components.SelectContent className="bg-background w-104">
+                          <SelectTrigger className="mt-2 h-9 w-full">
+                            <SelectValue placeholder={`Select ${group?.label}`} />
+                          </SelectTrigger>
+                          <SelectContent className="bg-background w-104">
                             {group?.options?.map((option) => (
-                              <Components.SelectItem key={option} value={option}>
+                              <SelectItem key={option} value={option}>
                                 {option}
-                              </Components.SelectItem>
+                              </SelectItem>
                             ))}
-                          </Components.SelectContent>
-                        </Components.Select>
+                          </SelectContent>
+                        </Select>
                       )}
 
                       {/* Badges */}
@@ -232,7 +251,7 @@ export function FilterSheet({
                             htmlFor={id}
                             className="flex h-6 cursor-pointer items-center gap-2"
                           >
-                            <Components.Checkbox
+                            <Checkbox
                               id={id}
                               checked={checked}
                               onCheckedChange={() => toggleValue(key, option)}
@@ -250,19 +269,19 @@ export function FilterSheet({
         </div>
 
         {/* ── Footer ─────────────────────────────────── */}
-        <Components.SheetFooter className="flex-row justify-end gap-4 border-t px-4 py-4">
-          <Components.Button variant="outline" size="lg" onClick={handleReset}>
+        <SheetFooter className="flex-row justify-end gap-4 border-t px-4 py-4">
+          <Button variant="outline" size="lg" onClick={handleReset}>
             Reset Filters
-          </Components.Button>
-          <Components.Button
+          </Button>
+          <Button
             size="lg"
             className="bg-blue-950 text-neutral-50 hover:bg-blue-900"
             onClick={handleApply}
           >
             Apply Filters
-          </Components.Button>
-        </Components.SheetFooter>
-      </Components.SheetContent>
-    </Components.Sheet>
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }

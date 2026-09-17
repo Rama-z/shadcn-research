@@ -1,5 +1,5 @@
-import { TFilterOptions, TFilters } from "@/shared";
-import { TTableColumn } from "@/shared/types/global-types";
+import type { TFilterOptions, TFilters } from "@/shared/types/filterTypes";
+import type { TTableColumn } from "@/shared/types/global-types";
 
 // ─── Types ──────────────────────────────────────────
 export type TSortDir = "asc" | "desc" | null;

@@ -2,49 +2,43 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AuthUser } from "@/lib/auth";
-import { setStoredAuth } from "@/lib/auth";
-import { useAuthStore } from "@/store/auth-store";
-import { useMetadataBreadcrumbStore } from "@/store/metadata-breadcrumb-store";
+import { useDynamicBreadcrumbStore } from "@/shared/presentation/dynamic-breadcrumb-store";
 import { useThemeStore } from "@/store/theme-store";
 
-const { useRouterStateMock, useLogoutMutationMock } = vi.hoisted(() => ({
+const { useRouterStateMock, useAuthMock, logoutMock, navigateMock } = vi.hoisted(() => ({
   useRouterStateMock: vi.fn(),
-  useLogoutMutationMock: vi.fn(),
+  useAuthMock: vi.fn(),
+  logoutMock: vi.fn(),
+  navigateMock: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
   useRouterState: useRouterStateMock,
+  useNavigate: () => navigateMock,
 }));
 
-vi.mock("@/features/auth/auth.hooks", () => ({
-  useLogoutMutation: useLogoutMutationMock,
+vi.mock("@/app/auth", () => ({
+  useAuth: useAuthMock,
 }));
 
 import { Navbar } from "./navbar";
 
-const user: AuthUser = {
+const user = {
   username: "alice",
   fullname: "Alice Example",
   role: "ADMIN",
-  features: [],
   featureKeys: [],
-  featureGroups: [],
 };
-
-const logoutMutation = { mutate: vi.fn() };
 
 beforeEach(() => {
   useRouterStateMock
     .mockReset()
     .mockImplementation(({ select }) => select({ location: { pathname: "/users" } }));
-  useAuthStore.getState().logout();
-  useAuthStore.getState().login(user);
-  useMetadataBreadcrumbStore.getState().clearBreadcrumb();
-  setStoredAuth({ token: "access-token", refreshToken: "refresh-token", user });
-  useLogoutMutationMock.mockReset().mockReturnValue(logoutMutation);
-  logoutMutation.mutate.mockReset();
+  useDynamicBreadcrumbStore.getState().clear();
+  logoutMock.mockReset().mockResolvedValue(undefined);
+  navigateMock.mockReset().mockResolvedValue(undefined);
+  useAuthMock.mockReset().mockReturnValue({ principal: user, logout: logoutMock });
   useThemeStore.getState().setTheme("light");
 });
 
@@ -67,7 +61,7 @@ describe("Navbar", () => {
     expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
 
     fireEvent.click(screen.getByRole("menuitem", { name: "Log out" }));
-    expect(logoutMutation.mutate).toHaveBeenCalledWith({ refreshToken: "refresh-token" });
+    expect(logoutMock).toHaveBeenCalledOnce();
   });
 
   it("falls back to a generic breadcrumb for unknown routes", () => {
@@ -83,7 +77,7 @@ describe("Navbar", () => {
     useRouterStateMock.mockImplementation(({ select }) =>
       select({ location: { pathname: "/metadata/624929" } })
     );
-    useMetadataBreadcrumbStore.getState().setBreadcrumb("624929", "Huawei 4G");
+    useDynamicBreadcrumbStore.getState().set("/metadata/624929", "Huawei 4G");
 
     render(<Navbar />);
 

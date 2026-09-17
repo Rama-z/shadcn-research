@@ -1,13 +1,30 @@
 import axios from "axios";
 import type { AxiosInstance, AxiosRequestConfig } from "axios";
 
-import { getStoredAuth } from "@/lib/auth";
-import { refreshAccessToken, isUnauthorizedError } from "@/lib/auth-token";
 import { getApiUrl } from "@/lib/runtime-config";
-import { API_ENDPOINTS } from "@/shared/constant/apiEndpoints";
+
+const AUTH_REFRESH_ENDPOINT = "/user/api/v1/public/refresh";
 
 type RetryableRequestConfig = AxiosRequestConfig & {
   _isRetry?: boolean;
+};
+
+interface AxiosAuthRuntime {
+  loadCredential(): { accessToken: string } | null;
+  refreshCredential(): Promise<{ accessToken: string }>;
+  onTerminalFailure(): void;
+}
+
+let authRuntime: AxiosAuthRuntime | null = null;
+
+export function configureAxiosAuth(runtime: AxiosAuthRuntime) {
+  authRuntime = runtime;
+}
+
+const isUnauthorizedError = (error: unknown) => {
+  if (typeof error !== "object" || error === null) return false;
+  const candidate = error as { response?: { status?: number }; statusCode?: number };
+  return candidate.response?.status === 401 || candidate.statusCode === 401;
 };
 
 // ---------------------------------------------------------------------------
@@ -45,8 +62,7 @@ export function createAxios(baseURL: string): AxiosInstance {
   instance.interceptors.request.use(
     (config) => {
       const isPublicEndpoint = config.url?.includes("/public/");
-      const authData = localStorage.getItem("auth");
-      const storedAuth = getStoredAuth();
+      const credential = authRuntime?.loadCredential();
 
       // Public auth endpoints must not receive a stale bearer token from a
       // previous session. They can still use an HttpOnly cookie through the
@@ -55,22 +71,10 @@ export function createAxios(baseURL: string): AxiosInstance {
         return config;
       }
 
-      if (storedAuth?.token) {
-        config.headers.Authorization = `Bearer ${storedAuth.token}`;
+      if (credential?.accessToken) {
+        config.headers.Authorization = `Bearer ${credential.accessToken}`;
       } else {
-        if (authData) {
-          try {
-            JSON.parse(authData);
-          } catch {
-            return Promise.reject(new Error("Invalid auth data. Request prevented."));
-          }
-
-          return Promise.reject(new Error("No auth token found. Request prevented."));
-        }
-
-        return Promise.reject(
-          new Error("No auth string found in local storage. Request prevented.")
-        );
+        return Promise.reject(new Error("No authenticated credential. Request prevented."));
       }
 
       return config;
@@ -90,12 +94,13 @@ export function createAxios(baseURL: string): AxiosInstance {
         isUnauthorizedError(error) &&
         originalRequest &&
         !originalRequest._isRetry &&
-        !originalRequest.url?.includes(API_ENDPOINTS.AUTH.RE_REQUEST_TOKEN)
+        !originalRequest.url?.includes(AUTH_REFRESH_ENDPOINT)
       ) {
         originalRequest._isRetry = true;
 
         try {
-          const { accessToken } = await refreshAccessToken();
+          if (!authRuntime) throw new Error("Authentication runtime is not configured.");
+          const { accessToken } = await authRuntime.refreshCredential();
 
           if (originalRequest.url?.includes("bearerToken=")) {
             originalRequest.url = originalRequest.url.replace(
@@ -108,8 +113,7 @@ export function createAxios(baseURL: string): AxiosInstance {
           originalRequest.headers.Authorization = `Bearer ${accessToken}`;
           return instance(originalRequest);
         } catch {
-          // Preserve the original API error. The caller can decide how to
-          // transition the UI to the login state when refresh is rejected.
+          authRuntime?.onTerminalFailure();
           return Promise.reject(error);
         }
       }

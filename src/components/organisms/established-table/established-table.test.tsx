@@ -1,17 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useSidebarStore } from "@/store/sidebar-store";
 import type { TTableColumn } from "@/shared";
-
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to, className }: { children?: ReactNode; to: string; className?: string }) => (
-    <a href={to} className={className}>
-      {children}
-    </a>
-  ),
-}));
 
 import { EstablishedTable } from "./established-table";
 
@@ -42,7 +33,6 @@ const columns: TTableColumn<Row>[] = [
   {
     key: "sourceConnectorName",
     label: "Source",
-    cellVariant: "connectorLink" as const,
   },
   { key: "blank", label: "Blank", render: () => <span>Custom cell</span> },
 ];
@@ -112,7 +102,7 @@ describe("EstablishedTable", () => {
     expect(screen.getByText("84%")).toBeInTheDocument();
     expect(screen.getByText("running")).toBeInTheDocument();
     expect(screen.getByText("2m 5s")).toBeInTheDocument();
-    expect(screen.getByText("Source A")).toHaveAttribute("href", "/cdc-connector/source");
+    expect(screen.getByText("Source A")).toBeInTheDocument();
     expect(screen.getByText("Custom cell")).toBeInTheDocument();
     expect(document.body.textContent).toMatch(/region:\s+JAWA/);
     expect(props.handleReset).toHaveBeenCalledOnce();

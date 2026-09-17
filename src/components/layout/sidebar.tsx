@@ -1,11 +1,9 @@
-import { Link, useMatchRoute } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { Link, useMatchRoute, useNavigate } from "@tanstack/react-router";
 import {
   ShieldCheck,
   Database,
   BookOpen,
   ScrollText,
-  Cog,
   Settings,
   ChevronLeft,
   LogOut,
@@ -14,161 +12,52 @@ import {
   LayoutDashboard,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getStoredAuth, hasFeature, setStoredAuth } from "@/lib/auth";
+import { navigableRoutes, type NavigationIconId } from "@/app/navigation";
+import { useAuth } from "@/app/auth";
 import { Button } from "@/components/ui/button";
 import { useSidebarStore } from "@/store/sidebar-store";
 import { UnemLogo } from "../organisms/svg-resource/unem-logo/UnemLogo.tsx";
-import { useLogoutMutation } from "@/features/auth/auth.hooks.ts";
-import { useAuthStore } from "@/store/auth-store";
-import { checkSession } from "@/features/auth/auth.api";
 
-const menuSections = [
-  {
-    title: "DASHBOARD",
-    items: [
-      {
-        name: "Dashboard",
-        href: "/",
-        icon: LayoutDashboard,
-        requiredFeatures: ["READ_HOME", "READ_DASHBOARD", "READ_NEW_DASHBOARD"],
-      },
-    ],
-  },
-  {
-    title: "DATA MANAGEMENT",
-    items: [
-      {
-        name: "Data Quality",
-        href: "/data-quality",
-        icon: ShieldCheck,
-        requiredFeatures: ["DATA_QUALITY_PUBLIC_ROLE"],
-      },
-      { name: "Metadata", href: "/metadata", icon: Database, requiredFeatures: ["READ_METADATA"] },
-      {
-        name: "Reference",
-        href: "/reference",
-        icon: BookOpen,
-        requiredFeatures: ["DATA_REFERENCE_PUBLIC_ROLE"],
-      },
-    ],
-  },
-  {
-    title: "CDC",
-    items: [
-      {
-        name: "CDC Connector",
-        href: "/cdc-connector",
-        icon: Database,
-        requiredFeatures: ["READ_CDC_CONNECTOR"],
-      },
-      {
-        name: "Guidelines",
-        href: "/cdc-guideline",
-        icon: ScrollText,
-        requiredFeatures: ["READ_CDC_GUIDELINE"],
-      },
-    ],
-  },
-  {
-    title: "MONITORING",
-    items: [
-      {
-        name: "Activity Log",
-        href: "/activity-log",
-        icon: ScrollText,
-        requiredFeatures: ["READ_ACTIVITY"],
-      },
-    ],
-  },
-  {
-    title: "CONFIGURATION",
-    items: [
-      {
-        name: "Feature Management",
-        href: "/feature-management",
-        icon: Cog,
-        requiredFeatures: ["READ_FEATURE"],
-      },
-      {
-        name: "Roles Management",
-        href: "/roles",
-        icon: Shield,
-        requiredFeatures: ["READ_ROLE"],
-      },
-      {
-        name: "User Management",
-        href: "/users",
-        icon: User,
-        requiredFeatures: ["READ_USER"],
-      },
-    ],
-  },
-];
+const iconById = {
+  dashboard: LayoutDashboard,
+  "shield-check": ShieldCheck,
+  database: Database,
+  book: BookOpen,
+  document: ScrollText,
+  settings: Settings,
+  shield: Shield,
+  user: User,
+} satisfies Record<NavigationIconId, typeof LayoutDashboard>;
 
-const bottomNav = [
-  { name: "Settings", href: "/settings", icon: Settings, requiredFeatures: ["READ_PROFILE"] },
-];
+const sectionNames = ["DASHBOARD", "DATA MANAGEMENT", "CDC", "MONITORING", "CONFIGURATION"];
 
 export function Sidebar() {
   const { isCollapsed, setCollapsed } = useSidebarStore();
-  const user = useAuthStore((state) => state.user);
+  const auth = useAuth();
   const matchRoute = useMatchRoute();
-  const logoutMutation = useLogoutMutation();
+  const navigate = useNavigate();
 
-  useEffect(() => {
-    let isMounted = true;
-
-    const syncSession = async () => {
-      try {
-        const sessionUser = await checkSession();
-
-        if (!isMounted) {
-          return;
-        }
-
-        const storedAuth = getStoredAuth();
-
-        if (storedAuth) {
-          setStoredAuth({
-            ...storedAuth,
-            user: sessionUser,
-          });
-        }
-
-        useAuthStore.getState().login(sessionUser);
-      } catch (error) {
-        console.error("Failed to sync session permissions:", error);
-      }
-    };
-
-    syncSession();
-    window.addEventListener("focus", syncSession);
-
-    return () => {
-      isMounted = false;
-      window.removeEventListener("focus", syncSession);
-    };
-  }, []);
-
-  const canAccessItem = (item: { requiredFeatures: string[] }) =>
-    item.requiredFeatures.some((featureKey) => hasFeature(featureKey, user));
-
-  const accessibleMenuSections = menuSections
-    .map((section) => ({
-      ...section,
-      items: section.items.filter(canAccessItem),
+  const canAccessItem = (item: (typeof navigableRoutes)[number]) =>
+    item.requiredAnyOf.some((featureKey) => auth.hasFeature(featureKey));
+  const accessibleMenuSections = sectionNames
+    .map((title) => ({
+      title,
+      items: navigableRoutes.filter(
+        (item) =>
+          item.navigation.placement === "main" &&
+          item.navigation.section === title &&
+          canAccessItem(item)
+      ),
     }))
     .filter((section) => section.items.length > 0);
-  const accessibleBottomNav = bottomNav.filter(canAccessItem);
+  const accessibleBottomNav = navigableRoutes.filter(
+    (item) => item.navigation.placement === "bottom" && canAccessItem(item)
+  );
 
   // Logout function
   const handleLogout = async () => {
-    const refreshToken = getStoredAuth()?.refreshToken;
-    try {
-      await logoutMutation.mutateAsync(refreshToken ? { refreshToken } : undefined);
-    } catch (error) {
-      console.error(error);
-    }
+    await auth.logout();
+    await navigate({ to: "/login", replace: true });
   };
 
   return (
@@ -219,14 +108,15 @@ export function Sidebar() {
             )}
             <div className="space-y-0.5">
               {section.items.map((item) => {
+                const Icon = iconById[item.navigation.icon];
                 const isActive = matchRoute({
-                  to: item.href,
-                  fuzzy: item.href !== "/cdc-connector",
+                  to: item.path,
+                  fuzzy: item.path !== "/cdc-connector",
                 });
                 return (
                   <Link
-                    key={item.name}
-                    to={item.href}
+                    key={item.path}
+                    to={item.path}
                     className={cn(
                       "group flex items-center gap-3 rounded-md py-2 pl-2.5 text-sm font-medium transition-all duration-200",
                       isActive
@@ -234,7 +124,7 @@ export function Sidebar() {
                         : "text-foreground/80 hover:bg-muted hover:text-foreground"
                     )}
                   >
-                    <item.icon
+                    <Icon
                       className={cn(
                         "h-4 w-4 shrink-0 transition-colors",
                         isActive
@@ -242,7 +132,7 @@ export function Sidebar() {
                           : "text-muted-foreground group-hover:text-foreground"
                       )}
                     />
-                    {!isCollapsed && <span>{item.name}</span>}
+                    {!isCollapsed && <span>{item.label}</span>}
                   </Link>
                 );
               })}
@@ -253,11 +143,12 @@ export function Sidebar() {
 
       <div className="mt-auto space-y-0.5 px-4 pb-4">
         {accessibleBottomNav.map((item) => {
-          const isActive = matchRoute({ to: item.href, fuzzy: true });
+          const Icon = iconById[item.navigation.icon];
+          const isActive = matchRoute({ to: item.path, fuzzy: true });
           return (
             <Link
-              key={item.name}
-              to={item.href}
+              key={item.path}
+              to={item.path}
               className={cn(
                 "group flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-all duration-200",
                 isActive
@@ -265,13 +156,13 @@ export function Sidebar() {
                   : "text-foreground/80 hover:bg-muted hover:text-foreground"
               )}
             >
-              <item.icon
+              <Icon
                 className={cn(
                   "h-4 w-4 shrink-0 transition-colors",
                   isActive ? "text-white" : "text-muted-foreground group-hover:text-foreground"
                 )}
               />
-              {!isCollapsed && <span>{item.name}</span>}
+              {!isCollapsed && <span>{item.label}</span>}
             </Link>
           );
         })}

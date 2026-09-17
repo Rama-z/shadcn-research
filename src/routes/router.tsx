@@ -1,37 +1,47 @@
 import {
   createRouter,
   createRoute,
-  createRootRoute,
+  createRootRouteWithContext,
   Outlet,
   redirect,
 } from "@tanstack/react-router";
+import type { QueryClient } from "@tanstack/react-query";
+import type { RouterHistory } from "@tanstack/react-router";
 
-import DashboardPage from "@/features/dashboard/components/dashboard-page";
-import CDCConnectorPage from "@/features/cdc/components/cdc-connector-page";
-import GuidelinePage from "@/features/cdc/components/guideline-page";
-import CDCConnectorDetailPage from "@/features/cdc/components/cdc-connector-detail-page";
+import { DashboardPage } from "@/features/dashboard";
+import { ActivityLogPage } from "@/features/activity-log";
+import { canPrincipalAccessPath, LoginForm } from "@/features/auth";
+import { DataQualityPage } from "@/features/data-quality";
+import { MetadataDetailPage, MetadataPage } from "@/features/metadata";
+import { CDCConnectorDetailPage, CDCConnectorPage, GuidelinePage } from "@/features/cdc";
 
-import { LoginForm } from "../features/auth/components/login-form.tsx";
-import { UsersPage } from "./users-page";
-import { RolesPage } from "./roles-page";
-import { PermissionsPage } from "./permissions-page";
-import { SettingsPage } from "./settings-page";
-import { DataQualityPage } from "./data-quality-page";
-import { ReferencePage } from "./reference-page";
-import { ActivityLogPage } from "./activity-log-page";
-import { FeatureManagementPage } from "./feature-management-page";
+import {
+  FeatureManagementPage,
+  RolesPage,
+  SettingsPage,
+  UsersPage,
+} from "@/features/access-control";
+import { ReferencePage } from "@/features/reference";
 import { NoAccessPage } from "./no-access-page";
 
 import { DashboardLayout } from "../components/layout/dashboard-layout.tsx";
-import { queryClient } from "@/lib/query-client.ts";
-import { checkSession } from "@/features/auth/auth.api";
-import { useAuthStore } from "@/store/auth-store";
-import { Metadata } from "@/features/metadata/components/metadata.tsx";
-import { MetadataDetailPage } from "@/features/metadata/components/metadata-detail-page.tsx";
-import { canAccessPath, clearStoredAuth, getStoredAuth, setStoredAuth } from "@/lib/auth";
+import { routePolicies } from "@/app/navigation";
+type AuthPrincipal = Parameters<typeof canPrincipalAccessPath>[1];
+type RouterAuthState =
+  | { readonly status: "restoring" | "anonymous" }
+  | { readonly status: "authenticated"; readonly principal: AuthPrincipal };
+
+interface RouterAuthService {
+  getState(): RouterAuthState;
+}
+
+interface AppRouterContext {
+  readonly queryClient: QueryClient;
+  readonly auth: RouterAuthService;
+}
 
 // ─── Root Route ─────────────────────────────────────
-const rootRoute = createRootRoute({
+const rootRoute = createRootRouteWithContext<AppRouterContext>()({
   component: () => <Outlet />,
 });
 
@@ -39,6 +49,11 @@ const rootRoute = createRootRoute({
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
+  beforeLoad: ({ context }) => {
+    if (context.auth.getState().status === "authenticated") {
+      throw redirect({ to: "/" });
+    }
+  },
   component: LoginForm,
 });
 
@@ -46,31 +61,19 @@ const layoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "authenticated",
   component: DashboardLayout,
-  beforeLoad: async () => {
-    try {
-      const sessionUser = await checkSession();
-      const storedAuth = getStoredAuth();
-
-      if (storedAuth) {
-        setStoredAuth({
-          ...storedAuth,
-          user: sessionUser,
-        });
-      }
-
-      useAuthStore.getState().login(sessionUser);
-    } catch {
-      // Session is no longer valid — clear auth and redirect to login
-      clearStoredAuth();
-      useAuthStore.getState().logout();
+  beforeLoad: ({ context }) => {
+    if (context.auth.getState().status !== "authenticated") {
+      throw redirect({ to: "/login", replace: true });
     }
   },
 });
 
-const guardRouteAccess = async (path: string) => {
-  const user = useAuthStore.getState().user || (await checkSession());
-
-  if (!canAccessPath(path, user)) {
+const guardRouteAccess = (context: AppRouterContext, path: string) => {
+  const state = context.auth.getState();
+  if (state.status !== "authenticated") {
+    throw redirect({ to: "/login", replace: true });
+  }
+  if (!canPrincipalAccessPath(path, state.principal, routePolicies)) {
     throw redirect({ to: "/no-access" });
   }
 };
@@ -86,7 +89,7 @@ const noAccessRoute = createRoute({
 const dashboardRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/",
-  beforeLoad: () => guardRouteAccess("/"),
+  beforeLoad: ({ context }) => guardRouteAccess(context, "/"),
   component: DashboardPage,
 });
 
@@ -94,7 +97,7 @@ const dashboardRoute = createRoute({
 const dataQualityRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/data-quality",
-  beforeLoad: () => guardRouteAccess("/data-quality"),
+  beforeLoad: ({ context }) => guardRouteAccess(context, "/data-quality"),
   component: DataQualityPage,
 });
 
@@ -102,14 +105,14 @@ const dataQualityRoute = createRoute({
 const metadataRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/metadata",
-  beforeLoad: () => guardRouteAccess("/metadata"),
-  component: Metadata,
+  beforeLoad: ({ context }) => guardRouteAccess(context, "/metadata"),
+  component: MetadataPage,
 });
 
 const metadataDetailRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/metadata/$metadataId",
-  beforeLoad: () => guardRouteAccess("/metadata"),
+  beforeLoad: ({ context }) => guardRouteAccess(context, "/metadata"),
   component: MetadataDetailPage,
 });
 
@@ -117,7 +120,7 @@ const metadataDetailRoute = createRoute({
 const referenceRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/reference",
-  beforeLoad: () => guardRouteAccess("/reference"),
+  beforeLoad: ({ context }) => guardRouteAccess(context, "/reference"),
   component: ReferencePage,
 });
 
@@ -125,28 +128,28 @@ const referenceRoute = createRoute({
 const cdcConnectorRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/cdc-connector",
-  beforeLoad: () => guardRouteAccess("/cdc-connector"),
+  beforeLoad: ({ context }) => guardRouteAccess(context, "/cdc-connector"),
   component: CDCConnectorPage,
 });
 
 const cdcConnectorSourceRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/cdc-connector/source",
-  beforeLoad: () => guardRouteAccess("/cdc-connector/source"),
+  beforeLoad: ({ context }) => guardRouteAccess(context, "/cdc-connector/source"),
   component: () => <CDCConnectorDetailPage kind="source" />,
 });
 
 const cdcConnectorDestinationRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/cdc-connector/destination",
-  beforeLoad: () => guardRouteAccess("/cdc-connector/destination"),
+  beforeLoad: ({ context }) => guardRouteAccess(context, "/cdc-connector/destination"),
   component: () => <CDCConnectorDetailPage kind="destination" />,
 });
 
 const cdcGuidelineRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/cdc-guideline",
-  beforeLoad: () => guardRouteAccess("/cdc-guideline"),
+  beforeLoad: ({ context }) => guardRouteAccess(context, "/cdc-guideline"),
   component: GuidelinePage,
 });
 
@@ -154,7 +157,7 @@ const cdcGuidelineRoute = createRoute({
 const activityLogRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/activity-log",
-  beforeLoad: () => guardRouteAccess("/activity-log"),
+  beforeLoad: ({ context }) => guardRouteAccess(context, "/activity-log"),
   component: ActivityLogPage,
 });
 
@@ -162,7 +165,7 @@ const activityLogRoute = createRoute({
 const featureManagementRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/feature-management",
-  beforeLoad: () => guardRouteAccess("/feature-management"),
+  beforeLoad: ({ context }) => guardRouteAccess(context, "/feature-management"),
   component: FeatureManagementPage,
 });
 
@@ -170,7 +173,7 @@ const featureManagementRoute = createRoute({
 const usersRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/users",
-  beforeLoad: () => guardRouteAccess("/users"),
+  beforeLoad: ({ context }) => guardRouteAccess(context, "/users"),
   component: UsersPage,
 });
 
@@ -178,7 +181,7 @@ const usersRoute = createRoute({
 const rolesRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/roles",
-  beforeLoad: () => guardRouteAccess("/roles"),
+  beforeLoad: ({ context }) => guardRouteAccess(context, "/roles"),
   component: RolesPage,
 });
 
@@ -186,15 +189,17 @@ const rolesRoute = createRoute({
 const permissionsRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/permissions",
-  beforeLoad: () => guardRouteAccess("/permissions"),
-  component: PermissionsPage,
+  beforeLoad: ({ context }) => {
+    guardRouteAccess(context, "/permissions");
+    throw redirect({ to: "/roles", replace: true });
+  },
 });
 
 // ─── Settings Route ─────────────────────────────────
 const settingsRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/settings",
-  beforeLoad: () => guardRouteAccess("/settings"),
+  beforeLoad: ({ context }) => guardRouteAccess(context, "/settings"),
   component: SettingsPage,
 });
 
@@ -222,16 +227,17 @@ const routeTree = rootRoute.addChildren([
 ]);
 
 // ─── Router ─────────────────────────────────────────
-export const router = createRouter({
-  routeTree,
-  context: {
-    queryClient,
-  },
-});
-
-// ─── Type declaration ───────────────────────────────
-declare module "@tanstack/react-router" {
-  interface Register {
-    router: typeof router;
-  }
+export function createAppRouter(
+  queryClient: QueryClient,
+  auth: RouterAuthService,
+  history?: RouterHistory
+) {
+  return createRouter({
+    routeTree,
+    ...(history ? { history } : {}),
+    context: {
+      queryClient,
+      auth,
+    },
+  });
 }
