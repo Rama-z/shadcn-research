@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Moon, Sun, ChevronRight } from "lucide-react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useAuth } from "@/app/auth";
@@ -14,6 +15,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useDynamicBreadcrumbStore } from "@/shared/presentation/dynamic-breadcrumb-store";
 import { useThemeStore } from "@/store/theme-store";
 import { findRouteEntry } from "@/app/navigation";
+import { LogoutConfirmationDialog } from "./logout-confirmation-dialog";
 
 function Breadcrumb() {
   const location = useRouterState({ select: (s) => s.location });
@@ -46,6 +48,7 @@ export function Navbar() {
   const { principal: user, logout } = useAuth();
   const navigate = useNavigate();
   const { theme, toggleTheme } = useThemeStore();
+  const [logoutConfirmationOpen, setLogoutConfirmationOpen] = useState(false);
   const isDark = theme === "dark";
 
   const handleLogout = async () => {
@@ -72,7 +75,12 @@ export function Navbar() {
           <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-violet-600" />
         </Button> */}
 
-        <Button variant="ghost" size="icon" onClick={toggleTheme} className="rounded-lg">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={toggleTheme}
+          className="cursor-pointer rounded-lg"
+        >
           {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </Button>
 
@@ -101,12 +109,21 @@ export function Navbar() {
               <Link to="/settings">Settings</Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleLogout} className="text-destructive">
+            <DropdownMenuItem
+              onSelect={() => setLogoutConfirmationOpen(true)}
+              className="text-destructive"
+            >
               Log out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      <LogoutConfirmationDialog
+        open={logoutConfirmationOpen}
+        onOpenChange={setLogoutConfirmationOpen}
+        onConfirm={handleLogout}
+      />
     </header>
   );
 }

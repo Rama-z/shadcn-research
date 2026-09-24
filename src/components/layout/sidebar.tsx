@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useMatchRoute, useNavigate } from "@tanstack/react-router";
 import {
   ShieldCheck,
@@ -17,6 +18,7 @@ import { useAuth } from "@/app/auth";
 import { Button } from "@/components/ui/button";
 import { useSidebarStore } from "@/store/sidebar-store";
 import { UnemLogo } from "../organisms/svg-resource/unem-logo/UnemLogo.tsx";
+import { LogoutConfirmationDialog } from "./logout-confirmation-dialog";
 
 const iconById = {
   dashboard: LayoutDashboard,
@@ -36,6 +38,7 @@ export function Sidebar() {
   const auth = useAuth();
   const matchRoute = useMatchRoute();
   const navigate = useNavigate();
+  const [logoutConfirmationOpen, setLogoutConfirmationOpen] = useState(false);
 
   const canAccessItem = (item: (typeof navigableRoutes)[number]) =>
     item.requiredAnyOf.some((featureKey) => auth.hasFeature(featureKey));
@@ -168,7 +171,8 @@ export function Sidebar() {
         })}
 
         <button
-          onClick={handleLogout}
+          onClick={() => setLogoutConfirmationOpen(true)}
+          type="button"
           className="group text-foreground/80 flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-all duration-200 hover:bg-red-500/10 hover:text-red-500 dark:hover:bg-red-500/20"
         >
           <LogOut className="text-muted-foreground h-4 w-4 shrink-0 transition-colors group-hover:text-red-500" />
@@ -176,11 +180,17 @@ export function Sidebar() {
         </button>
       </div>
 
+      <LogoutConfirmationDialog
+        open={logoutConfirmationOpen}
+        onOpenChange={setLogoutConfirmationOpen}
+        onConfirm={handleLogout}
+      />
+
       {/* Collapse toggle */}
       <Button
         variant="ghost"
         size="icon"
-        className="border-border bg-background absolute top-20 -right-3 h-6 w-6 rounded-full border shadow-xs"
+        className="border-border bg-background absolute top-20 -right-3 h-6 w-6 cursor-pointer rounded-full border shadow-xs"
         onClick={() => setCollapsed(!isCollapsed)}
       >
         <ChevronLeft
