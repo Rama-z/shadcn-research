@@ -1,9 +1,12 @@
 import type { PersonalProfileFields } from "../domain/own-profile";
 import type {
-  OwnProfileGateway,
-  PrincipalProfileSyncPort,
+  OwnProfileRepository,
   UpdateOwnProfileCommand,
-} from "./own-profile.gateway";
+} from "../domain/repositories/own-profile.repository";
+
+export interface PrincipalProfileSyncPort {
+  syncPersonalProfile(fields: PersonalProfileFields): void;
+}
 
 const personalFieldsOf = (
   profile: Omit<PersonalProfileFields, "fullName"> & { readonly fullName?: string },
@@ -19,11 +22,11 @@ const personalFieldsOf = (
 });
 
 export async function updateOwnProfile(
-  gateway: OwnProfileGateway,
+  repository: OwnProfileRepository,
   principalSync: PrincipalProfileSyncPort,
   command: UpdateOwnProfileCommand
 ) {
-  const updatedProfile = await gateway.updateOwnProfile(command);
+  const updatedProfile = await repository.updateOwnProfile(command);
   principalSync.syncPersonalProfile(personalFieldsOf(updatedProfile, command));
   return updatedProfile;
 }

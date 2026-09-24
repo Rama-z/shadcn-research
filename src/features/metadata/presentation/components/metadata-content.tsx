@@ -1,4 +1,12 @@
-import { ArrowUpDown, ChevronLeft, ChevronRight, Folder, Search } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Folder,
+  Search,
+} from "lucide-react";
 import { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -19,11 +27,59 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import type { MetadataGroup, MetadataRow } from "../../domain/metadata-catalog";
+import type { MetadataGroup, MetadataRow } from "../../domain/entities/metadata-catalog";
 import { METADATA_GROUPS } from "../metadata.fixtures";
 
 const DEFAULT_PAGE_SIZE = 15;
-const PAGE_SIZE_OPTIONS = [10, 15, 20];
+const PAGE_SIZE_OPTIONS = [5, 10, 15, 20];
+const METADATA_COLLATOR = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+
+const isCoreGroup = (groupName: string) =>
+  groupName.replace(/^PM\s+/i, "").toUpperCase() === "CORE";
+
+const getMetadataDimension = (group: MetadataGroup, row: MetadataRow) =>
+  isCoreGroup(group.name) ? (row.neType ?? "-") : row.technology;
+
+type MetadataSortKey = "metric" | "technology";
+type MetadataSortDirection = "ascending" | "descending";
+
+function MetadataSortHeader({
+  activeKey,
+  direction,
+  label,
+  onSort,
+  sortKey,
+}: {
+  activeKey?: MetadataSortKey;
+  direction?: MetadataSortDirection;
+  label: string;
+  onSort: (key: MetadataSortKey) => void;
+  sortKey: MetadataSortKey;
+}) {
+  const isActive = activeKey === sortKey;
+  const nextDirection = isActive && direction === "ascending" ? "descending" : "ascending";
+  const SortIcon = !isActive ? ArrowUpDown : direction === "ascending" ? ArrowUp : ArrowDown;
+
+  return (
+    <TableHead aria-sort={isActive ? direction : "none"} className="h-12 px-4 text-sm font-medium">
+      <button
+        aria-label={`Sort ${label} ${nextDirection}`}
+        className="group/sort hover:bg-muted focus-visible:ring-ring/50 -ml-2 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md px-2 transition-colors focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none"
+        onClick={() => onSort(sortKey)}
+        type="button"
+      >
+        <span>{label}</span>
+        <SortIcon
+          aria-hidden="true"
+          className={cn(
+            "h-3.5 w-3.5 transition-colors motion-reduce:transition-none",
+            isActive ? "text-foreground" : "text-muted-foreground group-hover/sort:text-foreground"
+          )}
+        />
+      </button>
+    </TableHead>
+  );
+}
 
 function MetadataPagination({
   groupName,
@@ -48,7 +104,7 @@ function MetadataPagination({
           <SelectTrigger aria-label={`Rows per page for ${groupName}`} className="h-9 w-[70px]">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="bg-general-background">
             {PAGE_SIZE_OPTIONS.map((option) => (
               <SelectItem key={option} value={String(option)}>
                 {option}
@@ -119,7 +175,10 @@ function MetadataRowNavigation({
         title={`Open ${row.metric}`}
         variant="ghost"
       >
-        <ChevronRight aria-hidden="true" />
+        <ChevronRight
+          aria-hidden="true"
+          className="transition-transform duration-200 group-focus-within:translate-x-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none"
+        />
       </Button>
     </div>
   );
@@ -134,13 +193,46 @@ function MetadataTable({
 }) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const pageCount = Math.max(1, Math.ceil(group.rows.length / pageSize));
+  const [sort, setSort] = useState<{
+    key: MetadataSortKey;
+    direction: MetadataSortDirection;
+  }>({ key: "metric", direction: "ascending" });
+  const sortedRows = useMemo(() => {
+    if (!sort) {
+      return group.rows;
+    }
+
+    const directionMultiplier = sort.direction === "ascending" ? 1 : -1;
+
+    return [...group.rows].sort((left, right) => {
+      const primaryComparison = METADATA_COLLATOR.compare(
+        sort.key === "metric" ? left.vendor : getMetadataDimension(group, left),
+        sort.key === "metric" ? right.vendor : getMetadataDimension(group, right)
+      );
+
+      if (primaryComparison !== 0) {
+        return primaryComparison * directionMultiplier;
+      }
+
+      return METADATA_COLLATOR.compare(left.metric, right.metric) * directionMultiplier;
+    });
+  }, [group, sort]);
+  const pageCount = Math.max(1, Math.ceil(sortedRows.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const firstRowIndex = (currentPage - 1) * pageSize;
-  const rows = group.rows.slice(firstRowIndex, firstRowIndex + pageSize);
+  const rows = sortedRows.slice(firstRowIndex, firstRowIndex + pageSize);
 
   const handlePageSizeChange = (nextPageSize: number) => {
     setPageSize(nextPageSize);
+    setPage(1);
+  };
+
+  const handleSort = (key: MetadataSortKey) => {
+    setSort((current) => ({
+      key,
+      direction:
+        current?.key === key && current.direction === "ascending" ? "descending" : "ascending",
+    }));
     setPage(1);
   };
 
@@ -163,18 +255,20 @@ function MetadataTable({
         </colgroup>
         <TableHeader>
           <TableRow className="h-12 hover:bg-transparent">
-            <TableHead className="h-12 px-4 text-sm font-medium">
-              <span className="flex items-center gap-1">
-                Metric
-                <ArrowUpDown aria-hidden="true" className="text-muted-foreground h-3.5 w-3.5" />
-              </span>
-            </TableHead>
-            <TableHead className="h-12 px-4 text-sm font-medium">
-              <span className="flex items-center gap-1">
-                Technology
-                <ArrowUpDown aria-hidden="true" className="text-muted-foreground h-3.5 w-3.5" />
-              </span>
-            </TableHead>
+            <MetadataSortHeader
+              activeKey={sort?.key}
+              direction={sort?.direction}
+              label="Vendor"
+              onSort={handleSort}
+              sortKey="metric"
+            />
+            <MetadataSortHeader
+              activeKey={sort?.key}
+              direction={sort?.direction}
+              label={isCoreGroup(group.name) ? "NE Type" : "Technology"}
+              onSort={handleSort}
+              sortKey="technology"
+            />
             <TableHead className="h-12 w-[68px] px-2">
               <span className="sr-only">Actions</span>
             </TableHead>
@@ -184,7 +278,12 @@ function MetadataTable({
           {rows.map((row) => (
             <TableRow
               aria-label={`Open ${row.metric}`}
-              className={cn("h-[60px] hover:bg-transparent", onRowOpen && "cursor-pointer")}
+              className={cn(
+                "h-[60px]",
+                onRowOpen
+                  ? "group hover:bg-muted/40 focus-visible:bg-muted/40 active:bg-muted/60 relative cursor-pointer transition-[background-color,box-shadow] duration-200 ease-out hover:z-10 hover:shadow-sm focus-visible:z-10 focus-visible:shadow-sm focus-visible:outline-none active:shadow-inner motion-reduce:transition-none"
+                  : "hover:bg-transparent"
+              )}
               data-testid={`metadata-row-${row.id}`}
               key={row.id}
               onClick={() => onRowOpen?.(row)}
@@ -195,12 +294,16 @@ function MetadataTable({
               <TableCell className="h-[60px] px-4 py-2">
                 <div className="flex flex-col gap-0.5">
                   <span className="text-foreground text-sm leading-5 font-medium">
-                    {row.metric}
+                    {row.vendor}
                   </span>
-                  <span className="text-muted-foreground text-xs leading-4">{row.identifier}</span>
+                  <span className="text-muted-foreground text-xs leading-4">
+                    {row.references?.length ?? 0} Metadata
+                  </span>
                 </div>
               </TableCell>
-              <TableCell className="h-[60px] px-4 py-2 text-sm">{row.technology}</TableCell>
+              <TableCell className="h-[60px] px-4 py-2 text-sm">
+                {getMetadataDimension(group, row)}
+              </TableCell>
               <TableCell className="h-[60px] w-[68px] px-2 py-2">
                 <MetadataRowNavigation onOpen={onRowOpen} row={row} />
               </TableCell>
@@ -240,7 +343,7 @@ function MetadataGroupRow({
         aria-label={`${group.name} ${group.categories.length} Categories`}
         aria-controls={contentId}
         aria-expanded={isExpanded}
-        className="hover:bg-muted/40 focus-visible:bg-muted/40 flex min-h-[60px] w-full items-center gap-3 px-5 text-left transition-colors focus-visible:outline-none"
+        className="hover:bg-muted/40 focus-visible:bg-muted/40 flex min-h-[60px] w-full cursor-pointer items-center gap-3 px-5 text-left transition-colors focus-visible:outline-none"
         onClick={onToggle}
         type="button"
       >
@@ -429,7 +532,7 @@ export function MetadataContent({
         category.name.toLocaleLowerCase().includes(query)
       );
       const matchingRows = group.rows.filter((row) =>
-        [row.metric, row.identifier, row.technology].some((value) =>
+        [row.vendor, row.metric, row.identifier, row.technology, row.neType ?? ""].some((value) =>
           value.toLocaleLowerCase().includes(query)
         )
       );

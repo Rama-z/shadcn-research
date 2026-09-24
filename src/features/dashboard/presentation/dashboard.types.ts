@@ -1,7 +1,7 @@
 import type { PointerEvent, WheelEvent } from "react";
 
-import type { DashboardCategory } from "../application/dashboard.gateway";
-import type { DashboardDailySummary } from "../domain/dashboard-summary";
+import type { DashboardCategory } from "../domain/repositories/dashboard.repository";
+import type { DashboardDailySummary } from "../domain/entities/dashboard-summary";
 
 export type TDashboardDailySummary = DashboardDailySummary;
 

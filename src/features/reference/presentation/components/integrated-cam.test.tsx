@@ -23,7 +23,7 @@ const { listMock, filterMock, useTableMock, resetTableState, refetch, tableCaptu
   })
 );
 
-vi.mock("../reference.hooks", () => ({
+vi.mock("../../composition", () => ({
   useReferenceNetworkList: listMock,
   useReferenceInfiniteFilterOptions: filterMock,
 }));

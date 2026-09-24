@@ -96,8 +96,9 @@ function addViolation(ruleId, from, to) {
   violations.set(key, { ruleId, from, to });
 }
 
-const forbiddenFrameworkImport =
+const forbiddenDomainFrameworkImport =
   /^(?:react(?:-dom)?|@tanstack\/|axios(?:\/|$)|zustand(?:\/|$)|sonner(?:\/|$))/;
+const forbiddenApplicationFrameworkImport = /^(?:axios(?:\/|$)|zustand(?:\/|$)|sonner(?:\/|$))/;
 
 for (const dependency of imports) {
   const fromFeature = featureFromPath(dependency.from);
@@ -132,7 +133,7 @@ for (const dependency of imports) {
   if (fromLayer === "domain") {
     if (toLayer && toLayer !== "domain")
       addViolation("domain-layer-dependency", dependency.from, target);
-    if (!dependency.to && forbiddenFrameworkImport.test(dependency.specifier)) {
+    if (!dependency.to && forbiddenDomainFrameworkImport.test(dependency.specifier)) {
       addViolation("domain-framework-dependency", dependency.from, target);
     }
   }
@@ -141,7 +142,7 @@ for (const dependency of imports) {
     if (toLayer === "infrastructure" || toLayer === "presentation") {
       addViolation("application-layer-dependency", dependency.from, target);
     }
-    if (!dependency.to && forbiddenFrameworkImport.test(dependency.specifier)) {
+    if (!dependency.to && forbiddenApplicationFrameworkImport.test(dependency.specifier)) {
       addViolation("application-framework-dependency", dependency.from, target);
     }
   }
@@ -156,7 +157,7 @@ for (const dependency of imports) {
 
   if (
     dependency.from.startsWith("src/shared/kernel/") &&
-    ((!dependency.to && forbiddenFrameworkImport.test(dependency.specifier)) || toFeature)
+    ((!dependency.to && forbiddenDomainFrameworkImport.test(dependency.specifier)) || toFeature)
   ) {
     addViolation("shared-kernel-dependency", dependency.from, target);
   }

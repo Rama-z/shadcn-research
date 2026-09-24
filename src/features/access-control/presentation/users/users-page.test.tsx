@@ -9,14 +9,14 @@ const { hasFeature, listUserAccounts } = vi.hoisted(() => ({
 
 vi.mock("@/app/auth", () => ({ useAuth: () => ({ hasFeature }) }));
 vi.mock("../../composition", () => ({
-  userAccountGateway: {
+  userAccountRepository: {
     listUserAccounts,
     createUserAccount: vi.fn(),
     updateUserAccount: vi.fn(),
     deleteUserAccount: vi.fn(),
     toggleUserAccountStatus: vi.fn(),
   },
-  roleGateway: { listRoles: vi.fn() },
+  roleRepository: { listRoles: vi.fn() },
 }));
 
 import { UsersPage } from "./users-page";

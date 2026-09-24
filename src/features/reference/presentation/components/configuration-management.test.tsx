@@ -19,7 +19,7 @@ const { listMock, filterMock, useTableMock, refetch, tableCapture } = vi.hoisted
   },
 }));
 
-vi.mock("../reference.hooks", () => ({
+vi.mock("../../composition", () => ({
   useCmZteList: listMock,
   useCmZteInfiniteFilterOptions: filterMock,
 }));

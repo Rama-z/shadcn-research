@@ -1,0 +1,459 @@
+                                                                                                 Contoh Feature 4-Layer Architecture
+
+
+
+
+    Contoh Feature dengan 4-Layer Architecture
+     Studi kasus: User Profile menggunakan React, Vite, TanStack Query, Adapter, dan Repository
+
+ Tujuan dokumen
+ Menunjukkan bagaimana sebuah feature dipisahkan menjadi Presentation, Application, Domain, dan Infrastructure,
+ sekaligus memperlihatkan lokasi adapter agar perubahan struktur API tidak merembet ke UI.
+
+
+
+1. Gambaran struktur feature
+Contoh ini menggunakan feature bernama user-profile. Setiap layer memiliki tanggung jawab yang berbeda dan
+dibatasi agar perubahan di satu area tidak mudah menyebar ke area lain.
+
+ features/
+ └── user-profile/
+     ├── presentation/
+     │   ├── components/
+     │   │   └── UserProfileCard.tsx
+     │   └── pages/
+     │       └── UserProfilePage.tsx
+     │
+     ├── application/
+     │   ├── queries/
+     │   │   └── useUserProfileQuery.ts
+     │   └── mutations/
+     │       └── useUpdateUserProfileMutation.ts
+     │
+     ├── domain/
+     │   ├── entities/
+     │   │   └── User.ts
+     │   └── repositories/
+     │       └── UserRepository.ts
+     │
+     └── infrastructure/
+         ├── api/
+         │   └── userApi.ts
+         ├── adapters/
+         │   └── userAdapter.ts
+         └── repositories/
+             ├── UserRepositoryImpl.ts
+             └── userRepository.ts
+
+
+
+
+2. Domain Layer
+Domain mendefinisikan bentuk data dan kontrak bisnis yang dianggap benar oleh aplikasi. Layer ini tidak perlu
+mengetahui bentuk response API, library HTTP, TanStack Query, maupun komponen React.
+
+2.1 Entity User
+ // domain/entities/User.ts
+ export interface User {
+   id: string;
+   name: string;
+   email: string;
+   isActive: boolean;
+ }
+
+
+
+
+                       React + Vite + TanStack Query | Presentation - Application - Domain - Infrastructure
+                                                                                                 Contoh Feature 4-Layer Architecture
+
+
+Bentuk User di atas adalah model yang dipakai oleh aplikasi. Jika backend memakai nama field yang berbeda,
+Domain tidak perlu ikut berubah selama maknanya tetap sama.
+
+2.2 Repository contract
+ // domain/repositories/UserRepository.ts
+ import type { User } from "../entities/User";
+
+ export interface UpdateUserInput {
+   name: string;
+ }
+
+ export interface UserRepository {
+   getById(id: string): Promise<User>;
+   update(id: string, input: UpdateUserInput): Promise<User>;
+ }
+
+
+
+ Intinya
+ Domain hanya mengatakan: aplikasi membutuhkan kemampuan mengambil user dan memperbarui user. Domain
+ tidak peduli implementasinya berasal dari REST API, GraphQL, localStorage, mock data, atau sumber lain.
+
+
+
+3. Infrastructure Layer
+Infrastructure berhubungan langsung dengan detail eksternal: HTTP request, bentuk DTO dari API, adapter,
+storage, dan implementasi repository.
+
+3.1 DTO API dan fungsi HTTP
+DTO adalah Data Transfer Object, yaitu bentuk data mentah yang dikirim atau diterima melalui API. Misalnya
+backend mengembalikan struktur berikut:
+
+ {
+     "user_id": "123",
+     "full_name": "Budi Santoso",
+     "email_address": "budi@example.com",
+     "status": 1
+ }
+
+
+
+
+                       React + Vite + TanStack Query | Presentation - Application - Domain - Infrastructure
+                                                                                                  Contoh Feature 4-Layer Architecture
+
+
+ // infrastructure/api/userApi.ts
+ export interface UserApiResponse {
+   user_id: string;
+   full_name: string;
+   email_address: string;
+   status: number;
+ }
+
+ export interface UpdateUserApiRequest {
+   full_name: string;
+ }
+
+ export async function getUserApi(id: string): Promise<UserApiResponse> {
+   const response = await fetch(`/api/users/${id}`);
+
+     if (!response.ok) {
+       throw new Error("Failed to fetch user");
+     }
+
+     return response.json();
+ }
+
+ export async function updateUserApi(
+   id: string,
+   payload: UpdateUserApiRequest,
+ ): Promise<UserApiResponse> {
+   const response = await fetch(`/api/users/${id}`, {
+     method: "PUT",
+     headers: { "Content-Type": "application/json" },
+     body: JSON.stringify(payload),
+   });
+
+     if (!response.ok) {
+       throw new Error("Failed to update user");
+     }
+
+     return response.json();
+ }
+
+
+Di bagian inilah HTTP request benar-benar terjadi. Application Layer tidak perlu menulis fetch() atau axios.get()
+secara langsung.
+
+3.2 Adapter
+Adapter mengubah DTO API menjadi Domain Model. Ini adalah titik isolasi utama agar perubahan backend tidak
+langsung memengaruhi Application dan Presentation.
+
+ // infrastructure/adapters/userAdapter.ts
+ import type { User } from "../../domain/entities/User";
+ import type { UserApiResponse } from "../api/userApi";
+
+ export function userAdapter(data: UserApiResponse): User {
+   return {
+      id: data.user_id,
+      name: data.full_name,
+      email: data.email_address,
+      isActive: data.status === 1,
+   };
+ }
+
+
+
+
+                        React + Vite + TanStack Query | Presentation - Application - Domain - Infrastructure
+                                                                                                   Contoh Feature 4-Layer Architecture
+
+
+ API DTO                              Domain Model
+ ---------------------------          --------------------
+ user_id        ------------>         id
+ full_name      ------------>         name
+ email_address ------------>          email
+ status         ------------>         isActive
+
+
+
+
+3.3 Repository implementation
+ // infrastructure/repositories/UserRepositoryImpl.ts
+ import type {
+   UserRepository,
+   UpdateUserInput,
+ } from "../../domain/repositories/UserRepository";
+
+ import { getUserApi, updateUserApi } from "../api/userApi";
+ import { userAdapter } from "../adapters/userAdapter";
+
+ export class UserRepositoryImpl implements UserRepository {
+   async getById(id: string) {
+     const response = await getUserApi(id);
+     return userAdapter(response);
+   }
+
+     async update(id: string, input: UpdateUserInput) {
+       const response = await updateUserApi(id, {
+         full_name: input.name,
+       });
+
+         return userAdapter(response);
+     }
+ }
+
+
+Repository implementation menjadi penghubung antara kontrak Domain dan detail API di Infrastructure.
+
+ // infrastructure/repositories/userRepository.ts
+ import { UserRepositoryImpl } from "./UserRepositoryImpl";
+
+ export const userRepository = new UserRepositoryImpl();
+
+
+
+
+4. Application Layer
+Application mengatur alur penggunaan data, bukan detail HTTP. Pada contoh ini TanStack Query berada di
+Application karena fungsinya mengorkestrasi fetching: query key, cache, stale time, retry, mutation, invalidation,
+dan refetch.
+
+4.1 Query untuk mengambil profil
+ // application/queries/useUserProfileQuery.ts
+ import { useQuery } from "@tanstack/react-query";
+ import { userRepository } from "../../infrastructure/repositories/userRepository";
+
+ export function useUserProfileQuery(userId: string) {
+   return useQuery({
+     queryKey: ["user-profile", userId],
+     queryFn: () => userRepository.getById(userId),
+     staleTime: 5 * 60 * 1000,
+   });
+ }
+
+
+
+
+                         React + Vite + TanStack Query | Presentation - Application - Domain - Infrastructure
+                                                                                                    Contoh Feature 4-Layer Architecture
+
+
+4.2 Mutation untuk memperbarui profil
+ // application/mutations/useUpdateUserProfileMutation.ts
+ import { useMutation, useQueryClient } from "@tanstack/react-query";
+ import { userRepository } from "../../infrastructure/repositories/userRepository";
+
+ export function useUpdateUserProfileMutation(userId: string) {
+   const queryClient = useQueryClient();
+
+     return useMutation({
+       mutationFn: (name: string) =>
+         userRepository.update(userId, { name }),
+
+       onSuccess: () => {
+         queryClient.invalidateQueries({
+           queryKey: ["user-profile", userId],
+         });
+       },
+     });
+ }
+
+
+
+ Perbedaan penting
+ Application mengatur proses data fetching, sedangkan Infrastructure menjalankan implementasi akses datanya. Jadi
+ bukan dua kali fetching: Application = orchestration, Infrastructure = implementation.
+
+
+
+5. Presentation Layer
+Presentation bertanggung jawab menampilkan data dan menangani interaksi pengguna. Layer ini sebaiknya
+menerima Domain Model yang sudah bersih, bukan DTO mentah dari backend.
+
+5.1 Komponen tampilan
+ // presentation/components/UserProfileCard.tsx
+ import type { User } from "../../domain/entities/User";
+
+ interface Props {
+   user: User;
+   onUpdateName: (name: string) => void;
+ }
+
+ export function UserProfileCard({ user, onUpdateName }: Props) {
+   return (
+     <div>
+       <h2>{user.name}</h2>
+       <p>{user.email}</p>
+       <p>Status: {user.isActive ? "Active" : "Inactive"}</p>
+
+            <button onClick={() => onUpdateName("Budi Baru")}>
+              Change Name
+            </button>
+          </div>
+     );
+ }
+
+
+
+
+                          React + Vite + TanStack Query | Presentation - Application - Domain - Infrastructure
+                                                                                                  Contoh Feature 4-Layer Architecture
+
+
+5.2 Page
+ // presentation/pages/UserProfilePage.tsx
+ import { useUserProfileQuery } from "../../application/queries/useUserProfileQuery";
+ import { useUpdateUserProfileMutation } from
+ "../../application/mutations/useUpdateUserProfileMutation";
+ import { UserProfileCard } from "../components/UserProfileCard";
+
+ export function UserProfilePage() {
+   const userId = "123";
+
+     const userQuery = useUserProfileQuery(userId);
+     const updateMutation = useUpdateUserProfileMutation(userId);
+
+     if (userQuery.isLoading) {
+       return <div>Loading...</div>;
+     }
+
+     if (userQuery.isError) {
+       return <div>Failed to load user</div>;
+     }
+
+     return (
+        <UserProfileCard
+          user={userQuery.data}
+          onUpdateName={(name) => updateMutation.mutate(name)}
+        />
+     );
+ }
+
+
+
+
+6. Alur data lengkap
+Saat halaman dibuka, alur request bergerak dari Presentation ke Application, diteruskan ke Infrastructure, lalu ke
+backend. Response berjalan kembali dan melewati adapter sebelum dipakai UI.
+
+ UserProfilePage
+       |
+       | useUserProfileQuery("123")
+       v
+ Application Layer
+ useUserProfileQuery
+       |
+       | userRepository.getById()
+       v
+ Infrastructure Layer
+ UserRepositoryImpl
+       |
+       | getUserApi()
+       v
+ Backend API
+ GET /users/123
+       |
+       | raw DTO
+       v
+ userAdapter()
+       |
+       | Domain User
+       v
+ Application
+       |
+       v
+ Presentation
+
+
+
+
+                        React + Vite + TanStack Query | Presentation - Application - Domain - Infrastructure
+                                                                                                  Contoh Feature 4-Layer Architecture
+
+
+
+7. Jika struktur API berubah
+Misalnya backend sebelumnya mengirim full_name, lalu berubah menjadi profile.display_name. Presentation dan
+Domain tidak perlu ikut berubah jika adapter tetap menghasilkan Domain Model yang sama.
+
+ // Response lama
+ {
+   "user_id": "123",
+   "full_name": "Budi"
+ }
+
+ // Response baru
+ {
+   "id": "123",
+   "profile": {
+      "display_name": "Budi",
+      "email": "budi@example.com"
+   },
+   "account_status": "active"
+ }
+
+
+
+ // Adapter diperbarui
+ export function userAdapter(data: UserApiResponse): User {
+   return {
+      id: data.id,
+      name: data.profile.display_name,
+      email: data.profile.email,
+      isActive: data.account_status === "active",
+   };
+ }
+
+
+
+ Dampak perubahan
+ Yang terutama berubah adalah Infrastructure Layer: DTO, fungsi API bila perlu, dan adapter. Presentation tetap
+ bekerja dengan user.name, user.email, dan user.isActive seperti sebelumnya.
+
+
+
+8. Ringkasan penempatan kode
+ Layer                                     Biasanya berisi                                 Contoh
+                                           React component, page, form, modal,
+ Presentation                                                                              <div>, <button>, JSX
+                                           table, input
+                                           TanStack Query, mutation, workflow,             useQuery(), useMutation(),
+ Application
+                                           cache, orchestration                            invalidateQueries()
+                                                                                           User, UserRepository, pure business
+ Domain                                    Entity, repository contract, business rule
+                                                                                           function
+                                           HTTP, DTO, adapter, storage, repository         fetch(), axios, UserApiResponse,
+ Infrastructure
+                                           implementation                                  userAdapter()
+
+
+
+ Aturan cepat
+ TanStack Query -> Application | fetch/axios + DTO + Adapter -> Infrastructure | Entity + business rules -> Domain |
+ React UI -> Presentation
+
+
+
+9. Kesimpulan
+Pembagian ini membuat tanggung jawab tiap layer lebih mudah dikenali. Presentation fokus pada UI, Application
+pada workflow, Domain pada model dan aturan bisnis, sedangkan Infrastructure pada detail eksternal. Adapter
+diletakkan di Infrastructure untuk menjaga UI dan Domain tetap stabil ketika kontrak API berubah.
+
+
+                        React + Vite + TanStack Query | Presentation - Application - Domain - Infrastructure
+

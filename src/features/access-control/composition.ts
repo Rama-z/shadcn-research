@@ -1,14 +1,12 @@
 import { axiosInstance } from "@/lib/axios";
 
-import type { FeatureCatalogGateway } from "./application/feature-catalog.gateway";
-import type { RoleGateway } from "./application/role.gateway";
-import type { OwnProfileGateway } from "./application/own-profile.gateway";
-import type { UserAccountGateway } from "./application/user-account.gateway";
-import { createAccessControlHttpGateway } from "./infrastructure/access-control.http-gateway";
+import { createAccessControlApi } from "./infrastructure/api/access-control.api";
+import { AccessControlHttpRepository } from "./infrastructure/repositories/access-control-http.repository";
 
-const httpGateway = createAccessControlHttpGateway(axiosInstance);
+const api = createAccessControlApi(axiosInstance);
+const repository = new AccessControlHttpRepository(api);
 
-export const roleGateway: RoleGateway = httpGateway;
-export const featureCatalogGateway: FeatureCatalogGateway = httpGateway;
-export const userAccountGateway: UserAccountGateway = httpGateway;
-export const ownProfileGateway: OwnProfileGateway = httpGateway;
+export const roleRepository = repository;
+export const featureCatalogRepository = repository;
+export const userAccountRepository = repository;
+export const ownProfileRepository = repository;

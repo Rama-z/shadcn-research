@@ -5,7 +5,7 @@ import { RangePickers } from "@/components/composite/range-picker";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-import { DataQualityFailure } from "../../application/data-quality.failure";
+import { DataQualityFailure } from "../../application/errors/data-quality.failure";
 import {
   completenessColumns,
   dataQualityTabs,

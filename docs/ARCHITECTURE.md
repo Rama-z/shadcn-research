@@ -13,10 +13,10 @@ Admin Dashboard adalah SPA React dengan organisasi **feature-first**. Setiap bou
 
 ```text
 src/features/<feature>/
-├── domain/          model dan business rule murni
-├── application/     use case, command, serta gateway contract
-├── infrastructure/  HTTP/storage adapter, DTO, dan mapper
-├── presentation/    page, component, hook, query adapter, dan view model
+├── domain/          model, business rule, dan repository contract
+├── application/     use case, workflow, dan orkestrasi TanStack Query
+├── infrastructure/  HTTP/storage API, DTO, adapter, dan implementasi repository
+├── presentation/    page, component, form state, dan view model
 ├── composition.ts   wiring Application ke Infrastructure
 └── index.ts         public API Presentation untuk consumer eksternal
 ```
@@ -83,28 +83,29 @@ Domain berisi istilah bisnis, value/model, invariant, dan fungsi keputusan murni
 
 ### Application
 
-Application mendefinisikan intent aplikasi sebagai command/use case dan kontrak gateway. Layer ini:
+Application mendefinisikan intent aplikasi sebagai command/use case dan orkestrasi data. Layer ini:
 
-- mengorkestrasi Domain dan port;
+- mengorkestrasi Domain dan repository contract;
+- boleh memakai React dan TanStack Query untuk query key, cache, retry, invalidation, dan lifecycle fetching;
 - menentukan failure yang bermakna bagi caller;
 - tidak bergantung pada Infrastructure atau Presentation;
-- tetap framework-independent.
+- tidak menjalankan HTTP atau membaca DTO secara langsung.
 
 ### Infrastructure
 
-Infrastructure mengimplementasikan gateway dan boundary eksternal:
+Infrastructure mengimplementasikan repository dan boundary eksternal:
 
-- Axios HTTP gateway;
+- fungsi/API client Axios;
 - request/response DTO;
 - runtime validation bila diperlukan;
-- mapper DTO ke model yang digunakan Application/Domain;
+- adapter DTO ke model Domain;
 - browser storage repository pada Auth.
 
-Infrastructure boleh bergantung pada Application contract dan Domain, tetapi tidak pada Presentation.
+Infrastructure boleh bergantung pada Application error/type dan kontrak Domain, tetapi tidak pada Presentation.
 
 ### Presentation
 
-Presentation memiliki React page/component, form state, TanStack Query adapter, toast, dan view model. Presentation memanggil kontrak Application melalui dependency yang dirakit di `composition.ts`; Presentation tidak mengimpor HTTP gateway atau DTO Infrastructure secara langsung.
+Presentation memiliki React page/component, form state, toast, dan view model. Presentation memakai hook Application yang dirakit di `composition.ts`; Presentation tidak mengimpor HTTP API, DTO, adapter, atau repository implementation dari Infrastructure.
 
 ## 6. Public API dan aturan import
 
@@ -127,15 +128,15 @@ Barrel pada `components` dan `shared` boleh dipakai oleh consumer, tetapi modul 
 ```mermaid
 flowchart LR
   USER[User] --> PAGE[Presentation page]
-  PAGE --> HOOK[Query/mutation adapter]
-  HOOK --> USECASE[Application command/use case]
-  USECASE --> PORT[Gateway contract]
-  PORT --> ADAPTER[Infrastructure adapter]
-  ADAPTER --> API[Backend API]
-  API --> ADAPTER
-  ADAPTER --> MAP[DTO validation + mapper]
-  MAP --> USECASE
-  USECASE --> HOOK
+  PAGE --> HOOK[Application query/mutation]
+  HOOK --> PORT[Domain repository contract]
+  PORT --> REPOSITORY[Infrastructure repository]
+  REPOSITORY --> API[HTTP API]
+  API --> BACKEND[Backend API]
+  BACKEND --> API
+  API --> ADAPTER[DTO validation + adapter]
+  ADAPTER --> REPOSITORY
+  REPOSITORY --> HOOK
   HOOK --> CACHE[TanStack Query cache]
   CACHE --> PAGE
 ```
@@ -144,7 +145,7 @@ Aturan praktis:
 
 - DTO berhenti di Infrastructure;
 - mapper tidak melakukan toast atau cache invalidation;
-- cache key dan lifecycle query berada di Presentation;
+- cache key dan lifecycle query berada di Application;
 - business rule yang bisa diuji tanpa render ditempatkan di Domain/Application;
 - optimistic update hanya digunakan bila semantik rollback aman.
 

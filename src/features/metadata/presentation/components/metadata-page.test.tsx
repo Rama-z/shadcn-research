@@ -32,7 +32,7 @@ const { navigateMock, queryState, useMetadataCatalogMock } = vi.hoisted(() => {
 });
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigateMock }));
-vi.mock("../use-metadata-catalog", () => ({
+vi.mock("../../composition", () => ({
   useMetadataCatalog: useMetadataCatalogMock,
 }));
 

@@ -1,7 +1,9 @@
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { ChevronLeft, ListFilter, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { CheckCircle2, ChevronLeft, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { toast } from "sonner";
 
+import { useAuth } from "@/app/auth";
 import {
   Dialog,
   DialogContent,
@@ -29,14 +31,27 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useDynamicBreadcrumbStore } from "@/shared/presentation/dynamic-breadcrumb-store";
-import { findMetadataSelection } from "../../domain/metadata-catalog";
-import type { MetadataGroup, MetadataReference } from "../../domain/metadata-catalog";
-import { EMPTY_METADATA_FILTERS } from "../metadata.constants";
+import {
+  useCreateMetadata,
+  useDeleteMetadata,
+  useMetadataCatalog,
+  useMetadataDetailSearch,
+  useMetadataFormOptions,
+  useUpdateMetadata,
+} from "../../composition";
+import { MetadataFailure } from "../../application/errors/metadata.failure";
+import { findMetadataSelection } from "../../domain/entities/metadata-catalog";
+import type { MetadataGroup, MetadataReference } from "../../domain/entities/metadata-catalog";
+import type { CreateMetadataInput } from "../../domain/repositories/metadata.repository";
 import { METADATA_GROUPS } from "../metadata.fixtures";
-import { useMetadataCatalog } from "../use-metadata-catalog";
-import { MetadataFilterSheet, type MetadataFilters } from "./metadata-filter-sheet";
 
 type MetadataDetailRow = MetadataReference;
+
+export interface MetadataActionPermissions {
+  readonly create: boolean;
+  readonly update: boolean;
+  readonly remove: boolean;
+}
 
 const METADATA_DETAIL_ROWS: MetadataDetailRow[] = [
   { id: "detail-1", description: "Cell Availability", source: "Huawei", field: "4G", type: "PM" },
@@ -74,22 +89,104 @@ const METADATA_DETAIL_ROWS: MetadataDetailRow[] = [
   },
 ];
 
-interface MetadataFormValues {
-  metadataName: string;
-  source: string;
-  field: string;
-  type: string;
-}
+type MetadataFormValues = CreateMetadataInput;
 
-const INITIAL_METADATA_FORM: MetadataFormValues = {
-  metadataName: "",
-  source: "",
-  field: "",
-  type: "",
+const formatMutationError = (error: unknown, fallbackMessage: string) => {
+  const backendMessage = error instanceof MetadataFailure ? error.message.trim() : "";
+
+  return `${backendMessage || fallbackMessage} Please try again.`;
 };
 
-const METADATA_SOURCE_OPTIONS = ["Huawei", "Ericsson", "ZTE", "Nokia", "Samsung"];
-const METADATA_TYPE_OPTIONS = ["PM", "CM", "FM", "Syslog"];
+const normalizeMetadataType = (value: string | undefined) =>
+  (value ?? "")
+    .replace(/^PM\s+/i, "")
+    .trim()
+    .toLocaleLowerCase();
+
+const normalizeMetadataValue = (value: string | null | undefined) => {
+  const normalized = value?.trim() ?? "";
+
+  return normalized || "-";
+};
+
+const metadataValuesMatch = (left: string | null | undefined, right: string | null | undefined) =>
+  normalizeMetadataValue(left).toLocaleLowerCase() ===
+  normalizeMetadataValue(right).toLocaleLowerCase();
+
+const toMetadataSlug = (value: string) =>
+  value
+    .toLocaleLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "metadata";
+
+const getMetadataDestinationLabel = (values: MetadataFormValues) => {
+  const type = normalizeMetadataType(values.type).toLocaleUpperCase() || "-";
+  const vendor = normalizeMetadataValue(values.vendor);
+  const location =
+    normalizeMetadataType(values.type) === "core"
+      ? normalizeMetadataValue(values.neName)
+      : normalizeMetadataValue(values.technology);
+
+  return [type, vendor, location].join(" ");
+};
+
+const getMetadataDestinationId = (
+  values: MetadataFormValues,
+  metadataId: string,
+  selection: ReturnType<typeof findMetadataSelection>,
+  groups: readonly MetadataGroup[]
+) => {
+  const type = normalizeMetadataType(values.type) || normalizeMetadataType(selection?.group.name);
+  const group = groups.find((candidate) => normalizeMetadataType(candidate.name) === type);
+  const selectedGroup =
+    normalizeMetadataType(selection?.group.name) === type ? selection?.group : undefined;
+  const location = type === "core" ? values.neName : values.technology;
+  const vendor = normalizeMetadataValue(values.vendor);
+  const groupingValue = normalizeMetadataValue(location);
+  const matchingRow = (group ?? selectedGroup)?.rows.find((candidate) => {
+    const candidateLocation = type === "core" ? candidate.neType : candidate.technology;
+
+    return (
+      metadataValuesMatch(candidate.vendor, values.vendor) &&
+      metadataValuesMatch(candidateLocation, groupingValue)
+    );
+  });
+
+  if (matchingRow) {
+    return matchingRow.id;
+  }
+
+  const rowKey = `${vendor}_${groupingValue}`;
+  const destinationGroupId = group?.id ?? selectedGroup?.id ?? toMetadataSlug(type || "metadata");
+
+  return `${destinationGroupId}--${toMetadataSlug(rowKey)}`;
+};
+
+const getMetadataToastAction = (
+  destinationId: string,
+  currentMetadataId: string,
+  onViewMetadata?: (metadataId: string) => void
+) => {
+  if (!onViewMetadata || !destinationId || destinationId === currentMetadataId) {
+    return undefined;
+  }
+
+  return {
+    label: "View Metadata",
+    onClick: () => onViewMetadata(destinationId),
+  };
+};
+
+const INITIAL_METADATA_FORM: MetadataFormValues = {
+  technology: "",
+  type: "",
+  vendor: "",
+  outputField: "",
+  sourceType: "",
+  sourceField: "",
+  neName: "",
+  remarks: "",
+};
 
 function MetadataFormDialog({
   open,
@@ -97,24 +194,34 @@ function MetadataFormDialog({
   onSubmit,
   mode,
   initialValues,
+  technologyOptions,
+  typeOptions,
+  areOptionsLoading,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSubmit: (values: MetadataFormValues) => void;
   mode: "add" | "edit";
   initialValues?: MetadataFormValues;
+  technologyOptions: readonly string[];
+  typeOptions: readonly string[];
+  areOptionsLoading: boolean;
 }) {
   const isEdit = mode === "edit";
   const [form, setForm] = useState<MetadataFormValues>(initialValues ?? INITIAL_METADATA_FORM);
+  const availableTechnologies = Array.from(
+    new Set([form.technology, ...technologyOptions].filter(Boolean))
+  );
+  const availableTypes = Array.from(new Set([form.type, ...typeOptions].filter(Boolean)));
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    onSubmit(form);
+    onSubmit({ ...form, remarks: "" });
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-lg">
+      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-xl">
         <DialogHeader className="h-20 shrink-0 gap-1 border-b px-4 py-4 pr-12 text-left">
           <DialogTitle className="text-base leading-6">
             {isEdit ? "Edit Metadata" : "Add New Metadata"}
@@ -127,48 +234,26 @@ function MetadataFormDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit}>
-          <div className="h-[320px] space-y-4 px-4 py-4">
+          <div className="max-h-[65vh] space-y-4 overflow-y-auto px-4 py-4">
             <div className="grid h-[60px] gap-1">
-              <Label htmlFor="metadata-name">Metadata Name</Label>
-              <Input
-                id="metadata-name"
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, metadataName: event.target.value }))
-                }
-                placeholder="e.g metadata, timezone"
-                value={form.metadataName}
-              />
-            </div>
-
-            <div className="grid h-[60px] gap-1">
-              <Label htmlFor="metadata-source">Source</Label>
+              <Label htmlFor="metadata-technology">Technology</Label>
               <Select
-                onValueChange={(source) => setForm((current) => ({ ...current, source }))}
-                value={form.source}
+                onValueChange={(technology) => setForm((current) => ({ ...current, technology }))}
+                value={form.technology}
               >
-                <SelectTrigger aria-label="Source" id="metadata-source">
-                  <SelectValue placeholder="Select Source" />
+                <SelectTrigger aria-label="Technology" id="metadata-technology">
+                  <SelectValue
+                    placeholder={areOptionsLoading ? "Loading Technology..." : "Select Technology"}
+                  />
                 </SelectTrigger>
                 <SelectContent className="bg-primary-background">
-                  {METADATA_SOURCE_OPTIONS.map((source) => (
-                    <SelectItem key={source} value={source}>
-                      {source}
+                  {availableTechnologies.map((technology) => (
+                    <SelectItem key={technology} value={technology}>
+                      {technology}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-
-            <div className="grid h-[60px] gap-1">
-              <Label htmlFor="metadata-field">Field</Label>
-              <Input
-                id="metadata-field"
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, field: event.target.value }))
-                }
-                placeholder="e.g timezonename"
-                value={form.field}
-              />
             </div>
 
             <div className="grid h-[60px] gap-1">
@@ -178,10 +263,12 @@ function MetadataFormDialog({
                 value={form.type}
               >
                 <SelectTrigger aria-label="Type" id="metadata-type">
-                  <SelectValue placeholder="Select Type" />
+                  <SelectValue
+                    placeholder={areOptionsLoading ? "Loading Type..." : "Select Type"}
+                  />
                 </SelectTrigger>
                 <SelectContent className="bg-primary-background">
-                  {METADATA_TYPE_OPTIONS.map((type) => (
+                  {availableTypes.map((type) => (
                     <SelectItem key={type} value={type}>
                       {type}
                     </SelectItem>
@@ -189,10 +276,71 @@ function MetadataFormDialog({
                 </SelectContent>
               </Select>
             </div>
+
+            <div className="grid h-[60px] gap-1">
+              <Label htmlFor="metadata-vendor">Vendor</Label>
+              <Input
+                id="metadata-vendor"
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, vendor: event.target.value }))
+                }
+                placeholder="e.g Ericsson"
+                value={form.vendor}
+              />
+            </div>
+
+            <div className="grid h-[60px] gap-1">
+              <Label htmlFor="metadata-output-field">Metadata</Label>
+              <Input
+                id="metadata-output-field"
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, outputField: event.target.value }))
+                }
+                placeholder="e.g cell_id"
+                value={form.outputField}
+              />
+            </div>
+
+            <div className="grid h-[60px] gap-1">
+              <Label htmlFor="metadata-source-type">Source</Label>
+              <Input
+                id="metadata-source-type"
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, sourceType: event.target.value }))
+                }
+                placeholder="e.g XML"
+                value={form.sourceType}
+              />
+            </div>
+
+            <div className="grid h-[60px] gap-1">
+              <Label htmlFor="metadata-source-field">Field</Label>
+              <Input
+                id="metadata-source-field"
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, sourceField: event.target.value }))
+                }
+                placeholder="e.g cellId"
+                value={form.sourceField}
+              />
+            </div>
+
+            <div className="grid h-[60px] gap-1">
+              <Label htmlFor="metadata-ne-name">NE Name</Label>
+              <Input
+                id="metadata-ne-name"
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, neName: event.target.value }))
+                }
+                placeholder="e.g eNodeB"
+                value={form.neName}
+              />
+            </div>
           </div>
 
           <DialogFooter className="h-[72px] items-center border-t px-4 py-4">
             <Button
+              className="cursor-pointer"
               onClick={() => onOpenChange(false)}
               size="sm"
               type="button"
@@ -200,7 +348,7 @@ function MetadataFormDialog({
             >
               Cancel
             </Button>
-            <Button size="sm" type="submit">
+            <Button className="cursor-pointer" size="sm" type="submit">
               {isEdit ? "Save" : "Add"}
             </Button>
           </DialogFooter>
@@ -214,23 +362,38 @@ function MetadataSaveConfirmationDialog({
   open,
   onOpenChange,
   onConfirm,
+  isPending,
+  errorMessage,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
+  isPending: boolean;
+  errorMessage?: string;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-4 p-6 sm:max-w-[480px]" showCloseButton={false}>
-        <DialogHeader className="gap-2 text-left">
-          <DialogTitle className="text-xl leading-7">Save Metadata?</DialogTitle>
+      <DialogContent
+        className="gap-6 rounded-xl p-8 shadow-xl sm:max-w-[480px]"
+        showCloseButton={false}
+      >
+        <DialogHeader className="gap-4 text-left">
+          <DialogTitle className="text-2xl leading-8">Save Metadata?</DialogTitle>
           <DialogDescription className="text-base leading-6">
-            Save these changes in the current local draft. They are not sent to the backend.
+            Save your changes to make this metadata available for use
           </DialogDescription>
         </DialogHeader>
 
-        <DialogFooter className="h-10 flex-row justify-end gap-2">
+        {errorMessage ? (
+          <p className="text-destructive text-sm" role="alert">
+            {errorMessage}
+          </p>
+        ) : null}
+
+        <DialogFooter className="flex-row justify-end gap-2 pt-1">
           <Button
+            className="h-10 min-w-24 cursor-pointer"
+            disabled={isPending}
             onClick={() => onOpenChange(false)}
             size="default"
             type="button"
@@ -238,8 +401,14 @@ function MetadataSaveConfirmationDialog({
           >
             Cancel
           </Button>
-          <Button onClick={onConfirm} size="default" type="button">
-            Save
+          <Button
+            className="h-10 min-w-24 cursor-pointer"
+            disabled={isPending}
+            onClick={onConfirm}
+            size="default"
+            type="button"
+          >
+            {isPending ? "Saving..." : "Save"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -251,23 +420,38 @@ function MetadataDeleteConfirmationDialog({
   open,
   onOpenChange,
   onConfirm,
+  isPending,
+  errorMessage,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
+  isPending: boolean;
+  errorMessage?: string;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-4 p-6 sm:max-w-[480px]" showCloseButton={false}>
-        <DialogHeader className="gap-2 text-left">
-          <DialogTitle className="text-xl leading-7">Delete Metadata?</DialogTitle>
+      <DialogContent
+        className="gap-6 rounded-xl p-8 shadow-xl sm:max-w-[480px]"
+        showCloseButton={false}
+      >
+        <DialogHeader className="gap-4 text-left">
+          <DialogTitle className="text-2xl leading-8">Delete Metadata?</DialogTitle>
           <DialogDescription className="text-base leading-6">
-            Remove the selected metadata from the current local draft. Backend data is unchanged.
+            This action cannot be undone. The selected metadata will be permanently removed.
           </DialogDescription>
         </DialogHeader>
 
-        <DialogFooter className="h-10 flex-row justify-end gap-2">
+        {errorMessage ? (
+          <p className="text-destructive text-sm" role="alert">
+            {errorMessage}
+          </p>
+        ) : null}
+
+        <DialogFooter className="flex-row justify-end gap-2 pt-1">
           <Button
+            className="h-10 min-w-24 cursor-pointer"
+            disabled={isPending}
             onClick={() => onOpenChange(false)}
             size="default"
             type="button"
@@ -276,12 +460,13 @@ function MetadataDeleteConfirmationDialog({
             Cancel
           </Button>
           <Button
-            className="bg-general-destructive text-general-destructive-foreground hover:bg-general-destructive/90"
+            className="bg-general-destructive text-general-destructive-foreground hover:bg-general-destructive/90 h-10 min-w-24 cursor-pointer"
+            disabled={isPending}
             onClick={onConfirm}
             size="default"
             type="button"
           >
-            Delete
+            {isPending ? "Deleting..." : "Delete"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -293,63 +478,85 @@ function MetadataDetailTable({
   rows,
   onEdit,
   onDelete,
+  permissions,
 }: {
   rows: MetadataDetailRow[];
   onEdit: (row: MetadataDetailRow) => void;
   onDelete: (row: MetadataDetailRow) => void;
+  permissions: MetadataActionPermissions;
 }) {
   return (
     <div className="border-border bg-card overflow-hidden rounded-xl border">
       <Table className="table-fixed">
         <colgroup>
-          <col style={{ width: "calc((100% - 104px) / 4)" }} />
-          <col style={{ width: "calc((100% - 104px) / 4)" }} />
-          <col style={{ width: "calc((100% - 104px) / 4)" }} />
-          <col style={{ width: "calc((100% - 104px) / 4)" }} />
+          <col style={{ width: "calc((100% - 104px) / 3)" }} />
+          <col style={{ width: "calc((100% - 104px) / 3)" }} />
+          <col style={{ width: "calc((100% - 104px) / 3)" }} />
           <col className="w-[104px]" />
         </colgroup>
         <TableHeader>
           <TableRow className="h-12 hover:bg-transparent">
-            <TableHead className="h-12 px-4 text-sm font-medium">Description</TableHead>
+            <TableHead className="h-12 px-4 text-sm font-medium">Metadata</TableHead>
             <TableHead className="h-12 px-4 text-sm font-medium">Source</TableHead>
             <TableHead className="h-12 px-4 text-sm font-medium">Field</TableHead>
-            <TableHead className="h-12 px-4 text-sm font-medium">Type</TableHead>
             <TableHead className="h-12 w-[104px] px-2">
               <span className="sr-only">Actions</span>
             </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
+          {rows.length === 0 ? (
+            <TableRow className="hover:bg-transparent">
+              <TableCell className="text-muted-foreground h-24 text-center text-sm" colSpan={4}>
+                No metadata found.
+              </TableCell>
+            </TableRow>
+          ) : null}
           {rows.map((row) => (
             <TableRow className="h-[60px] hover:bg-transparent" key={row.id}>
-              <TableCell className="h-[60px] px-4 py-2 text-sm">{row.description}</TableCell>
-              <TableCell className="h-[60px] px-4 py-2 text-sm">{row.source}</TableCell>
-              <TableCell className="h-[60px] px-4 py-2 text-sm">{row.field}</TableCell>
-              <TableCell className="h-[60px] px-4 py-2 text-sm">{row.type}</TableCell>
+              <TableCell className="h-[60px] min-w-0 overflow-hidden px-4 py-2 text-sm">
+                <span className="block truncate" title={row.description}>
+                  {row.description}
+                </span>
+              </TableCell>
+              <TableCell className="h-[60px] min-w-0 overflow-hidden px-4 py-2 text-sm">
+                <span className="block truncate" title={row.source}>
+                  {row.source}
+                </span>
+              </TableCell>
+              <TableCell className="h-[60px] min-w-0 overflow-hidden px-4 py-2 text-sm">
+                <span className="block truncate" title={row.field}>
+                  {row.field}
+                </span>
+              </TableCell>
               <TableCell className="h-[60px] w-[104px] px-2 py-2">
                 <div className="flex items-center justify-end gap-1">
-                  <Button
-                    aria-label={`Edit ${row.description}`}
-                    className="text-general-primary hover:bg-general-secondary"
-                    onClick={() => onEdit(row)}
-                    size="icon-xs"
-                    title={`Edit ${row.description}`}
-                    type="button"
-                    variant="ghost"
-                  >
-                    <Pencil aria-hidden="true" />
-                  </Button>
-                  <Button
-                    aria-label={`Delete ${row.description}`}
-                    className="text-destructive hover:bg-destructive/10"
-                    onClick={() => onDelete(row)}
-                    size="icon-xs"
-                    title={`Delete ${row.description}`}
-                    type="button"
-                    variant="ghost"
-                  >
-                    <Trash2 aria-hidden="true" />
-                  </Button>
+                  {permissions.update ? (
+                    <Button
+                      aria-label={`Edit ${row.description}`}
+                      className="text-general-primary hover:bg-general-secondary cursor-pointer"
+                      onClick={() => onEdit(row)}
+                      size="icon-xs"
+                      title={`Edit ${row.description}`}
+                      type="button"
+                      variant="ghost"
+                    >
+                      <Pencil aria-hidden="true" />
+                    </Button>
+                  ) : null}
+                  {permissions.remove ? (
+                    <Button
+                      aria-label={`Delete ${row.description}`}
+                      className="text-destructive hover:bg-destructive/10 cursor-pointer"
+                      onClick={() => onDelete(row)}
+                      size="icon-xs"
+                      title={`Delete ${row.description}`}
+                      type="button"
+                      variant="ghost"
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </Button>
+                  ) : null}
                 </div>
               </TableCell>
             </TableRow>
@@ -364,10 +571,38 @@ export function MetadataDetailView({
   metadataId,
   onBack,
   groups,
+  technologyOptions = [],
+  typeOptions = [],
+  areFormOptionsLoading = false,
+  onCreateMetadata,
+  onUpdateMetadata,
+  onDeleteMetadata,
+  onViewMetadata,
+  searchValue,
+  onSearchChange,
+  searchedRows,
+  isSearchLoading = false,
+  isSearchError = false,
+  onRetrySearch,
+  permissions,
 }: {
   metadataId: string;
   onBack: () => void;
   groups?: readonly MetadataGroup[];
+  technologyOptions?: readonly string[];
+  typeOptions?: readonly string[];
+  areFormOptionsLoading?: boolean;
+  onCreateMetadata?: (input: CreateMetadataInput) => Promise<void>;
+  onUpdateMetadata?: (id: string, input: CreateMetadataInput) => Promise<void>;
+  onDeleteMetadata?: (id: string) => Promise<void>;
+  onViewMetadata?: (metadataId: string) => void;
+  searchValue?: string;
+  onSearchChange?: (value: string) => void;
+  searchedRows?: readonly MetadataDetailRow[];
+  isSearchLoading?: boolean;
+  isSearchError?: boolean;
+  onRetrySearch?: () => void;
+  permissions: MetadataActionPermissions;
 }) {
   const selection = findMetadataSelection(metadataId, groups ?? METADATA_GROUPS);
   const [isMetadataFormOpen, setIsMetadataFormOpen] = useState(false);
@@ -380,26 +615,27 @@ export function MetadataDetailView({
   const [detailRows, setDetailRows] = useState<MetadataDetailRow[]>(() =>
     groups ? [...(selection?.row.references ?? [])] : METADATA_DETAIL_ROWS
   );
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [filters, setFilters] = useState<MetadataFilters>(EMPTY_METADATA_FILTERS);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [localSearchQuery, setLocalSearchQuery] = useState("");
+  const searchQuery = searchValue ?? localSearchQuery;
+  const setSearchQuery = onSearchChange ?? setLocalSearchQuery;
+  const [isSavePending, setIsSavePending] = useState(false);
+  const [saveError, setSaveError] = useState<string>();
+  const [isDeletePending, setIsDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState<string>();
 
   const visibleDetailRows = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase();
 
-    return detailRows.filter((detailRow) => {
+    return (searchedRows ?? detailRows).filter((detailRow) => {
       const matchesSearch =
+        searchedRows !== undefined ||
         !query ||
         [detailRow.description, detailRow.source, detailRow.field, detailRow.type].some((value) =>
-          value.toLocaleLowerCase().includes(query)
+          value?.toLocaleLowerCase().includes(query)
         );
-      const matchesSource =
-        filters.source.length === 0 || filters.source.includes(detailRow.source);
-      const matchesType = filters.type.length === 0 || filters.type.includes(detailRow.type);
-
-      return matchesSearch && matchesSource && matchesType;
+      return matchesSearch;
     });
-  }, [detailRows, filters, searchQuery]);
+  }, [detailRows, searchQuery, searchedRows]);
 
   const handleNewMetadata = () => {
     setEditingRowId(null);
@@ -412,6 +648,7 @@ export function MetadataDetailView({
   };
 
   const handleDeleteMetadata = (row: MetadataDetailRow) => {
+    setDeleteError(undefined);
     setPendingDeleteRow(row);
   };
 
@@ -425,24 +662,23 @@ export function MetadataDetailView({
 
   const handleMetadataFormSubmit = (values: MetadataFormValues) => {
     setIsMetadataFormOpen(false);
+    setSaveError(undefined);
     setPendingSave({ rowId: editingRowId, values });
   };
 
-  const handleConfirmSave = () => {
-    if (!pendingSave) {
-      return;
-    }
-
+  const applyPendingSave = (save: NonNullable<typeof pendingSave>) => {
     setDetailRows((currentRows) => {
-      if (pendingSave.rowId) {
+      if (save.rowId) {
         return currentRows.map((row) =>
-          row.id === pendingSave.rowId
+          row.id === save.rowId
             ? {
                 ...row,
-                description: pendingSave.values.metadataName || "New Metadata",
-                source: pendingSave.values.source || "-",
-                field: pendingSave.values.field || "-",
-                type: pendingSave.values.type || "-",
+                description: save.values.outputField || "New Metadata",
+                source: save.values.sourceType || "-",
+                field: save.values.sourceField || "-",
+                type: save.values.type || "-",
+                neName: save.values.neName || null,
+                remarks: null,
               }
             : row
         );
@@ -452,10 +688,12 @@ export function MetadataDetailView({
         ...currentRows,
         {
           id: `detail-${currentRows.length + 1}`,
-          description: pendingSave.values.metadataName || "New Metadata",
-          source: pendingSave.values.source || "-",
-          field: pendingSave.values.field || "-",
-          type: pendingSave.values.type || "-",
+          description: save.values.outputField || "New Metadata",
+          source: save.values.sourceType || "-",
+          field: save.values.sourceField || "-",
+          type: save.values.type || "-",
+          neName: save.values.neName || null,
+          remarks: null,
         },
       ];
     });
@@ -463,31 +701,135 @@ export function MetadataDetailView({
     setEditingRowId(null);
   };
 
+  const handleConfirmSave = async () => {
+    if (!pendingSave) {
+      return;
+    }
+
+    const save = pendingSave;
+    const rowId = save.rowId;
+    const persistSave = rowId
+      ? onUpdateMetadata
+        ? () => onUpdateMetadata(rowId, save.values)
+        : undefined
+      : onCreateMetadata
+        ? () => onCreateMetadata(save.values)
+        : undefined;
+
+    if (persistSave) {
+      setIsSavePending(true);
+      setSaveError(undefined);
+
+      try {
+        await persistSave();
+      } catch (error) {
+        setSaveError(
+          formatMutationError(
+            error,
+            save.rowId ? "Metadata could not be updated." : "Metadata could not be created."
+          )
+        );
+        setIsSavePending(false);
+        return;
+      }
+
+      setIsSavePending(false);
+      const item = save.values.outputField.trim() || "Metadata";
+      const destination = getMetadataDestinationLabel(save.values);
+      const destinationId = getMetadataDestinationId(
+        save.values,
+        metadataId,
+        selection,
+        groups ?? METADATA_GROUPS
+      );
+      const action = getMetadataToastAction(destinationId, metadataId, onViewMetadata);
+      const isEdit = Boolean(rowId);
+
+      toast.success(`${item} ${isEdit ? "updated" : "added"} successfully`, {
+        className: "metadata-success-toast",
+        description: `${item} was ${isEdit ? "updated in" : "added to"} ${destination}`,
+        duration: 5_000,
+        icon: <CheckCircle2 aria-hidden="true" className="metadata-toast-check" />,
+        position: "top-center",
+        ...(action ? { action } : {}),
+      });
+    }
+
+    applyPendingSave(save);
+  };
+
   const handleSaveConfirmationOpenChange = (open: boolean) => {
-    if (!open) {
+    if (!open && !isSavePending) {
       setPendingSave(null);
       setEditingRowId(null);
+      setSaveError(undefined);
     }
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!pendingDeleteRow) {
       return;
     }
 
-    setDetailRows((currentRows) => currentRows.filter((row) => row.id !== pendingDeleteRow.id));
+    const row = pendingDeleteRow;
+    if (onDeleteMetadata) {
+      setIsDeletePending(true);
+      setDeleteError(undefined);
+
+      try {
+        await onDeleteMetadata(row.id);
+      } catch (error) {
+        setDeleteError(formatMutationError(error, "Metadata could not be deleted."));
+        setIsDeletePending(false);
+        return;
+      }
+
+      setIsDeletePending(false);
+      const type = selection?.group.name.replace(/^PM\s+/i, "") ?? "-";
+      const destination = getMetadataDestinationLabel({
+        technology: selection?.row.technology ?? "",
+        type,
+        vendor: selection?.row.vendor ?? "",
+        outputField: row.description,
+        sourceType: row.source,
+        sourceField: row.field,
+        neName: selection?.row.neType ?? row.neName ?? "",
+        remarks: "",
+      });
+
+      toast.success(`${row.description} deleted successfully`, {
+        className: "metadata-success-toast",
+        description: `${row.description} was deleted from ${destination}`,
+        duration: 5_000,
+        icon: <CheckCircle2 aria-hidden="true" className="metadata-toast-check" />,
+        position: "top-center",
+      });
+    }
+
+    setDetailRows((currentRows) => currentRows.filter((candidate) => candidate.id !== row.id));
     setPendingDeleteRow(null);
   };
 
-  const editingRow = editingRowId ? detailRows.find((row) => row.id === editingRowId) : undefined;
+  const editingRow = editingRowId
+    ? (searchedRows ?? detailRows).find((row) => row.id === editingRowId)
+    : undefined;
   const formInitialValues: MetadataFormValues = editingRow
     ? {
-        metadataName: editingRow.description,
-        source: editingRow.source,
-        field: editingRow.field,
+        technology: selection?.row.technology ?? "",
         type: editingRow.type,
+        vendor: selection?.row.vendor ?? "",
+        outputField: editingRow.description,
+        sourceType: editingRow.source,
+        sourceField: editingRow.field,
+        neName: editingRow.neName ?? "",
+        remarks: "",
       }
-    : INITIAL_METADATA_FORM;
+    : {
+        ...INITIAL_METADATA_FORM,
+        technology: selection?.row.technology ?? "",
+        type: selection?.group.name.replace(/^PM\s+/i, "") ?? "",
+        vendor: selection?.row.vendor ?? "",
+      };
 
   if (!selection) {
     return (
@@ -534,10 +876,10 @@ export function MetadataDetailView({
             className="text-general-foreground truncate text-xl font-semibold"
             id="metadata-detail-page-title"
           >
-            {row.metric}
+            {group.name} {row.metric}
           </h1>
           <span className="bg-general-secondary text-general-primary inline-flex h-5 shrink-0 items-center rounded-md px-2 text-xs font-semibold">
-            {group.name}
+            {detailRows.length} Metadata
           </span>
         </div>
 
@@ -547,7 +889,7 @@ export function MetadataDetailView({
               aria-label="Search metadata details"
               className="h-9 pr-9 text-sm shadow-2xs"
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Search by vendor, technology or NE type..."
+              placeholder="Search metadata fields..."
               value={searchQuery}
             />
             <Search
@@ -555,74 +897,108 @@ export function MetadataDetailView({
               className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2"
             />
           </div>
-          <Button
-            className="h-9 shrink-0"
-            onClick={() => setIsFilterOpen(true)}
-            variant="outline-solid"
-          >
-            <ListFilter aria-hidden="true" />
-            Filter
-          </Button>
         </div>
 
         <div className="flex justify-start lg:justify-end">
-          <Button className="h-10 shrink-0" onClick={handleNewMetadata} variant="outline-solid">
-            <Plus aria-hidden="true" />
-            Add New Metadata
-          </Button>
+          {permissions.create ? (
+            <Button
+              className="h-10 shrink-0 cursor-pointer"
+              onClick={handleNewMetadata}
+              variant="outline-solid"
+            >
+              <Plus aria-hidden="true" />
+              Add New Metadata
+            </Button>
+          ) : null}
         </div>
       </div>
 
-      <p className="bg-muted text-muted-foreground mb-4 rounded-md px-3 py-2 text-sm" role="note">
-        Local draft: add, edit, and delete changes last only until this page is reloaded.
-      </p>
-
-      <MetadataDetailTable
-        onDelete={handleDeleteMetadata}
-        onEdit={handleEditMetadata}
-        rows={visibleDetailRows}
-      />
+      {isSearchError ? (
+        <div
+          className="border-destructive/40 bg-destructive/5 flex items-center justify-between gap-4 rounded-md border p-4"
+          role="alert"
+        >
+          <p className="text-sm">Metadata search could not be loaded.</p>
+          {onRetrySearch ? (
+            <Button onClick={onRetrySearch} type="button" variant="outline">
+              Retry
+            </Button>
+          ) : null}
+        </div>
+      ) : isSearchLoading ? (
+        <div className="text-muted-foreground py-12 text-center text-sm" role="status">
+          Searching metadata...
+        </div>
+      ) : (
+        <MetadataDetailTable
+          onDelete={handleDeleteMetadata}
+          onEdit={handleEditMetadata}
+          permissions={permissions}
+          rows={visibleDetailRows}
+        />
+      )}
       <MetadataFormDialog
+        areOptionsLoading={areFormOptionsLoading}
         initialValues={formInitialValues}
         key={isMetadataFormOpen ? `open-${editingRowId ?? "new"}` : "closed"}
         mode={editingRowId ? "edit" : "add"}
         onOpenChange={handleMetadataFormOpenChange}
         onSubmit={handleMetadataFormSubmit}
         open={isMetadataFormOpen}
+        technologyOptions={technologyOptions}
+        typeOptions={typeOptions}
       />
       <MetadataSaveConfirmationDialog
+        errorMessage={saveError}
+        isPending={isSavePending}
         onConfirm={handleConfirmSave}
         onOpenChange={handleSaveConfirmationOpenChange}
         open={pendingSave !== null}
       />
       <MetadataDeleteConfirmationDialog
+        errorMessage={deleteError}
+        isPending={isDeletePending}
         onConfirm={handleConfirmDelete}
         onOpenChange={(open) => {
-          if (!open) {
+          if (!open && !isDeletePending) {
             setPendingDeleteRow(null);
+            setDeleteError(undefined);
           }
         }}
         open={pendingDeleteRow !== null}
-      />
-      <MetadataFilterSheet
-        filters={filters}
-        onApply={setFilters}
-        onOpenChange={setIsFilterOpen}
-        open={isFilterOpen}
       />
     </section>
   );
 }
 
 export function MetadataDetailPage() {
+  const { hasFeature } = useAuth();
   const navigate = useNavigate();
   const { metadataId = "" } = useParams({ strict: false }) as { metadataId?: string };
   const clearDynamicBreadcrumb = useDynamicBreadcrumbStore((state) => state.clear);
   const setDynamicBreadcrumb = useDynamicBreadcrumbStore((state) => state.set);
   const metadataQuery = useMetadataCatalog();
+  const [searchQuery, setSearchQuery] = useState("");
+  const selectedMetadata = findMetadataSelection(metadataId, metadataQuery.data ?? []);
+  const selectedType = selectedMetadata?.group.name.replace(/^PM\s+/i, "") ?? "";
+  const selectedVendor = selectedMetadata?.row.vendor ?? "";
+  const detailSearchQuery = useMetadataDetailSearch(searchQuery, selectedType, selectedVendor);
+  const formOptionsQuery = useMetadataFormOptions();
+  const createMetadataMutation = useCreateMetadata();
+  const updateMetadataMutation = useUpdateMetadata();
+  const deleteMetadataMutation = useDeleteMetadata();
   const metadataGroups = metadataQuery.data ?? [];
+  const isSearching = searchQuery.trim().length > 0;
+  const searchedRows = isSearching
+    ? (findMetadataSelection(metadataId, detailSearchQuery.data ?? [])?.row.references ?? [])
+    : undefined;
   const resolvedMetadataLabel = findMetadataSelection(metadataId, metadataGroups)?.row.metric;
   const breadcrumbPath = `/metadata/${encodeURIComponent(metadataId)}`;
+  const permissions: MetadataActionPermissions = {
+    create: hasFeature("CREATE_METADATA"),
+    update: hasFeature("UPDATE_METADATA"),
+    remove: hasFeature("DELETE_METADATA"),
+  };
 
   useEffect(() => {
     if (metadataQuery.isLoading) {
@@ -695,11 +1071,33 @@ export function MetadataDetailPage() {
 
   return (
     <MetadataDetailView
+      areFormOptionsLoading={formOptionsQuery.isLoading}
       groups={metadataGroups}
+      key={`${metadataId}-${metadataQuery.dataUpdatedAt}`}
       metadataId={metadataId}
+      permissions={permissions}
       onBack={() => {
         void navigate({ to: "/metadata" });
       }}
+      onCreateMetadata={(input) => createMetadataMutation.mutateAsync(input)}
+      onDeleteMetadata={(id) => deleteMetadataMutation.mutateAsync(id)}
+      onUpdateMetadata={(id, values) => updateMetadataMutation.mutateAsync({ id, values })}
+      onViewMetadata={(destinationId) => {
+        void navigate({
+          to: "/metadata/$metadataId",
+          params: { metadataId: destinationId },
+        });
+      }}
+      searchValue={searchQuery}
+      onSearchChange={setSearchQuery}
+      searchedRows={searchedRows}
+      isSearchLoading={
+        isSearching && (detailSearchQuery.isDebouncing || detailSearchQuery.isPending)
+      }
+      isSearchError={isSearching && !detailSearchQuery.isDebouncing && detailSearchQuery.isError}
+      onRetrySearch={() => void detailSearchQuery.refetch()}
+      technologyOptions={formOptionsQuery.data?.technologies}
+      typeOptions={formOptionsQuery.data?.types}
     />
   );
 }

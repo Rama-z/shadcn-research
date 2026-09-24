@@ -1,5 +1,17 @@
 import { axiosInstance } from "@/lib/axios";
 
-import { createMetadataHttpGateway } from "./infrastructure/metadata.http-gateway";
+import { createMetadataHooks } from "./application/queries/metadata.hooks";
+import { createMetadataApi } from "./infrastructure/api/metadata.api";
+import { MetadataHttpRepository } from "./infrastructure/repositories/metadata-http.repository";
 
-export const metadataGateway = createMetadataHttpGateway(axiosInstance);
+const metadataApi = createMetadataApi(axiosInstance);
+const metadataRepository = new MetadataHttpRepository(metadataApi);
+
+export const {
+  useMetadataCatalog,
+  useMetadataDetailSearch,
+  useMetadataFormOptions,
+  useCreateMetadata,
+  useUpdateMetadata,
+  useDeleteMetadata,
+} = createMetadataHooks(metadataRepository);

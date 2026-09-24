@@ -24,13 +24,15 @@ describe("MetadataContent", () => {
     render(<MetadataContent />);
 
     const pmRanButton = screen.getByRole("button", { name: /PM RAN 9 Categories/ });
+    expect(pmRanButton).toHaveClass("cursor-pointer");
     fireEvent.click(pmRanButton);
 
     expect(pmRanButton).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByTestId("metadata-table-pm-ran")).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: /Metric/ })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /Vendor/ })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: /Technology/ })).toBeInTheDocument();
-    expect(screen.getByText("Huawei 4G")).toBeInTheDocument();
+    expect(screen.getAllByText("Huawei")).toHaveLength(2);
+    expect(screen.getAllByText("0 Metadata")).toHaveLength(9);
     expect(screen.getByRole("button", { name: "Open Huawei 4G" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit Huawei 4G" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete Huawei 4G" })).not.toBeInTheDocument();
@@ -65,10 +67,117 @@ describe("MetadataContent", () => {
     render(<MetadataContent onRowOpen={onRowOpen} />);
 
     fireEvent.click(screen.getByRole("button", { name: /PM RAN 9 Categories/ }));
-    fireEvent.click(screen.getByTestId("metadata-row-pm-ran--huawei-4g"));
+
+    const row = screen.getByTestId("metadata-row-pm-ran--huawei-4g");
+
+    expect(row).toHaveClass("hover:shadow-sm", "active:shadow-inner");
+    fireEvent.click(row);
 
     expect(onRowOpen).toHaveBeenCalledWith(
       expect.objectContaining({ id: "pm-ran--huawei-4g", metric: "Huawei 4G" })
+    );
+  });
+
+  it("sorts metadata rows by metric and technology", () => {
+    render(<MetadataContent />);
+
+    fireEvent.click(screen.getByRole("button", { name: /PM RAN 9 Categories/ }));
+
+    expect(screen.getByRole("button", { name: "Sort Vendor descending" })).toHaveClass(
+      "cursor-pointer"
+    );
+    expect(screen.getByRole("button", { name: "Sort Technology ascending" })).toHaveClass(
+      "cursor-pointer"
+    );
+
+    expect(screen.getAllByTestId(/^metadata-row-/)[0]).toHaveAttribute(
+      "data-testid",
+      "metadata-row-pm-ran--ericsson-4g"
+    );
+    expect(screen.getByRole("columnheader", { name: /Vendor/ })).toHaveAttribute(
+      "aria-sort",
+      "ascending"
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Sort Vendor descending" }));
+    expect(screen.getAllByTestId(/^metadata-row-/)[0]).toHaveAttribute(
+      "data-testid",
+      "metadata-row-pm-ran--zte-5g"
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Sort Technology ascending" }));
+    expect(screen.getAllByTestId(/^metadata-row-/)[0]).toHaveAttribute(
+      "data-testid",
+      "metadata-row-pm-ran--ericsson-4g"
+    );
+    expect(screen.getByRole("columnheader", { name: /Technology/ })).toHaveAttribute(
+      "aria-sort",
+      "ascending"
+    );
+  });
+
+  it("offers 5, 10, 15, and 20 rows per page with the requested menu background", () => {
+    render(<MetadataContent />);
+
+    fireEvent.click(screen.getByRole("button", { name: /PM RAN 9 Categories/ }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Rows per page for PM RAN" }));
+
+    expect(screen.getByRole("listbox")).toHaveClass("bg-general-background");
+    expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual([
+      "5",
+      "10",
+      "15",
+      "20",
+    ]);
+
+    fireEvent.click(screen.getByRole("option", { name: "5" }));
+
+    expect(screen.getAllByTestId(/^metadata-row-/)).toHaveLength(5);
+    expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
+  });
+
+  it("shows and sorts CORE rows by NE Type", () => {
+    render(
+      <MetadataContent
+        groups={[
+          {
+            id: "core",
+            name: "CORE",
+            categories: [],
+            rows: [
+              {
+                id: "core--ericsson-udm",
+                vendor: "Ericsson",
+                metric: "Ericsson UDM",
+                identifier: "ericsson_udm",
+                technology: "5G",
+                neType: "UDM",
+              },
+              {
+                id: "core--huawei-amf",
+                vendor: "Huawei",
+                metric: "Huawei AMF",
+                identifier: "huawei_amf",
+                technology: "5G",
+                neType: "AMF",
+              },
+            ],
+          },
+        ]}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /CORE 0 Categories/ }));
+
+    expect(screen.getByRole("columnheader", { name: /NE Type/ })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: /Technology/ })).not.toBeInTheDocument();
+    expect(screen.getByText("UDM")).toBeInTheDocument();
+    expect(screen.getByText("AMF")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Sort NE Type ascending" }));
+    expect(screen.getAllByTestId(/^metadata-row-/)[0]).toHaveAttribute(
+      "data-testid",
+      "metadata-row-core--huawei-amf"
     );
   });
 

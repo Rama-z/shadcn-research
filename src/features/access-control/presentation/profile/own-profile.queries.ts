@@ -1,14 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { createOwnProfileQueries } from "../../application/queries/own-profile.queries";
+import { ownProfileRepository } from "../../composition";
 
-import { ownProfileGateway } from "../../composition";
+export { ownProfileKeys } from "../../application/queries/own-profile.queries";
 
-export const ownProfileKeys = {
-  detail: () => ["access-control", "own-profile"] as const,
-};
-
-export function useOwnProfile() {
-  return useQuery({
-    queryKey: ownProfileKeys.detail(),
-    queryFn: () => ownProfileGateway.getOwnProfile(),
-  });
-}
+export const { useOwnProfile } = createOwnProfileQueries(ownProfileRepository);

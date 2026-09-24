@@ -1,4 +1,8 @@
-import type { MetadataCategory, MetadataGroup, MetadataRow } from "../domain/metadata-catalog";
+import type {
+  MetadataCategory,
+  MetadataGroup,
+  MetadataRow,
+} from "../domain/entities/metadata-catalog";
 
 const makeCategories = (groupId: string, names: readonly string[]): MetadataCategory[] =>
   names.map((name) => ({ id: `${groupId}-category-${slug(name)}`, name }));
@@ -9,6 +13,9 @@ const makeRows = (
 ): MetadataRow[] =>
   rows.map(([metric, identifier, technology]) => ({
     id: `${groupId}--${slug(identifier)}`,
+    vendor: metric.endsWith(` ${technology}`)
+      ? metric.slice(0, -` ${technology}`.length)
+      : metric,
     identifier,
     metric,
     technology,

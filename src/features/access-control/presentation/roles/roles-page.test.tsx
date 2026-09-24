@@ -12,7 +12,7 @@ vi.mock("@/app/auth", () => ({
 }));
 
 vi.mock("../../composition", () => ({
-  roleGateway: {
+  roleRepository: {
     listRoles,
     listRoleFeatureGrants: vi.fn(),
     createRole: vi.fn(),
@@ -20,7 +20,7 @@ vi.mock("../../composition", () => ({
     deleteRole: vi.fn(),
     toggleRoleStatus: vi.fn(),
   },
-  featureCatalogGateway: { listFeatureGroups: vi.fn() },
+  featureCatalogRepository: { listFeatureGroups: vi.fn() },
 }));
 
 import { RolesPage } from "./roles-page";

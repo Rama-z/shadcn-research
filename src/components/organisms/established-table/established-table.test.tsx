@@ -120,6 +120,18 @@ describe("EstablishedTable", () => {
     expect(props.setCurrentPage).toHaveBeenCalledWith(2);
   });
 
+  it("renders a placeholder for nullish formatted values", () => {
+    const props = createProps({
+      data: [{ ...row, completion: null, duration: null, timestamp: null }],
+    });
+    render(<EstablishedTable {...props} />);
+
+    expect(screen.queryByText("0%")).not.toBeInTheDocument();
+    expect(screen.queryByText("0s")).not.toBeInTheDocument();
+    expect(screen.queryByText(/1970/)).not.toBeInTheDocument();
+    expect(screen.getAllByText("-").length).toBeGreaterThanOrEqual(3);
+  });
+
   it("truncates long text and shows its full value in a tooltip", async () => {
     const props = createProps();
     render(<EstablishedTable {...props} />);

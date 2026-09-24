@@ -3,12 +3,13 @@ import { useMemo, useState } from "react";
 import * as Components from "@/components";
 import * as Shared from "@/shared";
 
+import { useReferenceInfiniteFilterOptions, useReferenceNetworkList } from "../../composition";
 import type {
   Reference2GRecord,
   Reference4GRecord,
   Reference5GRecord,
   ReferenceNetwork,
-} from "../../domain/reference-record";
+} from "../../domain/entities/reference-record";
 import {
   emptyReference2GFilters,
   emptyReference4GFilters,
@@ -20,7 +21,6 @@ import {
   reference5GColumns,
   reference5GFilterOptions,
 } from "../reference.constants";
-import { useReferenceInfiniteFilterOptions, useReferenceNetworkList } from "../reference.hooks";
 import { toReferenceListQuery } from "../reference-table-query";
 
 type NetworkTab = "2G" | "4G" | "5G";

@@ -15,7 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import type { SaveRoleCommand } from "../../application/role.gateway";
+import type { SaveRoleCommand } from "../../domain/repositories/role.repository";
 import type { Role } from "../../domain/role";
 import { useRoleMutations } from "./role.mutations";
 import { useFeatureGroups, useRoleFeatureGrants } from "./role.queries";

@@ -3,9 +3,9 @@ import { useMemo } from "react";
 import * as Components from "@/components";
 import useTable from "@/shared/hooks/use-table";
 
-import type { CmZteRecord } from "../../domain/reference-record";
+import { useCmZteInfiniteFilterOptions, useCmZteList } from "../../composition";
+import type { CmZteRecord } from "../../domain/entities/reference-record";
 import { cmZteColumns, cmZteFilterOptions, emptyCmZteFilters } from "../reference.constants";
-import { useCmZteInfiniteFilterOptions, useCmZteList } from "../reference.hooks";
 import { toReferenceListQuery } from "../reference-table-query";
 
 type AsyncFilterOptions = ReturnType<typeof useCmZteInfiniteFilterOptions>;

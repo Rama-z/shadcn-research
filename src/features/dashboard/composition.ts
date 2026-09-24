@@ -1,5 +1,11 @@
 import { axiosInstance } from "@/lib/axios";
 
-import { createDashboardHttpGateway } from "./infrastructure/dashboard.http-gateway";
+import { createDashboardHooks } from "./application/queries/dashboard.hooks";
+import { createDashboardApi } from "./infrastructure/api/dashboard.api";
+import { DashboardHttpRepository } from "./infrastructure/repositories/dashboard-http.repository";
 
-export const dashboardGateway = createDashboardHttpGateway(axiosInstance);
+const api = createDashboardApi(axiosInstance);
+const repository = new DashboardHttpRepository(api);
+
+export const { useDashboardFetcher, usePeriodicBreachSlaFetcher } =
+  createDashboardHooks(repository);

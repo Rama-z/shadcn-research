@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useDynamicBreadcrumbStore } from "@/shared/presentation/dynamic-breadcrumb-store";
 import { Button } from "@/components/ui/button";
 
-import { useMetadataCatalog } from "../use-metadata-catalog";
-import type { MetadataRow } from "../../domain/metadata-catalog";
+import { useMetadataCatalog } from "../../composition";
+import type { MetadataRow } from "../../domain/entities/metadata-catalog";
 import { MetadataContent } from "./metadata-content";
 
 export default function MetadataPage() {

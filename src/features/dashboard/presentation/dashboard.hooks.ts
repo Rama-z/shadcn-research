@@ -1,10 +1,9 @@
 import { format, startOfDay } from "date-fns";
 import { useCallback, useMemo, useState, type PointerEvent, type WheelEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
 
 import { useThemeStore } from "@/store/theme-store";
 
-import { dashboardQueries } from "./dashboard.queries";
+import { useDashboardFetcher, usePeriodicBreachSlaFetcher } from "../composition";
 import {
   DASHBOARD_CHART_MIN_ZOOM_POINTS,
   DASHBOARD_CHART_SERIES,
@@ -20,27 +19,7 @@ import type {
   TDashboardPageViewModel,
   TDashboardVisibleRange,
 } from "./dashboard.types";
-import type { DashboardPeriodicSummary } from "../domain/dashboard-summary";
-
-export function useDashboardFetcher({ enabled }: { enabled?: boolean } = {}) {
-  return useQuery({
-    ...dashboardQueries.daily(),
-    enabled,
-  });
-}
-
-export function usePeriodicBreachSlaFetcher({
-  enabled,
-  query,
-}: {
-  enabled?: boolean;
-  query: Parameters<typeof dashboardQueries.periodic>[0];
-}) {
-  return useQuery({
-    ...dashboardQueries.periodic(query),
-    enabled,
-  });
-}
+import type { DashboardPeriodicSummary } from "../domain/entities/dashboard-summary";
 
 export function normalizeDatasetLabel(label: string) {
   return label.trim().toLowerCase().replace(/\s+/g, "");

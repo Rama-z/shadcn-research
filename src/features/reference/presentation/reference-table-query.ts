@@ -1,4 +1,4 @@
-import type { ReferenceListQuery } from "../application/reference.gateway";
+import type { ReferenceListQuery } from "../domain/repositories/reference.repository";
 import type { TTableQueryParams } from "@/shared";
 
 export function toReferenceListQuery(params: TTableQueryParams): ReferenceListQuery {

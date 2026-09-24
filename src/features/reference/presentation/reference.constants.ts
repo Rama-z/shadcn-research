@@ -3,7 +3,7 @@ import type {
   Reference2GRecord,
   Reference4GRecord,
   Reference5GRecord,
-} from "../domain/reference-record";
+} from "../domain/entities/reference-record";
 import type { TFilterOptions, TFilters, TTableColumn } from "@/shared";
 
 export const reference2GColumns: TTableColumn<Reference2GRecord>[] = [

@@ -1,8 +1,10 @@
 import { axiosInstance } from "@/lib/axios";
 
-import type { ActivityLogQuery } from "./application/activity-log.gateway";
-import { createActivityLogHttpGateway } from "./infrastructure/activity-log.http-gateway";
+import { createActivityLogHooks } from "./application/queries/activity-log.hooks";
+import { createActivityLogApi } from "./infrastructure/api/activity-log.api";
+import { ActivityLogHttpRepository } from "./infrastructure/repositories/activity-log-http.repository";
 
-const activityLogGateway = createActivityLogHttpGateway(axiosInstance);
+const activityLogApi = createActivityLogApi(axiosInstance);
+const activityLogRepository = new ActivityLogHttpRepository(activityLogApi);
 
-export const listActivityLogs = (query: ActivityLogQuery) => activityLogGateway.list(query);
+export const { useActivityLogList } = createActivityLogHooks(activityLogRepository);

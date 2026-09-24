@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DataQualityFailure } from "../../application/data-quality.failure";
+import { DataQualityFailure } from "../../application/errors/data-quality.failure";
 
 const { state, useDataQualityTableMock } = vi.hoisted(() => {
   const table = {

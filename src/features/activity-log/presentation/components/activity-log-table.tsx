@@ -1,7 +1,7 @@
 import { EstablishedTable } from "@/components";
 import { RangePickers } from "@/components/composite/range-picker";
 
-import type { ActivityLogEntry } from "../../domain/activity-log-entry";
+import type { ActivityLogEntry } from "../../domain/entities/activity-log-entry";
 import {
   activityLogColumns,
   activityLogFilterOptions,

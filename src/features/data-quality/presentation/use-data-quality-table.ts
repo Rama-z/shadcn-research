@@ -1,16 +1,16 @@
 import { startOfDay } from "date-fns";
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 
 import type { TFilterOptions, TFilters, TTableQueryParams } from "@/shared";
 import { useTable } from "@/shared";
 
+import { useDataQualityList, useDataQualityRegions } from "../composition";
+import type { DataQualityKind } from "../domain/entities/data-quality-record";
 import type {
   DataQualityFilterField,
   DataQualityListQuery,
   DataQualitySortField,
-} from "../application/data-quality.gateway";
-import type { DataQualityKind } from "../domain/data-quality-record";
+} from "../domain/repositories/data-quality.repository";
 import {
   completenessFilterOptions,
   emptyCompletenessFilters,
@@ -20,7 +20,6 @@ import {
   validityFilterOptions,
   withRegionOptions,
 } from "./data-quality.constants";
-import { dataQualityQueries } from "./data-quality.queries";
 
 export function useDataQualityTable() {
   const [activeKind, setActiveKind] = useState<DataQualityKind>("completeness");
@@ -28,7 +27,7 @@ export function useDataQualityTable() {
     from: startOfDay(new Date()).getTime(),
     to: Date.now(),
   }));
-  const regionsQuery = useQuery(dataQualityQueries.regions());
+  const regionsQuery = useDataQualityRegions();
 
   const filterConfig = useMemo(
     () => getFilterConfig(activeKind, regionsQuery.data ?? [], regionsQuery.isFetching),
@@ -40,7 +39,7 @@ export function useDataQualityTable() {
     dateRange,
   });
   const query = toDataQualityListQuery(activeKind, table.queryParams);
-  const listQuery = useQuery(dataQualityQueries.list(query));
+  const listQuery = useDataQualityList(query);
 
   const selectKind = (kind: DataQualityKind) => {
     if (kind === activeKind) return;

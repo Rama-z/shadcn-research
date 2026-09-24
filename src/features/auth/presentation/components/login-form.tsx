@@ -64,7 +64,7 @@ export function LoginForm() {
         onClick={toggleTheme}
         aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
         title={isDark ? "Switch to light theme" : "Switch to dark theme"}
-        className="text-general-foreground hover:bg-general-accent/80 hover:text-general-accent-foreground absolute top-6 right-6 z-10 h-10 w-10 rounded-lg"
+        className="text-general-foreground hover:bg-general-accent/80 hover:text-general-accent-foreground absolute top-6 right-6 z-10 h-10 w-10 cursor-pointer rounded-lg"
       >
         {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
       </Button>
@@ -189,7 +189,7 @@ export function LoginForm() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute top-1/2 right-3 -translate-y-1/2 text-gray-400 transition-colors hover:text-gray-600"
+                      className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-gray-400 transition-colors hover:text-gray-600"
                     >
                       {showPassword ? (
                         <Eye size={20} strokeWidth={1.5} />
@@ -216,7 +216,7 @@ export function LoginForm() {
             <div className="flex flex-col space-y-4 pt-2">
               <Button
                 type="submit"
-                className="bg-general-primary text-general-primary-foreground hover:bg-general-primary-foreground h-[48px] w-full rounded-[8px] font-medium transition-colors hover:text-black"
+                className="bg-general-primary text-general-primary-foreground hover:bg-general-primary-foreground h-[48px] w-full cursor-pointer rounded-[8px] font-medium transition-colors hover:text-black"
                 isLoading={isLoading}
                 disabled={isLoading}
               >
@@ -225,7 +225,7 @@ export function LoginForm() {
               <Button
                 type="button"
                 variant="ghost"
-                className="text-general-primary h-[48px] w-full rounded-[8px] font-medium hover:bg-blue-50 hover:text-[#1e3a8a]"
+                className="text-general-primary h-[48px] w-full cursor-pointer rounded-[8px] font-medium hover:bg-blue-50 hover:text-[#1e3a8a]"
               >
                 Forgot password?
               </Button>

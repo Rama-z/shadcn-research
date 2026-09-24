@@ -31,7 +31,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/features/*/{domain,application}/**/*.{ts,tsx}"],
+    files: ["src/features/*/domain/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -39,11 +39,32 @@ export default tseslint.config(
           patterns: [
             {
               regex: "^(react(?:-dom)?|@tanstack/|axios(?:/|$)|zustand(?:/|$)|sonner(?:/|$))",
-              message: "Domain and Application must remain framework-independent.",
+              message: "Domain must remain framework-independent.",
             },
             {
               regex: "(^|/)infrastructure(/|$)|(^|/)presentation(/|$)",
-              message: "Domain and Application cannot depend on outer feature layers.",
+              message: "Domain cannot depend on outer feature layers.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/features/*/application/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(axios(?:/|$)|zustand(?:/|$)|sonner(?:/|$))",
+              message:
+                "Application orchestration cannot depend on infrastructure or UI side-effect libraries.",
+            },
+            {
+              regex: "(^|/)infrastructure(/|$)|(^|/)presentation(/|$)",
+              message: "Application cannot depend on outer feature layers.",
             },
           ],
         },

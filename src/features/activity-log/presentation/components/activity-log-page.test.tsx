@@ -9,6 +9,7 @@ vi.mock("@/lib/axios", () => ({
 }));
 
 import { ActivityLogPage } from "./activity-log-page";
+import { formatActivityDate } from "../activity-log.constants";
 
 const renderPage = () => {
   const queryClient = new QueryClient({
@@ -68,7 +69,9 @@ describe("Activity Log screen", () => {
     expect(screen.getByText("View system activity and audit logs.")).toBeInTheDocument();
     expect(await screen.findByText("alice")).toBeInTheDocument();
     expect(screen.getByText("Updated a role")).toBeInTheDocument();
-    expect(screen.getByText("10 Sep 2026")).toBeInTheDocument();
+    expect(
+      screen.getByText(formatActivityDate(new Date("2026-09-10T08:44:59.308Z")))
+    ).toBeInTheDocument();
     expect(screen.getByText("Showing 1 to 10 of 31 entries")).toBeInTheDocument();
 
     await waitFor(() => {

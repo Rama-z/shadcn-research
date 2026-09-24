@@ -1,5 +1,15 @@
 import { axiosInstance } from "@/lib/axios";
 
-import { createReferenceHttpGateway } from "./infrastructure/reference.http-gateway";
+import { createReferenceHooks } from "./application/queries/reference.hooks";
+import { createReferenceApi } from "./infrastructure/api/reference.api";
+import { ReferenceHttpRepository } from "./infrastructure/repositories/reference-http.repository";
 
-export const referenceGateway = createReferenceHttpGateway(axiosInstance);
+const referenceApi = createReferenceApi(axiosInstance);
+const referenceRepository = new ReferenceHttpRepository(referenceApi);
+
+export const {
+  useCmZteInfiniteFilterOptions,
+  useCmZteList,
+  useReferenceInfiniteFilterOptions,
+  useReferenceNetworkList,
+} = createReferenceHooks(referenceRepository);

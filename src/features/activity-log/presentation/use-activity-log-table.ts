@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { addDays } from "date-fns";
 import { useState } from "react";
 
@@ -8,9 +7,9 @@ import type {
   ActivityLogQuery,
   ActivityLogSortDirection,
   ActivityLogSortField,
-} from "../application/activity-log.gateway";
+} from "../domain/repositories/activity-log.repository";
+import { useActivityLogList } from "../composition";
 import { activityLogFilterOptions, emptyActivityLogFilters } from "./activity-log.constants";
-import { activityLogQueries } from "./activity-log.queries";
 
 const activityLogSortFields = new Set<ActivityLogSortField>(["username", "activity", "occurredAt"]);
 
@@ -50,7 +49,7 @@ export function useActivityLogTable() {
     data = { entries: [], totalPages: 0, totalEntries: 0 },
     isFetching,
     refetch,
-  } = useQuery(activityLogQueries.list(query));
+  } = useActivityLogList(query);
 
   return {
     entries: data.entries,

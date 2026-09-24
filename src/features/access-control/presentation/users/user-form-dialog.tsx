@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { SaveUserAccountCommand } from "../../application/user-account.gateway";
+import type { SaveUserAccountCommand } from "../../domain/repositories/user-account.repository";
 import type { UserAccount } from "../../domain/user-account";
 import { useUserAccountMutations } from "./user-account.mutations";
 import { useAssignableRoles } from "./user-account.queries";

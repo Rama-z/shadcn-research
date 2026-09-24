@@ -143,6 +143,10 @@ export function EstablishedTable<D>({
       return col.render(row);
     }
 
+    if (value === null || value === undefined) {
+      return "-";
+    }
+
     if (col.cellVariant === "completionBar") {
       const numericValue = Number(value);
 

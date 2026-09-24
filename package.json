@@ -21,6 +21,7 @@
     "test:ui": "NODE_OPTIONS=--no-experimental-webstorage vitest --ui",
     "test:coverage": "NODE_OPTIONS=--no-experimental-webstorage vitest run --coverage",
     "test:ui:coverage": "NODE_OPTIONS=--no-experimental-webstorage vitest --ui --coverage",
+    "test:docker": "sh scripts/docker-smoke-test.sh",
     "architecture:check": "node scripts/architecture-policy.test.mjs && node scripts/check-architecture.mjs",
     "architecture:baseline": "node scripts/check-architecture.mjs --write-baseline",
     "preview": "vite preview",

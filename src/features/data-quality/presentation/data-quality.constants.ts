@@ -4,7 +4,7 @@ import type {
   CompletenessRecord,
   TimelinessRecord,
   ValidityRecord,
-} from "../domain/data-quality-record";
+} from "../domain/entities/data-quality-record";
 
 export const dataQualityTabs = [
   {

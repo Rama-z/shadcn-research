@@ -1,6 +1,6 @@
 import type { TFilterOptions, TFilters, TTableColumn } from "@/shared";
 
-import type { ActivityLogEntry } from "../domain/activity-log-entry";
+import type { ActivityLogEntry } from "../domain/entities/activity-log-entry";
 
 export const activityLogFilterOptions = {} as const satisfies TFilterOptions;
 
@@ -36,5 +36,9 @@ export function formatActivityDate(value: Date | null): string {
     "Dec",
   ][value.getMonth()];
 
-  return `${day} ${month} ${value.getFullYear()}`;
+  const hours = String(value.getHours()).padStart(2, "0");
+  const minutes = String(value.getMinutes()).padStart(2, "0");
+  const seconds = String(value.getSeconds()).padStart(2, "0");
+
+  return `${day} ${month} ${value.getFullYear()} ${hours}:${minutes}:${seconds}`;
 }

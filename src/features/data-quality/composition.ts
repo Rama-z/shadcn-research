@@ -1,5 +1,11 @@
 import { axiosInstance } from "@/lib/axios";
 
-import { createDataQualityHttpGateway } from "./infrastructure/data-quality.http-gateway";
+import { createDataQualityHooks } from "./application/queries/data-quality.hooks";
+import { createDataQualityApi } from "./infrastructure/api/data-quality.api";
+import { DataQualityHttpRepository } from "./infrastructure/repositories/data-quality-http.repository";
 
-export const dataQualityGateway = createDataQualityHttpGateway(axiosInstance);
+const dataQualityApi = createDataQualityApi(axiosInstance);
+const dataQualityRepository = new DataQualityHttpRepository(dataQualityApi);
+
+export const { useDataQualityList, useDataQualityRegions } =
+  createDataQualityHooks(dataQualityRepository);
